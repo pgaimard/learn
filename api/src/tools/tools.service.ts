@@ -4,13 +4,27 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, QueryFailedError, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { collectFigures } from '../courses/content/collect-figures.js';
 import { ContentNode, EMPTY_CONTENT } from '../courses/content/content-node.js';
 import { extractPlainText } from '../courses/content/extract-plain-text.js';
 import { validateContent } from '../courses/content/validate-content.js';
+import type { SnapshotOrigin } from '../courses/snapshots/course-snapshot.entity.js';
+import {
+  ObjectSnapshotsService,
+  ObjectSnapshotSummary,
+  SnapshotTarget,
+} from '../snapshots/object-snapshots.service.js';
 import { Ue } from '../ue/ue.entity.js';
+import { Command } from './command.entity.js';
+import { commandTarget } from './command-snapshots.js';
 import { CreateToolDto } from './dto/create-tool.dto.js';
 import { UpdateToolDto } from './dto/update-tool.dto.js';
 import { mergeItems } from './merge-items.js';
@@ -23,11 +37,39 @@ export interface ToolSummary extends Pick<Tool, 'id' | 'name' | 'summary'> {
   ueCodes: string[];
 }
 
+// État d'un outil gardé dans un instantané. Les modes et les déclinaisons y sont par leur
+// nom : c'est par lui qu'une restauration retrouve ceux qui existent encore.
+export interface ToolState {
+  name: string;
+  summary: string;
+  content: ContentNode;
+  ueCodes: string[];
+  modes: Pick<ToolMode, 'name' | 'prompt' | 'entry'>[];
+  variants: string[];
+}
+
+function targetOf(id: number): SnapshotTarget {
+  return { type: 'tool', id };
+}
+
+const TOOL_RELATIONS = { modes: true, variants: true, ues: true } as const;
+const TOOL_ORDER = {
+  modes: { position: 'ASC' },
+  variants: { position: 'ASC' },
+  ues: { position: 'ASC' },
+} as const;
+
+function sameName(a: string, b: string): boolean {
+  return a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
+}
+
 @Injectable()
 export class ToolsService {
   constructor(
     @InjectRepository(Tool) private readonly tools: Repository<Tool>,
     @InjectRepository(Ue) private readonly ues: Repository<Ue>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly snapshots: ObjectSnapshotsService,
   ) {}
 
   async findAll(): Promise<ToolSummary[]> {
@@ -48,12 +90,8 @@ export class ToolsService {
   async findById(id: number): Promise<Tool> {
     const tool = await this.tools.findOne({
       where: { id },
-      relations: { modes: true, variants: true, ues: true },
-      order: {
-        modes: { position: 'ASC' },
-        variants: { position: 'ASC' },
-        ues: { position: 'ASC' },
-      },
+      relations: TOOL_RELATIONS,
+      order: TOOL_ORDER,
     });
     if (!tool) {
       throw new NotFoundException('Cet outil n’existe pas.');
@@ -81,9 +119,83 @@ export class ToolsService {
     return this.findById(id);
   }
 
+  // Les commandes de l'outil partent avec lui, et leurs instantanés avec elles.
   async remove(id: number): Promise<void> {
     const tool = await this.findById(id);
-    await this.tools.delete({ id: tool.id });
+    await this.dataSource.transaction(async (manager) => {
+      const commands = await manager.find(Command, {
+        select: { id: true },
+        where: { tool: { id } },
+      });
+      for (const command of commands) {
+        await this.snapshots.removeFor(manager, commandTarget(command.id));
+      }
+      await this.snapshots.removeFor(manager, targetOf(id));
+      await manager.delete(Tool, { id: tool.id });
+    });
+  }
+
+  async listSnapshots(id: number): Promise<ObjectSnapshotSummary[]> {
+    await this.findById(id);
+    return this.snapshots.list(targetOf(id));
+  }
+
+  // Garde l'état de l'outil tel qu'il est en base, à prendre avant de le modifier. À
+  // appeler dans la transaction de l'écriture.
+  async takeSnapshot(
+    manager: EntityManager,
+    id: number,
+    origin: SnapshotOrigin,
+  ): Promise<void> {
+    const tool = await manager.findOneOrFail(Tool, {
+      where: { id },
+      relations: TOOL_RELATIONS,
+      order: TOOL_ORDER,
+    });
+    const state: ToolState = {
+      name: tool.name,
+      summary: tool.summary,
+      content: tool.content,
+      ueCodes: tool.ues.map((ue) => ue.code),
+      modes: tool.modes.map(({ name, prompt, entry }) => ({
+        name,
+        prompt,
+        entry,
+      })),
+      variants: tool.variants.map((variant) => variant.name),
+    };
+    await this.snapshots.take(manager, targetOf(id), origin, tool.name, state);
+  }
+
+  // Remet l'outil dans l'état d'un de ses instantanés. L'état actuel est d'abord gardé.
+  // Un mode ou une déclinaison de même nom garde son numéro, donc les commandes qui s'y
+  // rattachent ; une UE disparue depuis n'est pas remise.
+  async restoreSnapshot(id: number, snapshotId: number): Promise<Tool> {
+    const tool = await this.findById(id);
+    const state = await this.snapshots.findState<ToolState>(
+      targetOf(id),
+      snapshotId,
+    );
+    const known = await this.ues.findBy({ code: In(state.ueCodes) });
+    await this.apply(tool, {
+      name: state.name,
+      summary: state.summary,
+      content: state.content as unknown as Record<string, unknown>,
+      ueCodes: known.map((ue) => ue.code),
+      modes: state.modes.map((mode) => ({
+        ...mode,
+        id: tool.modes.find((other) => sameName(other.name, mode.name))?.id,
+      })),
+      variants: state.variants.map((name) => ({
+        name,
+        id: tool.variants.find((other) => sameName(other.name, name))?.id,
+      })),
+    });
+    await this.dataSource.transaction(async (manager) => {
+      await this.takeSnapshot(manager, id, 'restore');
+      await this.save(tool, manager);
+    });
+    return this.findById(id);
   }
 
   // Reporte sur l'outil les champs fournis ; ceux qui manquent gardent leur valeur.
@@ -127,9 +239,12 @@ export class ToolsService {
     return ues;
   }
 
-  private async save(tool: Tool): Promise<Tool> {
+  private async save(
+    tool: Tool,
+    manager: EntityManager = this.tools.manager,
+  ): Promise<Tool> {
     try {
-      return await this.tools.save(tool);
+      return await manager.save(tool);
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new ConflictException(`L’outil « ${tool.name} » existe déjà.`);

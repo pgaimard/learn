@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { ObjectSnapshotsService } from '../../snapshots/object-snapshots.service.js';
+import { takeCommandSnapshot } from '../command-snapshots.js';
 import {
   CommandImportPreview,
   importCommands,
@@ -11,7 +13,10 @@ import { parseCommands, ParsedTool } from './parse-commands.js';
 // Import d'un fichier commandes.json seul, sans paquet de cours.
 @Injectable()
 export class CommandImportService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly snapshots: ObjectSnapshotsService,
+  ) {}
 
   preview(json: string): Promise<CommandImportPreview> {
     return previewCommands(this.dataSource.manager, read(json));
@@ -22,7 +27,16 @@ export class CommandImportService {
     const tools = read(json);
     return this.dataSource.transaction(async (manager) => {
       const found = await previewCommands(manager, tools);
-      await importCommands(manager, tools, { replace });
+      await importCommands(manager, tools, {
+        replace,
+        snapshot: (transaction, commandId) =>
+          takeCommandSnapshot(
+            transaction,
+            this.snapshots,
+            commandId,
+            'package',
+          ),
+      });
       return found;
     });
   }

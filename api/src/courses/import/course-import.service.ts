@@ -33,7 +33,9 @@ import { CourseSnapshotsService } from '../snapshots/course-snapshots.service.js
 import { markdownToContent } from './markdown-to-content.js';
 import { TermImage } from '../../terms/images/term-image.entity.js';
 import { TermImagesService } from '../../terms/images/term-images.service.js';
+import { ObjectSnapshotsService } from '../../snapshots/object-snapshots.service.js';
 import { TermsService } from '../../terms/terms.service.js';
+import { takeCommandSnapshot } from '../../tools/command-snapshots.js';
 import {
   CommandImportPreview,
   importCommands,
@@ -121,6 +123,7 @@ export class CourseImportService {
     private readonly coursesService: CoursesService,
     private readonly termImagesService: TermImagesService,
     private readonly termsService: TermsService,
+    private readonly objectSnapshots: ObjectSnapshotsService,
     private readonly courseFolders: CourseFoldersService,
     private readonly snapshots: CourseSnapshotsService,
   ) {}
@@ -321,6 +324,13 @@ export class CourseImportService {
     await importCommands(manager, analysed.tools, {
       replace: replaced.commands,
       courseId: course.id,
+      snapshot: (transaction, commandId) =>
+        takeCommandSnapshot(
+          transaction,
+          this.objectSnapshots,
+          commandId,
+          'package',
+        ),
     });
     return {
       courseId: course.id,

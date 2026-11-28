@@ -4,11 +4,26 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, QueryFailedError, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { Course } from '../courses/course.entity.js';
+import {
+  ObjectSnapshotsService,
+  ObjectSnapshotSummary,
+} from '../snapshots/object-snapshots.service.js';
 import { Ue } from '../ue/ue.entity.js';
 import { Command, CommandExample, CommandOption } from './command.entity.js';
+import {
+  CommandState,
+  commandTarget,
+  takeCommandSnapshot,
+} from './command-snapshots.js';
 import { UpdateCommandDto } from './dto/update-command.dto.js';
 import { Tool, ToolMode, ToolVariant } from './tool.entity.js';
 
@@ -72,6 +87,8 @@ export class CommandsService {
     @InjectRepository(Tool) private readonly tools: Repository<Tool>,
     @InjectRepository(Ue) private readonly ues: Repository<Ue>,
     @InjectRepository(Course) private readonly courses: Repository<Course>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly snapshots: ObjectSnapshotsService,
   ) {}
 
   async findByTool(toolId: number): Promise<CommandView[]> {
@@ -142,7 +159,78 @@ export class CommandsService {
 
   async remove(toolId: number, id: number): Promise<void> {
     const command = await this.findOne(toolId, id);
-    await this.commands.delete({ id: command.id });
+    await this.dataSource.transaction(async (manager) => {
+      await this.snapshots.removeFor(manager, commandTarget(id));
+      await manager.delete(Command, { id: command.id });
+    });
+  }
+
+  async listSnapshots(
+    toolId: number,
+    id: number,
+  ): Promise<ObjectSnapshotSummary[]> {
+    await this.findOne(toolId, id);
+    return this.snapshots.list(commandTarget(id));
+  }
+
+  // Remet la commande dans l'état d'un de ses instantanés. L'état actuel est d'abord
+  // gardé. Ce qui a disparu depuis (mode, déclinaison, UE, cours) n'est pas remis.
+  async restoreSnapshot(
+    toolId: number,
+    id: number,
+    snapshotId: number,
+  ): Promise<CommandView> {
+    const tool = await this.findTool(toolId);
+    const command = await this.findOne(toolId, id);
+    const state = await this.snapshots.findState<CommandState>(
+      commandTarget(id),
+      snapshotId,
+    );
+    await this.apply(command, await this.changesOf(state, tool), tool);
+    await this.dataSource.transaction(async (manager) => {
+      await takeCommandSnapshot(manager, this.snapshots, id, 'restore');
+      await this.save(command, manager);
+    });
+    return this.findView(toolId, id);
+  }
+
+  // L'état d'un instantané, traduit pour l'outil tel qu'il est aujourd'hui.
+  private async changesOf(
+    state: CommandState,
+    tool: Tool,
+  ): Promise<UpdateCommandDto> {
+    const variantIdsOf = (names: string[]): number[] =>
+      tool.variants
+        .filter((variant) =>
+          names.some((name) => key(name) === key(variant.name)),
+        )
+        .map((variant) => variant.id);
+    const [ues, courses] = await Promise.all([
+      this.ues.findBy({ code: In(state.ueCodes) }),
+      this.courses.find({
+        select: { id: true },
+        where: { id: In(state.courseIds) },
+      }),
+    ]);
+    return {
+      name: state.name,
+      summary: state.summary,
+      syntax: state.syntax,
+      notes: state.notes,
+      themes: state.themes,
+      modeId:
+        tool.modes.find((mode) => key(mode.name) === key(state.mode ?? ''))
+          ?.id ?? null,
+      variantIds: variantIdsOf(state.variants),
+      ueCodes: ues.map((ue) => ue.code),
+      courseIds: courses.map((course) => course.id),
+      options: state.options.map((option) => ({
+        text: option.text,
+        description: option.description,
+        variantIds: variantIdsOf(option.variants),
+      })),
+      examples: state.examples,
+    };
   }
 
   private async findView(toolId: number, id: number): Promise<CommandView> {
@@ -352,10 +440,13 @@ export class CommandsService {
     return courses;
   }
 
-  private async save(command: Command): Promise<Command> {
+  private async save(
+    command: Command,
+    manager: EntityManager = this.commands.manager,
+  ): Promise<Command> {
     command.plainText = buildPlainText(command);
     try {
-      return await this.commands.save(command);
+      return await manager.save(command);
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new ConflictException(
