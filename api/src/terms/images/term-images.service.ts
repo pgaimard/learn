@@ -85,11 +85,13 @@ export class TermImagesService {
 
   // Aligne les images sur la définition enregistrée : met à jour les textes alternatifs
   // et supprime les lignes des images qui ne sont plus utilisées. Renvoie ces dernières,
-  // dont les fichiers restent à effacer une fois la transaction validée.
+  // dont les fichiers restent à effacer une fois la transaction validée. keptIds : images
+  // à garder bien que la définition ne les montre plus (celles des instantanés du terme).
   async reconcile(
     manager: EntityManager,
     termId: number,
     figures: FigureReference[],
+    keptIds: number[] = [],
   ): Promise<TermImage[]> {
     for (const figure of figures) {
       await manager.update(
@@ -98,7 +100,7 @@ export class TermImagesService {
         { altText: figure.altText },
       );
     }
-    const usedIds = figures.map((figure) => figure.imageId);
+    const usedIds = [...figures.map((figure) => figure.imageId), ...keptIds];
     const unused = await manager.findBy(TermImage, {
       termId,
       id: Not(In(usedIds)),

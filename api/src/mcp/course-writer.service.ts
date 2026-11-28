@@ -147,7 +147,11 @@ export class CourseWriterService {
       markdown === undefined
         ? undefined
         : { type: 'doc', content: blocksOf(markdown) };
-    const created = await this.coursesService.create(ue, { title, content });
+    const created = await this.coursesService.create(
+      ue,
+      { title, content },
+      'ai',
+    );
     return {
       course: created.id,
       ue,

@@ -4,6 +4,7 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { extractMessages } from '../common/http-error.filter.js';
 import { z } from 'zod';
 import { CoursesService } from '../courses/courses.service.js';
+import { CommandWriterService } from './command-writer.service.js';
 import { UeService } from '../ue/ue.service.js';
 import {
   COURSE_DOCUMENTS,
@@ -19,6 +20,8 @@ import {
   ReferenceReaderService,
   TERM_TYPE_CHOICES,
 } from './reference-reader.service.js';
+import { TermWriterService } from './term-writer.service.js';
+import { ToolWriterService } from './tool-writer.service.js';
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 // Une écriture se défait par l'écran des versions du cours, mais elle remplace ou retire
@@ -99,6 +102,9 @@ export class McpToolsService {
     private readonly courseReader: CourseReaderService,
     private readonly referenceReader: ReferenceReaderService,
     private readonly courseWriter: CourseWriterService,
+    private readonly termWriter: TermWriterService,
+    private readonly toolWriter: ToolWriterService,
+    private readonly commandWriter: CommandWriterService,
   ) {}
 
   // Un serveur par requête : le point d'entrée ne garde aucun état entre deux appels.
@@ -134,6 +140,9 @@ export class McpToolsService {
     this.registerSectionWriting(server);
     this.registerDocumentWriting(server);
     this.registerImageUpload(server);
+    this.registerTermWriting(server);
+    this.registerToolWriting(server);
+    this.registerCommandWriting(server);
     return server;
   }
 
@@ -223,7 +232,7 @@ export class McpToolsService {
       {
         title: 'Lire un terme',
         description:
-          'Rend un terme avec les clés de termes.json (type, libelle, forme_developpee), puis sa définition en Markdown. Le premier bloc donne aussi « losses », ce qu’une réécriture de la définition perdrait.',
+          'Rend un terme avec les clés de termes.json (type, libelle, forme_developpee), puis sa définition en Markdown. Le premier bloc donne aussi « modifie_le », à redonner à update_term, et « losses », ce qu’une réécriture de la définition perdrait.',
         inputSchema: {
           term: z
             .number()
@@ -248,7 +257,7 @@ export class McpToolsService {
       {
         title: 'Lister les outils',
         description:
-          'Liste les outils dont on apprend les commandes (bash, Cisco IOS, git…) : identifiant, nom, présentation et UE où ils servent.',
+          'Liste les outils dont on apprend les commandes (bash, Cisco IOS, git…), avec les clés de commandes.json : identifiant, outil (son nom), presentation et UE où ils servent.',
         annotations: READ_ONLY,
       },
       () => this.run('list_tools', () => this.referenceReader.listTools()),
@@ -258,7 +267,7 @@ export class McpToolsService {
       {
         title: 'Lire un outil',
         description:
-          'Rend un outil avec les clés de commandes.json (outil, presentation, modes, declinaisons), ses UE et la liste de ses commandes (identifiant, nom, description), puis sa fiche « fonctionnement » en Markdown.',
+          'Rend un outil avec les clés de commandes.json (outil, presentation, modes, declinaisons), ses UE, « modifie_le » (à redonner à update_tool) et la liste de ses commandes (identifiant, nom, description), puis sa fiche « fonctionnement » en Markdown.',
         inputSchema: { tool: toolId },
         annotations: READ_ONLY,
       },
@@ -274,7 +283,7 @@ export class McpToolsService {
       {
         title: 'Lire les commandes d’un outil',
         description:
-          'Rend toutes les commandes d’un outil avec les clés de commandes.json (nom, description, syntaxe, mode, declinaisons, themes, notes, options, exemples), et les UE et les cours où chacune sert.',
+          'Rend toutes les commandes d’un outil avec les clés de commandes.json (nom, description, syntaxe, mode, declinaisons, themes, notes, options, exemples), les UE et les cours où chacune sert, et sa date « modifie_le », à redonner à update_command.',
         inputSchema: { tool: toolId },
         annotations: READ_ONLY,
       },
@@ -477,6 +486,288 @@ export class McpToolsService {
       ({ exercise, markdown, ...where }) =>
         this.run('set_exercise_solution', () =>
           this.courseWriter.setExerciseSolution(where, exercise, markdown),
+        ),
+    );
+  }
+
+  private registerTermWriting(server: McpServer): void {
+    const libelle = z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Libellé du terme, tel qu’il s’écrit dans les cours.');
+    const formeDeveloppee = z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .describe(
+        'Forme développée d’un acronyme. Obligatoire pour un acronyme, interdite pour une définition.',
+      );
+    const definition = z
+      .string()
+      .min(1)
+      .max(10_000)
+      .describe(
+        'La définition en Markdown, au format de read_content_format (« Définition riche »).',
+      );
+    server.registerTool(
+      'create_term',
+      {
+        title: 'Créer un terme',
+        description:
+          'Crée un terme (définition ou acronyme) dans une UE, avec les clés de termes.json. La définition est obligatoire pour une définition, facultative pour un acronyme ; elle ne contient pas d’image. Refusé si l’UE a déjà un terme de même type et de même libellé, sans tenir compte de la casse : le message donne alors son identifiant, à modifier par update_term. Consulter list_terms avant de créer. La création est inscrite dans les versions du terme. La réponse donne son identifiant et « modifie_le ».',
+        inputSchema: {
+          ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
+          type: z
+            .enum(TERM_TYPE_CHOICES)
+            .describe('Une définition ou un acronyme.'),
+          libelle,
+          forme_developpee: formeDeveloppee.optional(),
+          definition: definition.optional(),
+          cours: courseId
+            .optional()
+            .describe(
+              'Cours de cette UE dont le terme est issu. Absent : aucun.',
+            ),
+        },
+        annotations: ADDING,
+      },
+      (term) => this.run('create_term', () => this.termWriter.createTerm(term)),
+    );
+    server.registerTool(
+      'update_term',
+      {
+        title: 'Modifier un terme',
+        description:
+          'Modifie un terme : son libellé, sa forme développée, sa définition ou son cours d’origine. Un champ absent reste tel quel ; la définition donnée remplace l’ancienne en entier. Lire d’abord le terme avec read_term : ce que « losses » signale sera perdu, et une image existante s’écrit avec l’adresse que la lecture a donnée. L’écriture est refusée si le terme a changé depuis la date « modifie_le » indiquée (le relire alors). L’état d’avant est gardé dans les versions du terme. La réponse donne la nouvelle date « modifie_le ».',
+        inputSchema: {
+          term: z
+            .number()
+            .int()
+            .positive()
+            .describe('Identifiant du terme, donné par list_terms.'),
+          modifie_le: z
+            .string()
+            .describe(
+              'Date « modifie_le » lue par read_term ou rendue par la dernière écriture.',
+            ),
+          libelle: libelle.optional(),
+          forme_developpee: formeDeveloppee.optional(),
+          definition: definition.optional(),
+          cours: courseId
+            .nullable()
+            .optional()
+            .describe(
+              'Cours de l’UE dont le terme est issu ; null pour le détacher de tout cours.',
+            ),
+        },
+        annotations: REPLACING,
+      },
+      ({ term, modifie_le: readAt, ...changes }) =>
+        this.run('update_term', () =>
+          this.termWriter.updateTerm(term, readAt, changes),
+        ),
+    );
+  }
+
+  private registerToolWriting(server: McpServer): void {
+    const fields = {
+      presentation: z
+        .string()
+        .trim()
+        .max(300)
+        .optional()
+        .describe('Une phrase qui présente l’outil.'),
+      fonctionnement: z
+        .string()
+        .min(1)
+        .max(20_000)
+        .optional()
+        .describe(
+          'Fiche de l’outil en Markdown, au format de read_content_format, sans image.',
+        ),
+      modes: z
+        .array(
+          z.object({
+            nom: z.string().trim().min(1).max(100),
+            invite: z.string().trim().max(100).optional(),
+            entree: z.string().trim().max(500).optional(),
+          }),
+        )
+        .max(30)
+        .optional()
+        .describe(
+          'Modes d’un terminal, dans l’ordre où on les traverse : nom, invite affichée, commande pour y entrer.',
+        ),
+      declinaisons: z
+        .array(z.string().trim().min(1).max(50))
+        .max(30)
+        .optional()
+        .describe('Variantes de l’outil, par exemple « bash » et « zsh ».'),
+      ues: z
+        .array(z.string())
+        .max(50)
+        .optional()
+        .describe('Codes des UE où l’outil sert.'),
+    };
+    const outil = z.string().trim().min(1).max(100).describe('Nom de l’outil.');
+    server.registerTool(
+      'create_tool',
+      {
+        title: 'Créer un outil',
+        description:
+          'Crée un outil (bash, Cisco IOS, git…) avec les clés de commandes.json. Refusé si un outil porte déjà ce nom, sans tenir compte de la casse : le message donne alors son identifiant, à modifier par update_tool. Consulter list_tools avant de créer. La création est inscrite dans les versions de l’outil. La réponse donne son identifiant et « modifie_le ».',
+        inputSchema: { outil, ...fields },
+        annotations: ADDING,
+      },
+      (tool) => this.run('create_tool', () => this.toolWriter.createTool(tool)),
+    );
+    server.registerTool(
+      'update_tool',
+      {
+        title: 'Modifier un outil',
+        description:
+          'Modifie un outil. Un champ absent reste tel quel. Le nom, la présentation et la fiche « fonctionnement » donnés remplacent les anciens ; lire d’abord l’outil avec read_tool : ce que « losses » signale sera perdu. Les modes, les déclinaisons et les UE donnés s’ajoutent à ceux de l’outil, et un mode déjà présent sous ce nom reçoit l’invite et l’entrée données : rien n’est retiré. L’écriture est refusée si l’outil a changé depuis la date « modifie_le » indiquée (le relire alors). L’état d’avant est gardé dans les versions de l’outil. La réponse donne la nouvelle date « modifie_le ».',
+        inputSchema: {
+          tool: toolId,
+          modifie_le: z
+            .string()
+            .describe(
+              'Date « modifie_le » lue par read_tool ou rendue par la dernière écriture.',
+            ),
+          outil: outil.optional(),
+          ...fields,
+        },
+        annotations: REPLACING,
+      },
+      ({ tool, modifie_le: readAt, ...changes }) =>
+        this.run('update_tool', () =>
+          this.toolWriter.updateTool(tool, readAt, changes),
+        ),
+    );
+  }
+
+  private registerCommandWriting(server: McpServer): void {
+    const declinaisons = z
+      .array(z.string().trim().min(1).max(50))
+      .max(30)
+      .optional();
+    const nom = z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Nom de la commande, par exemple « show ip route ».');
+    const fields = {
+      description: z
+        .string()
+        .trim()
+        .max(300)
+        .optional()
+        .describe('Une phrase.'),
+      syntaxe: z
+        .string()
+        .trim()
+        .max(500)
+        .optional()
+        .describe(
+          'Forme générale : entre crochets ce qui est facultatif, entre chevrons ce qu’il faut fournir.',
+        ),
+      mode: z
+        .string()
+        .trim()
+        .min(1)
+        .nullable()
+        .optional()
+        .describe(
+          'Nom d’un mode de l’outil où la commande se tape ; null : aucun.',
+        ),
+      declinaisons: declinaisons.describe(
+        'Déclinaisons de l’outil où la commande existe ; liste vide : toutes.',
+      ),
+      themes: z
+        .array(z.string().trim().min(1).max(40))
+        .max(10)
+        .optional()
+        .describe('Étiquettes libres.'),
+      notes: z.string().max(5000).optional().describe('Texte libre.'),
+      options: z
+        .array(
+          z.object({
+            texte: z.string().trim().min(1).max(200),
+            description: z.string().trim().max(1000).optional(),
+            declinaisons,
+          }),
+        )
+        .max(100)
+        .optional()
+        .describe('Toutes les options de la commande, dans l’ordre.'),
+      exemples: z
+        .array(
+          z.object({
+            ligne: z.string().trim().min(1).max(1000),
+            explication: z.string().trim().max(1000).optional(),
+            sortie: z.string().max(10_000).optional(),
+          }),
+        )
+        .max(50)
+        .optional()
+        .describe(
+          'Tous les exemples de la commande, dans l’ordre ; « sortie » est ce que le terminal répond.',
+        ),
+      ues: z
+        .array(z.string())
+        .max(50)
+        .optional()
+        .describe('Codes des UE où la commande sert.'),
+      cours: z
+        .array(courseId)
+        .max(100)
+        .optional()
+        .describe('Identifiants des cours où la commande sert.'),
+    };
+    server.registerTool(
+      'create_command',
+      {
+        title: 'Créer une commande',
+        description:
+          'Crée une commande dans un outil, avec les clés de commandes.json. Le mode et les déclinaisons cités doivent exister dans l’outil (les ajouter d’abord avec update_tool). Refusé si l’outil a déjà une commande de ce nom, sans tenir compte de la casse : le message donne alors son identifiant, à modifier par update_command. La création est inscrite dans les versions de la commande. La réponse rend la commande, avec son identifiant et « modifie_le ».',
+        inputSchema: { tool: toolId, nom, ...fields },
+        annotations: ADDING,
+      },
+      ({ tool, ...command }) =>
+        this.run('create_command', () =>
+          this.commandWriter.createCommand(tool, command),
+        ),
+    );
+    server.registerTool(
+      'update_command',
+      {
+        title: 'Modifier une commande',
+        description:
+          'Modifie une commande d’un outil. Un champ absent reste tel quel. Un champ donné remplace l’ancien en entier : donner « options » ou « exemples », c’est donner la liste complète, celles qui n’y sont plus sont perdues. Les UE et les cours donnés s’ajoutent à ceux de la commande. Lire d’abord la commande avec read_commands. L’écriture est refusée si la commande a changé depuis la date « modifie_le » indiquée (la relire alors). L’état d’avant est gardé dans les versions de la commande. La réponse rend la commande, avec sa nouvelle date « modifie_le ».',
+        inputSchema: {
+          tool: toolId,
+          command: z
+            .number()
+            .int()
+            .positive()
+            .describe('Identifiant de la commande, donné par read_commands.'),
+          modifie_le: z
+            .string()
+            .describe(
+              'Date « modifie_le » lue par read_commands ou rendue par la dernière écriture.',
+            ),
+          nom: nom.optional(),
+          ...fields,
+        },
+        annotations: REPLACING,
+      },
+      ({ tool, command, modifie_le: readAt, ...changes }) =>
+        this.run('update_command', () =>
+          this.commandWriter.updateCommand({ tool, command, readAt }, changes),
         ),
     );
   }

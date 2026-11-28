@@ -98,7 +98,7 @@ describe('Serveur MCP : création d’un cours, documents entiers et exercices',
     await app.close();
   });
 
-  it('crée un cours avec son texte, sans instantané', async () => {
+  it('crée un cours avec son texte et inscrit sa création dans ses versions', async () => {
     const result = await call('create_course', {
       ue: 'UTC502',
       title: '  Les processus  ',
@@ -120,7 +120,35 @@ describe('Serveur MCP : création d’un cours, documents entiers et exercices',
     expect(created.sections[0].id).toMatch(/^[a-z0-9]{8}$/);
     expect(course.position).toBe(1);
     expect(course.sheetContent).toBeNull();
-    expect(await snapshots()).toEqual([]);
+    expect(await snapshots()).toMatchObject([
+      { origin: 'ai', title: 'Les processus', restorable: false },
+    ]);
+  });
+
+  it('refuse de restaurer l’inscription de la création', async () => {
+    const [creation] = await snapshots();
+    const { revision } = await read();
+
+    const response = await client(
+      'post',
+      `/api/courses/${courseId}/snapshots/${creation.id}/restore`,
+    ).send({ revision });
+
+    expect(response.status).toBe(400);
+    expect((await read()).revision).toBe(revision);
+  });
+
+  it('n’inscrit rien pour un cours créé depuis l’application', async () => {
+    const created = await client('post', '/api/ues/UTC502/courses').send({
+      title: 'Créé à la main',
+    });
+    const { id } = created.body as Course;
+
+    const list = await client('get', `/api/courses/${id}/snapshots`);
+    await client('delete', `/api/courses/${id}`);
+
+    expect(created.status).toBe(201);
+    expect(list.body).toEqual([]);
   });
 
   it('refuse de créer un cours dans une UE inconnue ou avec un exercice', async () => {
@@ -159,9 +187,10 @@ describe('Serveur MCP : création d’un cours, documents entiers et exercices',
     expect(second.sections[0].id).toBe(first.sections[0].id);
     expect(JSON.stringify(course.sheetContent)).toContain('Seconde version.');
     expect(second.revision).toBe(first.revision + 1);
-    expect((await snapshots()).map((snapshot) => snapshot.origin)).toEqual([
-      'ai',
-      'ai',
+    expect((await snapshots()).map((snapshot) => snapshot.restorable)).toEqual([
+      true,
+      true,
+      false,
     ]);
   });
 

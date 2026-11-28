@@ -241,6 +241,12 @@ describe('Serveur MCP', () => {
       'add_exercises',
       'set_exercise_solution',
       'upload_course_image',
+      'create_term',
+      'update_term',
+      'create_tool',
+      'update_tool',
+      'create_command',
+      'update_command',
     ]);
     expect(
       tools
@@ -255,6 +261,12 @@ describe('Serveur MCP', () => {
       ['add_exercises', false],
       ['set_exercise_solution', true],
       ['upload_course_image', false],
+      ['create_term', false],
+      ['update_term', true],
+      ['create_tool', false],
+      ['update_tool', true],
+      ['create_command', false],
+      ['update_command', true],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));
   });
@@ -456,6 +468,7 @@ describe('Serveur MCP', () => {
       libelle: 'Processus',
       forme_developpee: null,
       cours: { id: courseId, title: 'Les processus' },
+      modifie_le: expect.any(String) as string,
       losses: [],
     });
     expect(term.content[1].text).toBe(definition);
@@ -471,16 +484,19 @@ describe('Serveur MCP', () => {
 
     const tools = JSON.parse((await call('list_tools')).content[0].text) as {
       id: number;
-      name: string;
+      outil: string;
     }[];
-    const cisco = tools.find((tool) => tool.name === 'Cisco IOS')?.id;
+    const cisco = tools.find((tool) => tool.outil === 'Cisco IOS')?.id;
     const tool = await call('read_tool', { tool: cisco });
     const commands = JSON.parse(
       (await call('read_commands', { tool: cisco })).content[0].text,
     ) as { nom: string }[];
     const unknown = await call('read_commands', { tool: 100000 });
 
-    expect(tools.map((item) => item.name)).toEqual(['Cisco IOS', 'Shell Unix']);
+    expect(tools.map((item) => item.outil)).toEqual([
+      'Cisco IOS',
+      'Shell Unix',
+    ]);
     expect(JSON.parse(tool.content[0].text)).toMatchObject({
       outil: 'Cisco IOS',
       presentation: 'Terminal des routeurs et commutateurs Cisco.',

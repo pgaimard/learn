@@ -132,6 +132,7 @@ describe('Instantanés d’un cours', () => {
         revision: before.revision,
         title: 'Les processus',
         createdAt: expect.any(String) as string,
+        restorable: true,
       },
     ]);
     // Le schéma de la version A reste sur le disque, à côté de celui de la version B.
