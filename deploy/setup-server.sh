@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prépare un serveur Ubuntu vierge à recevoir l'application : Docker, pare-feu,
-# utilisateur de déploiement, fichier .env, sauvegarde quotidienne, accès SSH par clé uniquement.
+# utilisateur de déploiement, fichier .env, sauvegarde quotidienne, service de mise à jour,
+# accès SSH par clé uniquement.
 # Peut être relancé sans risque : chaque étape ne fait que ce qui manque.
 #
 # Usage : sudo ./deploy/setup-server.sh <nom-de-domaine>
@@ -119,6 +120,7 @@ main() {
   create_deploy_user
   create_env_file
   schedule_backup
+  "$APP_DIR/deploy/install-update-service.sh"
   harden_ssh
   echo "Serveur prêt. Premier déploiement : sudo -u $DEPLOY_USER $APP_DIR/deploy/deploy.sh <tag>"
 }
