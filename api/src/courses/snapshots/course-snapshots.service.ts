@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { collectFigures } from '../content/collect-figures.js';
@@ -18,10 +22,18 @@ export const MAX_SNAPSHOTS: Record<SnapshotOrigin, number> = {
 export type SnapshotSummary = Pick<
   CourseSnapshot,
   'id' | 'origin' | 'revision' | 'title' | 'createdAt'
->;
+> & {
+  // Faux pour l'inscription d'une création : il n'y a pas d'état d'avant à remettre.
+  restorable: boolean;
+};
+
+// Instantané qui garde un état : tout sauf l'inscription d'une création.
+export type RestorableSnapshot = CourseSnapshot & { content: ContentNode };
 
 // Les trois documents d'un cours ou d'un instantané.
-type Documents = Pick<Course, 'content' | 'sheetContent' | 'exercisesContent'>;
+type Documents = Pick<Course, 'sheetContent' | 'exercisesContent'> & {
+  content: ContentNode | null;
+};
 
 export function documentsOf(holder: Documents): ContentNode[] {
   return [holder.content, holder.sheetContent, holder.exercisesContent].filter(
@@ -38,25 +50,42 @@ export class CourseSnapshotsService {
 
   // Du plus récent au plus ancien, sans les documents.
   list(courseId: number): Promise<SnapshotSummary[]> {
-    return this.snapshots.find({
-      select: {
-        id: true,
-        origin: true,
-        revision: true,
-        title: true,
-        createdAt: true,
-      },
-      where: { courseId },
-      order: { id: 'DESC' },
-    });
+    return this.snapshots.query<SnapshotSummary[]>(
+      `SELECT id, origin, revision, title, created_at AS "createdAt",
+              content IS NOT NULL AS restorable
+         FROM course_snapshots
+        WHERE course_id = $1
+        ORDER BY id DESC`,
+      [courseId],
+    );
   }
 
-  async findOne(courseId: number, id: number): Promise<CourseSnapshot> {
+  // Instantané à restaurer : l'inscription d'une création n'en est pas un.
+  async findOne(courseId: number, id: number): Promise<RestorableSnapshot> {
     const snapshot = await this.snapshots.findOneBy({ id, courseId });
     if (!snapshot) {
       throw new NotFoundException('Cette version du cours n’existe pas.');
     }
-    return snapshot;
+    if (snapshot.content === null) {
+      throw new BadRequestException(
+        'Cette version marque la création du cours : il n’y a pas d’état antérieur à restaurer.',
+      );
+    }
+    return snapshot as RestorableSnapshot;
+  }
+
+  // Inscrit la création du cours par l'IA : une version sans état antérieur, que la
+  // rotation des instantanés n'efface pas.
+  async recordCreation(manager: EntityManager, course: Course): Promise<void> {
+    await manager.save(
+      manager.create(CourseSnapshot, {
+        courseId: course.id,
+        origin: 'ai',
+        revision: course.revision,
+        title: course.title,
+        content: null,
+      }),
+    );
   }
 
   // Garde l'état du cours tel qu'il est donné, à prendre avant de le modifier, puis ne
@@ -81,8 +110,10 @@ export class CourseSnapshotsService {
       `DELETE FROM course_snapshots
         WHERE course_id = $1
           AND origin = $2
+          AND content IS NOT NULL
           AND id NOT IN (SELECT id FROM course_snapshots
                           WHERE course_id = $1 AND origin = $2
+                            AND content IS NOT NULL
                           ORDER BY id DESC
                           LIMIT $3)`,
       [course.id, origin, MAX_SNAPSHOTS[origin]],

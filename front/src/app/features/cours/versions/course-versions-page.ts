@@ -40,6 +40,7 @@ export class CourseVersionsPage {
   protected readonly errors = signal<string[]>([]);
   protected readonly isRestoring = signal(false);
   protected readonly originLabels = ORIGIN_LABELS;
+  protected readonly creationLabel = 'Création du cours par l’IA';
 
   constructor() {
     effect(() => this.load(Number(this.id())));

@@ -30,6 +30,7 @@ import { CreateCourseSnapshots1796300000000 } from './1796300000000-create-cours
 import { CreateAiAccessTokens1796400000000 } from './1796400000000-create-ai-access-tokens.js';
 import { AddHeadingIds1796500000000 } from './1796500000000-add-heading-ids.js';
 import { CreateObjectSnapshots1796600000000 } from './1796600000000-create-object-snapshots.js';
+import { AllowCourseCreationSnapshots1796700000000 } from './1796700000000-allow-course-creation-snapshots.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -64,4 +65,5 @@ export const migrations = [
   CreateAiAccessTokens1796400000000,
   AddHeadingIds1796500000000,
   CreateObjectSnapshots1796600000000,
+  AllowCourseCreationSnapshots1796700000000,
 ];

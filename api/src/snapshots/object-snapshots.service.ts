@@ -79,15 +79,18 @@ export class ObjectSnapshotsService {
     await manager.query(
       `DELETE FROM object_snapshots
         WHERE object_type = $1 AND object_id = $2 AND origin = $3
+          AND state IS NOT NULL
           AND id NOT IN (SELECT id FROM object_snapshots
                           WHERE object_type = $1 AND object_id = $2 AND origin = $3
+                            AND state IS NOT NULL
                           ORDER BY id DESC
                           LIMIT $4)`,
       [target.type, target.id, origin, MAX_SNAPSHOTS[origin]],
     );
   }
 
-  // Inscrit la création d'un objet par l'IA : une version sans état antérieur.
+  // Inscrit la création d'un objet par l'IA : une version sans état antérieur, que la
+  // rotation des instantanés n'efface pas.
   recordCreation(
     manager: EntityManager,
     target: SnapshotTarget,
