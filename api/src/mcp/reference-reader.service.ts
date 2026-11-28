@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
 import { SearchGroup, SearchService } from '../search/search.service.js';
 import type { ExcerptSegment } from '../search/parse-excerpt.js';
-import { TermType } from '../terms/term.entity.js';
+import { Term, TermType } from '../terms/term.entity.js';
 import { TermsService } from '../terms/terms.service.js';
 import { CommandsService, CommandView } from '../tools/commands.service.js';
 import { Tool } from '../tools/tool.entity.js';
@@ -10,13 +10,26 @@ import { ToolsService } from '../tools/tools.service.js';
 
 // Les termes, les outils et les commandes sont rendus avec les clés de termes.json et de
 // commandes.json (contracts/README.md) : ce que l'IA lit a la forme de ce qu'elle écrira.
-const TERM_TYPE_NAMES: Record<TermType, string> = {
+export const TERM_TYPE_NAMES: Record<TermType, string> = {
   definition: 'definition',
   acronym: 'acronyme',
 };
 
 export const TERM_TYPE_CHOICES = ['definition', 'acronyme'] as const;
-type TermTypeChoice = (typeof TERM_TYPE_CHOICES)[number];
+export type TermTypeChoice = (typeof TERM_TYPE_CHOICES)[number];
+
+// Ce qui situe un terme. « modifie_le » est à redonner à update_term.
+export function termAbout(term: Term): object {
+  return {
+    id: term.id,
+    ue: term.ue?.code,
+    type: TERM_TYPE_NAMES[term.type],
+    libelle: term.label,
+    forme_developpee: term.expandedForm,
+    cours: term.course ?? null,
+    modifie_le: term.updatedAt.toISOString(),
+  };
+}
 
 export interface TermFilters {
   ue: string;
@@ -107,21 +120,19 @@ export class ReferenceReaderService {
     const term = await this.termsService.findById(id);
     const { markdown, losses } = contentToMarkdown(term.content);
     return {
-      about: {
-        id: term.id,
-        ue: term.ue?.code,
-        type: TERM_TYPE_NAMES[term.type],
-        libelle: term.label,
-        forme_developpee: term.expandedForm,
-        cours: term.course ?? null,
-        losses,
-      },
+      about: { ...termAbout(term), losses },
       markdown,
     };
   }
 
-  listTools(): Promise<object[]> {
-    return this.toolsService.findAll();
+  async listTools(): Promise<object[]> {
+    const tools = await this.toolsService.findAll();
+    return tools.map((tool) => ({
+      id: tool.id,
+      outil: tool.name,
+      presentation: tool.summary,
+      ues: tool.ueCodes,
+    }));
   }
 
   async readTool(id: number): Promise<MarkdownReading> {
