@@ -17,6 +17,7 @@ import { TasksModule } from './tasks/tasks.module.js';
 import { TermsModule } from './terms/terms.module.js';
 import { ToolsModule } from './tools/tools.module.js';
 import { UeModule } from './ue/ue.module.js';
+import { UpdatesModule } from './updates/updates.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module.js';
     ExercisesModule,
     EventsModule,
     ExportsModule,
+    UpdatesModule,
     McpModule,
   ],
   providers: [
