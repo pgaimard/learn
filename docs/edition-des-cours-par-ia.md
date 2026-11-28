@@ -173,8 +173,29 @@ instantanés et se restaurent.
 ### 8.6 Documents sources
 
 Un outil MCP ne reçoit que ce que le modèle écrit : un PDF ou une capture ne peuvent pas y
-passer. Selon ce que Cowork permet : envoi par Claude vers une adresse à usage unique fournie
-par un outil, ou dépôt par Pierre dans le dossier du cours. À trancher avec lui.
+passer. Décision prise avec Pierre : l'envoi par billet à usage unique.
+
+1. Claude demande un billet par l'outil `request_upload` (cours, nature, nom du fichier).
+2. L'outil rend l'adresse d'envoi (`/api/uploads`), le jeton du billet et la commande `curl`
+   à exécuter depuis un terminal. Le billet vaut dix minutes et un seul envoi.
+3. Le fichier est envoyé en `multipart/form-data` (champ `file`), le jeton dans l'en-tête
+   `X-Upload-Ticket`. La réponse dit où il a été rangé.
+
+Protections de la route, seule exception à la session avec le serveur MCP :
+
+- le jeton est tiré au hasard sur 256 bits ; seule son empreinte est en base, et il voyage
+  dans un en-tête, pas dans l'adresse que les journaux du reverse proxy gardent ;
+- le billet est consommé par la garde avant la lecture du corps de la requête : sans billet
+  valable, rien n'est reçu ; un billet ne sert qu'une fois, que l'envoi aboutisse ou non ;
+- le billet est lié à un cours, à une nature et à un nom : le nom du fichier envoyé ne compte pas ;
+- 50 Mo au plus, 20 envois par minute, et les billets en attente tombent avec le jeton d'accès
+  de l'IA quand il est remplacé ou révoqué.
+
+Un document source est rangé dans le dossier de fichiers du cours, comme un fichier déposé à la
+main : un nom déjà pris est numéroté, rien n'est remplacé, et il n'est jamais affiché ni exécuté,
+seulement téléchargé.
+
+Reste à livrer : la nature « image » (PNG ou JPEG d'un cours).
 
 ## 6. Sécurité
 

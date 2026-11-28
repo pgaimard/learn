@@ -71,6 +71,7 @@ describe('Migrations', () => {
       'tool_variants',
       'tools',
       'ues',
+      'upload_tickets',
       'users',
     ]);
     expect(await readUserColumns()).toEqual([

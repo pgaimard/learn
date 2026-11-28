@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { AiAccessToken } from './ai-access-token.entity.js';
+import { UploadTicket } from './ticketed-upload/upload-ticket.entity.js';
 
 const TOKEN_PREFIX = 'learn_';
 
@@ -38,13 +39,18 @@ export class AiAccessService {
     const token = TOKEN_PREFIX + randomBytes(32).toString('base64url');
     await this.tokens.manager.transaction(async (manager) => {
       await manager.clear(AiAccessToken);
+      await manager.clear(UploadTicket);
       await manager.insert(AiAccessToken, { tokenHash: hashToken(token) });
     });
     return token;
   }
 
+  // Les billets d'envoi demandés avec ce jeton cessent de valoir avec lui.
   async revoke(): Promise<void> {
-    await this.tokens.clear();
+    await this.tokens.manager.transaction(async (manager) => {
+      await manager.clear(AiAccessToken);
+      await manager.clear(UploadTicket);
+    });
   }
 
   // Vrai si ce jeton est celui en service ; note alors qu'il vient de servir.

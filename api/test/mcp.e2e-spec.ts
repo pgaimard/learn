@@ -247,6 +247,7 @@ describe('Serveur MCP', () => {
       'update_tool',
       'create_command',
       'update_command',
+      'request_upload',
     ]);
     expect(
       tools
@@ -267,6 +268,7 @@ describe('Serveur MCP', () => {
       ['update_tool', true],
       ['create_command', false],
       ['update_command', true],
+      ['request_upload', false],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));
   });
