@@ -13,7 +13,11 @@ import { Public } from '../../auth/public.decorator.js';
 import { MAX_FILE_SIZE, ReceivedUpload } from '../../files/files.service.js';
 import { UploadTicketGuard } from './upload-ticket.guard.js';
 import type { TicketedRequest } from './upload-ticket.guard.js';
-import { StoredSource, UploadsService } from './uploads.service.js';
+import {
+  StoredImage,
+  StoredSource,
+  UploadsService,
+} from './uploads.service.js';
 
 const UPLOADS_PER_MINUTE = 20;
 
@@ -36,12 +40,12 @@ export class UploadsController {
   upload(
     @Req() request: TicketedRequest,
     @UploadedFile() file: ReceivedUpload | undefined,
-  ): Promise<StoredSource> {
+  ): Promise<StoredSource | StoredImage> {
     if (!file) {
       throw new BadRequestException(
         'Aucun fichier reçu : envoyez-le dans le champ « file ».',
       );
     }
-    return this.uploads.storeSource(request.uploadTicket, file);
+    return this.uploads.store(request.uploadTicket, file);
   }
 }

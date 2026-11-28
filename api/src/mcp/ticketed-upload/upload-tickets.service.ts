@@ -16,8 +16,11 @@ export interface IssuedTicket {
 // Ce qu'un billet valide autorise.
 export type RedeemedTicket = Pick<
   UploadTicket,
-  'courseId' | 'kind' | 'fileName'
+  'courseId' | 'kind' | 'fileName' | 'altText'
 >;
+
+// Ce qu'un billet annonce : la nature du fichier, son nom, et le texte alternatif d'une image.
+export type TicketRequest = Pick<UploadTicket, 'kind' | 'fileName' | 'altText'>;
 
 // Le jeton est tiré au hasard sur 256 bits : une empreinte simple suffit.
 function hashToken(token: string): string {
@@ -34,11 +37,7 @@ export class UploadTicketsService {
 
   // Crée un billet pour ce cours et rend son jeton : c'est la seule fois où il est
   // lisible. Les billets expirés ou déjà utilisés sont effacés au passage.
-  async issue(
-    courseId: number,
-    kind: UploadKind,
-    fileName: string,
-  ): Promise<IssuedTicket> {
+  async issue(courseId: number, request: TicketRequest): Promise<IssuedTicket> {
     await this.coursesService.findById(courseId);
     await this.tickets
       .createQueryBuilder()
@@ -50,8 +49,7 @@ export class UploadTicketsService {
     await this.tickets.insert({
       tokenHash: hashToken(token),
       courseId,
-      kind,
-      fileName,
+      ...request,
       expiresAt,
     });
     return { token, expiresAt };
@@ -67,15 +65,21 @@ export class UploadTicketsService {
       .where('token_hash = :hash', { hash: hashToken(token) })
       .andWhere('used_at IS NULL')
       .andWhere('expires_at > now()')
-      .returning(['courseId', 'kind', 'fileName'])
+      .returning(['courseId', 'kind', 'fileName', 'altText'])
       .execute();
     const [row] = result.raw as {
       course_id: number;
       kind: UploadKind;
       file_name: string;
+      alt_text: string | null;
     }[];
     return row
-      ? { courseId: row.course_id, kind: row.kind, fileName: row.file_name }
+      ? {
+          courseId: row.course_id,
+          kind: row.kind,
+          fileName: row.file_name,
+          altText: row.alt_text,
+        }
       : null;
   }
 }
