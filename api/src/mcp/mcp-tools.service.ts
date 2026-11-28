@@ -20,6 +20,7 @@ import {
   TERM_TYPE_CHOICES,
 } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
+import { ToolWriterService } from './tool-writer.service.js';
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 // Une écriture se défait par l'écran des versions du cours, mais elle remplace ou retire
@@ -101,6 +102,7 @@ export class McpToolsService {
     private readonly referenceReader: ReferenceReaderService,
     private readonly courseWriter: CourseWriterService,
     private readonly termWriter: TermWriterService,
+    private readonly toolWriter: ToolWriterService,
   ) {}
 
   // Un serveur par requête : le point d'entrée ne garde aucun état entre deux appels.
@@ -137,6 +139,7 @@ export class McpToolsService {
     this.registerDocumentWriting(server);
     this.registerImageUpload(server);
     this.registerTermWriting(server);
+    this.registerToolWriting(server);
     return server;
   }
 
@@ -261,7 +264,7 @@ export class McpToolsService {
       {
         title: 'Lire un outil',
         description:
-          'Rend un outil avec les clés de commandes.json (outil, presentation, modes, declinaisons), ses UE et la liste de ses commandes (identifiant, nom, description), puis sa fiche « fonctionnement » en Markdown.',
+          'Rend un outil avec les clés de commandes.json (outil, presentation, modes, declinaisons), ses UE, « modifie_le » (à redonner à update_tool) et la liste de ses commandes (identifiant, nom, description), puis sa fiche « fonctionnement » en Markdown.',
         inputSchema: { tool: toolId },
         annotations: READ_ONLY,
       },
@@ -562,6 +565,83 @@ export class McpToolsService {
       ({ term, modifie_le: readAt, ...changes }) =>
         this.run('update_term', () =>
           this.termWriter.updateTerm(term, readAt, changes),
+        ),
+    );
+  }
+
+  private registerToolWriting(server: McpServer): void {
+    const fields = {
+      presentation: z
+        .string()
+        .trim()
+        .max(300)
+        .optional()
+        .describe('Une phrase qui présente l’outil.'),
+      fonctionnement: z
+        .string()
+        .min(1)
+        .max(20_000)
+        .optional()
+        .describe(
+          'Fiche de l’outil en Markdown, au format de read_content_format, sans image.',
+        ),
+      modes: z
+        .array(
+          z.object({
+            nom: z.string().trim().min(1).max(100),
+            invite: z.string().trim().max(100).optional(),
+            entree: z.string().trim().max(500).optional(),
+          }),
+        )
+        .max(30)
+        .optional()
+        .describe(
+          'Modes d’un terminal, dans l’ordre où on les traverse : nom, invite affichée, commande pour y entrer.',
+        ),
+      declinaisons: z
+        .array(z.string().trim().min(1).max(50))
+        .max(30)
+        .optional()
+        .describe('Variantes de l’outil, par exemple « bash » et « zsh ».'),
+      ues: z
+        .array(z.string())
+        .max(50)
+        .optional()
+        .describe('Codes des UE où l’outil sert.'),
+    };
+    const outil = z.string().trim().min(1).max(100).describe('Nom de l’outil.');
+    server.registerTool(
+      'create_tool',
+      {
+        title: 'Créer un outil',
+        description:
+          'Crée un outil (bash, Cisco IOS, git…) avec les clés de commandes.json. Refusé si un outil porte déjà ce nom, sans tenir compte de la casse : le message donne alors son identifiant, à modifier par update_tool. Consulter list_tools avant de créer. La création est inscrite dans les versions de l’outil. La réponse donne son identifiant et « modifie_le ».',
+        inputSchema: { outil, ...fields },
+        annotations: ADDING,
+      },
+      (tool) => this.run('create_tool', () => this.toolWriter.createTool(tool)),
+    );
+    server.registerTool(
+      'update_tool',
+      {
+        title: 'Modifier un outil',
+        description:
+          'Modifie un outil. Un champ absent reste tel quel. Le nom, la présentation et la fiche « fonctionnement » donnés remplacent les anciens ; lire d’abord l’outil avec read_tool : ce que « losses » signale sera perdu. Les modes, les déclinaisons et les UE donnés s’ajoutent à ceux de l’outil, et un mode déjà présent sous ce nom reçoit l’invite et l’entrée données : rien n’est retiré. L’écriture est refusée si l’outil a changé depuis la date « modifie_le » indiquée (le relire alors). L’état d’avant est gardé dans les versions de l’outil. La réponse donne la nouvelle date « modifie_le ».',
+        inputSchema: {
+          tool: toolId,
+          modifie_le: z
+            .string()
+            .describe(
+              'Date « modifie_le » lue par read_tool ou rendue par la dernière écriture.',
+            ),
+          outil: outil.optional(),
+          ...fields,
+        },
+        annotations: REPLACING,
+      },
+      ({ tool, modifie_le: readAt, ...changes }) =>
+        this.run('update_tool', () =>
+          this.toolWriter.updateTool(tool, readAt, changes),
         ),
     );
   }

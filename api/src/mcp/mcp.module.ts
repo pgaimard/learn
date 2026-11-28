@@ -16,6 +16,7 @@ import { McpToolsService } from './mcp-tools.service.js';
 import { McpController } from './mcp.controller.js';
 import { ReferenceReaderService } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
+import { ToolWriterService } from './tool-writer.service.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { TermWriterService } from './term-writer.service.js';
     McpToolsService,
     ReferenceReaderService,
     TermWriterService,
+    ToolWriterService,
   ],
 })
 export class McpModule {}
