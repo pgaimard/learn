@@ -22,9 +22,9 @@ import {
 } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
 import { ToolWriterService } from './tool-writer.service.js';
-import { UPLOAD_KINDS } from './uploads/upload-ticket.entity.js';
-import { UPLOAD_TICKET_HEADER } from './uploads/upload-ticket.guard.js';
-import { UploadTicketsService } from './uploads/upload-tickets.service.js';
+import { UPLOAD_KINDS } from './ticketed-upload/upload-ticket.entity.js';
+import { UPLOAD_TICKET_HEADER } from './ticketed-upload/upload-ticket.guard.js';
+import { UploadTicketsService } from './ticketed-upload/upload-tickets.service.js';
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 // Une écriture se défait par l'écran des versions du cours, mais elle remplace ou retire

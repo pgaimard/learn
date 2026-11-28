@@ -19,11 +19,11 @@ import { McpController } from './mcp.controller.js';
 import { ReferenceReaderService } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
 import { ToolWriterService } from './tool-writer.service.js';
-import { UploadTicket } from './uploads/upload-ticket.entity.js';
-import { UploadTicketGuard } from './uploads/upload-ticket.guard.js';
-import { UploadTicketsService } from './uploads/upload-tickets.service.js';
-import { UploadsController } from './uploads/uploads.controller.js';
-import { UploadsService } from './uploads/uploads.service.js';
+import { UploadTicket } from './ticketed-upload/upload-ticket.entity.js';
+import { UploadTicketGuard } from './ticketed-upload/upload-ticket.guard.js';
+import { UploadTicketsService } from './ticketed-upload/upload-tickets.service.js';
+import { UploadsController } from './ticketed-upload/uploads.controller.js';
+import { UploadsService } from './ticketed-upload/uploads.service.js';
 
 @Module({
   imports: [

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { AiAccessToken } from './ai-access-token.entity.js';
-import { UploadTicket } from './uploads/upload-ticket.entity.js';
+import { UploadTicket } from './ticketed-upload/upload-ticket.entity.js';
 
 const TOKEN_PREFIX = 'learn_';
 
