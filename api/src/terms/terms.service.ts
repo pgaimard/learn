@@ -28,11 +28,11 @@ import {
 import { Ue } from '../ue/ue.entity.js';
 import { CreateTermDto } from './dto/create-term.dto.js';
 import { ListTermsDto } from './dto/list-terms.dto.js';
-import { UpdateTermDto } from './dto/update-term.dto.js';
 import { TermImage } from './images/term-image.entity.js';
 import { TermImagesService } from './images/term-images.service.js';
 import { resolveExpandedForm } from './term-rules.js';
 import { Term } from './term.entity.js';
+import type { TermType } from './term.entity.js';
 
 const UNIQUE_VIOLATION = '23505';
 const EXCERPT_LENGTH = 200;
@@ -55,6 +55,16 @@ export type TermState = Pick<
   'type' | 'label' | 'expandedForm' | 'content' | 'ueId' | 'courseId'
 >;
 
+// Ce qu'une création reçoit, de l'interface (DTO validé) ou de l'IA ; une modification
+// n'en donne qu'une partie.
+export type TermInput = Omit<CreateTermDto, 'content'> & { content?: object };
+export type TermChanges = Partial<TermInput>;
+
+// Écriture de l'IA : la date de modification du terme qu'elle a lue (ISO 8601).
+export interface AiWrite {
+  readAt: string;
+}
+
 function targetOf(id: number): SnapshotTarget {
   return { type: 'term', id };
 }
@@ -62,7 +72,7 @@ function targetOf(id: number): SnapshotTarget {
 type Origin = Pick<Term, 'ueId' | 'courseId'>;
 // À la création, l'UE n'est pas encore connue.
 type CurrentOrigin = { ueId: number | null; courseId: number | null };
-type OriginRequest = Pick<CreateTermDto, 'ueCode' | 'courseId'>;
+type OriginRequest = Pick<TermChanges, 'ueCode' | 'courseId'>;
 
 @Injectable()
 export class TermsService {
@@ -120,7 +130,27 @@ export class TermsService {
     return term;
   }
 
-  async create(input: CreateTermDto): Promise<Term> {
+  // Terme de même type et de même libellé dans l'UE, sans tenir compte de la casse.
+  async findDuplicate(
+    ueCode: string,
+    type: TermType,
+    label: string,
+  ): Promise<Pick<Term, 'id'> | null> {
+    const ue = await this.findUe(ueCode, BadRequestException);
+    return this.terms
+      .createQueryBuilder('term')
+      .select('term.id')
+      .where('term.ue_id = :ueId', { ueId: ue.id })
+      .andWhere('term.type = :type', { type })
+      .andWhere('lower(term.label) = lower(:label)', { label })
+      .getOne();
+  }
+
+  // author : une création par l'IA est inscrite dans les versions du terme.
+  async create(
+    input: TermInput,
+    author: 'editor' | 'ai' = 'editor',
+  ): Promise<Term> {
     const content = checkContent(input.content ?? EMPTY_CONTENT);
     if (collectFigures(content).length > 0) {
       throw new BadRequestException(
@@ -139,11 +169,23 @@ export class TermsService {
       plainText: extractPlainText(content),
       ...origin,
     });
-    const saved = await this.save(this.terms.manager, term);
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const created = await this.save(manager, term);
+      if (author === 'ai') {
+        await this.snapshots.recordCreation(
+          manager,
+          targetOf(created.id),
+          created.label,
+        );
+      }
+      return created;
+    });
     return this.findById(saved.id);
   }
 
-  async update(id: number, changes: UpdateTermDto): Promise<Term> {
+  // ai : écriture de l'IA. Elle est refusée si le terme a changé depuis sa lecture, et
+  // l'état d'avant est gardé dans un instantané.
+  async update(id: number, changes: TermChanges, ai?: AiWrite): Promise<Term> {
     const current = await this.findById(id);
     const type = changes.type ?? current.type;
     const origin = await this.resolveOrigin(changes, current);
@@ -158,18 +200,21 @@ export class TermsService {
       ...origin,
     };
     const term = this.terms.create({ id, ...updates });
-    if (changes.content === undefined) {
-      await this.save(this.terms.manager, term);
-      return this.findById(id);
+    let figures: FigureReference[] | null = null;
+    if (changes.content !== undefined) {
+      term.content = checkContent(changes.content);
+      term.plainText = extractPlainText(term.content);
+      figures = collectFigures(term.content);
+      await this.imagesService.assertFiguresExist(id, figures);
     }
-    term.content = checkContent(changes.content);
-    term.plainText = extractPlainText(term.content);
-    const figures = collectFigures(term.content);
-    await this.imagesService.assertFiguresExist(id, figures);
-    // Le terme et ses images changent ensemble ou pas du tout.
+    // Le terme, son instantané et ses images changent ensemble ou pas du tout.
     const unused = await this.dataSource.transaction(async (manager) => {
+      if (ai) {
+        await this.assertUnchanged(manager, id, ai.readAt);
+        await this.takeSnapshot(manager, id, 'ai');
+      }
       await this.save(manager, term);
-      return this.reconcileImages(manager, id, figures);
+      return figures ? this.reconcileImages(manager, id, figures) : [];
     });
     await this.imagesService.removeFiles(unused);
     return this.findById(id);
@@ -237,6 +282,25 @@ export class TermsService {
     });
     await this.imagesService.removeFiles(unused);
     return this.findById(id);
+  }
+
+  // Verrouille le terme le temps de l'écriture et refuse si sa date de modification n'est
+  // plus celle qui a été lue.
+  private async assertUnchanged(
+    manager: EntityManager,
+    id: number,
+    readAt: string,
+  ): Promise<void> {
+    const term = await manager.findOneOrFail(Term, {
+      select: { id: true, updatedAt: true },
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (term.updatedAt.toISOString() !== readAt) {
+      throw new ConflictException(
+        'Ce terme a changé depuis sa lecture : relisez-le avant de le modifier.',
+      );
+    }
   }
 
   // Images que les instantanés du terme montrent encore : elles ne doivent pas être

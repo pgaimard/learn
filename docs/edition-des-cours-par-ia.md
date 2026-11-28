@@ -154,6 +154,10 @@ sur les termes, puis sur les outils et les commandes.
 
 - Outils calqués sur les imports existants, aux formats `termes.json` et `commandes.json`, avec
   les mêmes règles de doublons.
+- Termes : `create_term` (UE, type, libellé, forme développée, définition en Markdown, cours
+  d'origine) et `update_term`, qui reçoit la date `modifie_le` rendue par `read_term` ou par
+  l'écriture précédente. Une définition créée par l'IA ne contient pas d'image ; une
+  modification garde celles du terme, écrites par leur adresse.
 
 Fait quand : une définition et une commande modifiées par l'IA se retrouvent dans les
 instantanés et se restaurent.

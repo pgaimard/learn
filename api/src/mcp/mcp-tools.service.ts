@@ -19,6 +19,7 @@ import {
   ReferenceReaderService,
   TERM_TYPE_CHOICES,
 } from './reference-reader.service.js';
+import { TermWriterService } from './term-writer.service.js';
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 // Une écriture se défait par l'écran des versions du cours, mais elle remplace ou retire
@@ -99,6 +100,7 @@ export class McpToolsService {
     private readonly courseReader: CourseReaderService,
     private readonly referenceReader: ReferenceReaderService,
     private readonly courseWriter: CourseWriterService,
+    private readonly termWriter: TermWriterService,
   ) {}
 
   // Un serveur par requête : le point d'entrée ne garde aucun état entre deux appels.
@@ -134,6 +136,7 @@ export class McpToolsService {
     this.registerSectionWriting(server);
     this.registerDocumentWriting(server);
     this.registerImageUpload(server);
+    this.registerTermWriting(server);
     return server;
   }
 
@@ -223,7 +226,7 @@ export class McpToolsService {
       {
         title: 'Lire un terme',
         description:
-          'Rend un terme avec les clés de termes.json (type, libelle, forme_developpee), puis sa définition en Markdown. Le premier bloc donne aussi « losses », ce qu’une réécriture de la définition perdrait.',
+          'Rend un terme avec les clés de termes.json (type, libelle, forme_developpee), puis sa définition en Markdown. Le premier bloc donne aussi « modifie_le », à redonner à update_term, et « losses », ce qu’une réécriture de la définition perdrait.',
         inputSchema: {
           term: z
             .number()
@@ -248,7 +251,7 @@ export class McpToolsService {
       {
         title: 'Lister les outils',
         description:
-          'Liste les outils dont on apprend les commandes (bash, Cisco IOS, git…) : identifiant, nom, présentation et UE où ils servent.',
+          'Liste les outils dont on apprend les commandes (bash, Cisco IOS, git…), avec les clés de commandes.json : identifiant, outil (son nom), presentation et UE où ils servent.',
         annotations: READ_ONLY,
       },
       () => this.run('list_tools', () => this.referenceReader.listTools()),
@@ -477,6 +480,88 @@ export class McpToolsService {
       ({ exercise, markdown, ...where }) =>
         this.run('set_exercise_solution', () =>
           this.courseWriter.setExerciseSolution(where, exercise, markdown),
+        ),
+    );
+  }
+
+  private registerTermWriting(server: McpServer): void {
+    const libelle = z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Libellé du terme, tel qu’il s’écrit dans les cours.');
+    const formeDeveloppee = z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .describe(
+        'Forme développée d’un acronyme. Obligatoire pour un acronyme, interdite pour une définition.',
+      );
+    const definition = z
+      .string()
+      .min(1)
+      .max(10_000)
+      .describe(
+        'La définition en Markdown, au format de read_content_format (« Définition riche »).',
+      );
+    server.registerTool(
+      'create_term',
+      {
+        title: 'Créer un terme',
+        description:
+          'Crée un terme (définition ou acronyme) dans une UE, avec les clés de termes.json. La définition est obligatoire pour une définition, facultative pour un acronyme ; elle ne contient pas d’image. Refusé si l’UE a déjà un terme de même type et de même libellé, sans tenir compte de la casse : le message donne alors son identifiant, à modifier par update_term. Consulter list_terms avant de créer. La création est inscrite dans les versions du terme. La réponse donne son identifiant et « modifie_le ».',
+        inputSchema: {
+          ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
+          type: z
+            .enum(TERM_TYPE_CHOICES)
+            .describe('Une définition ou un acronyme.'),
+          libelle,
+          forme_developpee: formeDeveloppee.optional(),
+          definition: definition.optional(),
+          cours: courseId
+            .optional()
+            .describe(
+              'Cours de cette UE dont le terme est issu. Absent : aucun.',
+            ),
+        },
+        annotations: ADDING,
+      },
+      (term) => this.run('create_term', () => this.termWriter.createTerm(term)),
+    );
+    server.registerTool(
+      'update_term',
+      {
+        title: 'Modifier un terme',
+        description:
+          'Modifie un terme : son libellé, sa forme développée, sa définition ou son cours d’origine. Un champ absent reste tel quel ; la définition donnée remplace l’ancienne en entier. Lire d’abord le terme avec read_term : ce que « losses » signale sera perdu, et une image existante s’écrit avec l’adresse que la lecture a donnée. L’écriture est refusée si le terme a changé depuis la date « modifie_le » indiquée (le relire alors). L’état d’avant est gardé dans les versions du terme. La réponse donne la nouvelle date « modifie_le ».',
+        inputSchema: {
+          term: z
+            .number()
+            .int()
+            .positive()
+            .describe('Identifiant du terme, donné par list_terms.'),
+          modifie_le: z
+            .string()
+            .describe(
+              'Date « modifie_le » lue par read_term ou rendue par la dernière écriture.',
+            ),
+          libelle: libelle.optional(),
+          forme_developpee: formeDeveloppee.optional(),
+          definition: definition.optional(),
+          cours: courseId
+            .nullable()
+            .optional()
+            .describe(
+              'Cours de l’UE dont le terme est issu ; null pour le détacher de tout cours.',
+            ),
+        },
+        annotations: REPLACING,
+      },
+      ({ term, modifie_le: readAt, ...changes }) =>
+        this.run('update_term', () =>
+          this.termWriter.updateTerm(term, readAt, changes),
         ),
     );
   }
