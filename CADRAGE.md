@@ -99,6 +99,7 @@ Les rappels par e-mail ne sont pas à développer avant demande.
 - **Termes, outils et commandes — édition par l'IA** : l'IA les écrit aux formats du paquet (`termes.json`, `commandes.json`), avec les mêmes règles de doublons.
 - **Instantanés** : un écran liste les instantanés d'un objet, datés, avec leur origine, et en restaure un, images comprises. Une image encore référencée par un instantané n'est pas effacée.
 - **Export** : un écran d'administration télécharge une archive de toute la donnée, soit l'export de la base et tous les fichiers envoyés, au format de la sauvegarde quotidienne. La réinjection se fait sur le serveur par la procédure de restauration, pas depuis l'interface.
+- **Mise à jour depuis l'interface** : l'écran d'administration indique la version en service et, sur demande, la dernière version publiée. Si elle est plus récente, un bouton lance la mise à jour, après confirmation par le mot de passe. Une sauvegarde est prise juste avant. L'écran suit l'avancement et affiche le résultat ; en cas d'échec, il affiche l'erreur et ne tente aucune réparation. Revenir à une version antérieure ne se fait pas depuis l'interface.
 - **Import** : un cours se crée en déposant un « paquet de cours », archive .zip produite par Claude en même temps que le cours réécrit. Aucun passage par Word. Après import, le cours reste entièrement éditable.
 - **Format du paquet de cours** (contrat entre Claude et l'application, à respecter strictement des deux côtés) :
   - `cours.md` : le contenu en Markdown. En-tête de métadonnées : code de l'UE, titre du chapitre, ordre. Titres de niveau 2 à 5 pour sections et sous-sections. Encadrés notés par un marqueur de type en première ligne de citation (`retenir`, `change`, `attention`, `definition`, `savoir`, `noter`, `astuce`). Images référencées par chemin relatif, avec légende. Diaporamas notés comme un encadré de marqueur `diaporama` : chaque image y ouvre une étape, le texte qui la suit l'explique. Grille à cocher notée comme un tableau dont le corps, hors première colonne, n'est fait que de cases `[x]` ou `[ ]`.
@@ -132,13 +133,14 @@ Les rappels par e-mail ne sont pas à développer avant demande.
 - Secrets dans des variables d'environnement, jamais dans le dépôt.
 - L'accès de l'IA a sa propre authentification, distincte de la session et révocable depuis l'interface. Son secret n'est ni dans le dépôt ni dans les journaux, et le nombre d'appels est limité. Cet accès se fait par un jeton, généré depuis l'écran d'administration et envoyé dans un en-tête par le connecteur de Claude ; seule son empreinte est conservée.
 - L'export n'est accessible que par la session, jamais par l'accès de l'IA.
+- La mise à jour depuis l'interface ne donne à l'application aucun pouvoir sur le serveur : elle dépose une demande, qu'un service du serveur exécute. Ce service n'installe qu'une version publiée (tag `v1.2.3` rattaché à `main`) et plus récente que celle en service. L'application n'a accès ni à Docker, ni au dépôt, ni à un secret de déploiement. La demande n'est accessible que par la session, jamais par l'accès de l'IA.
 
 ## 7. Exploitation
 
 - Sauvegarde automatique quotidienne : export de la base et copie du dossier de fichiers vers un second disque, avec rotation.
 - Procédure de restauration documentée et testée une fois.
 - Export manuel de toute la donnée depuis l'interface, restaurable par la même procédure que la sauvegarde quotidienne.
-- Mise à jour : reconstruction des images puis redémarrage par Docker Compose.
+- Mise à jour : reconstruction des images puis redémarrage par Docker Compose, par un script lancé sur le serveur, à la main ou à la demande de l'écran d'administration. Aucun accès entrant n'est nécessaire : le serveur va chercher la version.
 
 ## 8. Découpage en tranches
 
@@ -155,6 +157,7 @@ Chaque tranche est livrée de bout en bout (base, API, écran) et validée avant
 | 6 | Agenda et tâches |
 | 7 | Outils et commandes : outils avec fonctionnement, modes et déclinaisons ; commandes avec options et exemples ; liens vers les UE et les cours ; recherche ; import |
 | 8 | Accès de l'IA par MCP et protection des données, en six étapes : export complet ; révision des cours et instantanés ; MCP en lecture seule ; écritures sur les cours ; écritures sur les termes, outils et commandes ; documents sources |
+| 9 | Mise à jour depuis l'écran d'administration : service du serveur qui exécute les demandes, état et demandes par l'API, écran |
 | Plus tard | Rappels par e-mail ; assistant intégré à l'application, par l'API de Claude : les mêmes opérations que par MCP, question posée depuis un cours, aide à la réalisation des exercices |
 
 ## 9. Hors périmètre
