@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Term } from '../terms/term.entity.js';
+import { SnapshotsModule } from '../snapshots/snapshots.module.js';
 import { TermsModule } from '../terms/terms.module.js';
 import { FilesModule } from '../files/files.module.js';
 import { UeModule } from '../ue/ue.module.js';
@@ -25,6 +26,7 @@ import { CourseSnapshotsService } from './snapshots/course-snapshots.service.js'
     FilesModule,
     ImageStorageModule,
     TermsModule,
+    SnapshotsModule,
   ],
   controllers: [
     CoursesController,

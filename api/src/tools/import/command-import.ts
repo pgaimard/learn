@@ -25,6 +25,8 @@ export interface CommandImportOptions {
   replace: boolean;
   // Cours auquel rattacher toutes les commandes du fichier (import d'un paquet de cours).
   courseId?: number;
+  // Garde l'état d'une commande avant que l'import ne la remplace.
+  snapshot(manager: EntityManager, commandId: number): Promise<void>;
 }
 
 function key(name: string): string {
@@ -92,6 +94,9 @@ export async function importCommands(
       const existing = present.find(
         (command) => key(command.name) === key(parsedCommand.name),
       );
+      if (existing && options.replace) {
+        await options.snapshot(manager, existing.id);
+      }
       const command =
         existing && !options.replace
           ? existing
