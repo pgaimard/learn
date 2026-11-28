@@ -4,6 +4,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Max,
   Min,
@@ -51,6 +52,13 @@ export class Environment {
   @IsString()
   @IsNotEmpty()
   UPLOADS_DIR!: string;
+
+  // Dossier d'échange avec le service de mise à jour du serveur. Absent hors de la pile
+  // Docker : la mise à jour depuis l'interface n'est alors pas proposée.
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  UPDATE_DIR?: string;
 }
 
 export function validateEnvironment(raw: Record<string, unknown>): Environment {

@@ -26,6 +26,7 @@ test-results/
 data/
 uploads/
 backups/
+var/
 *.dump
 *.sql.gz
 

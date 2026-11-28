@@ -39,8 +39,11 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?}
       SESSION_SECRET: ${SESSION_SECRET:?}
       UPLOADS_DIR: /data/uploads
+      UPDATE_DIR: /data/update
     volumes:
       - uploads:/data/uploads
+      # Dossier d'échange avec le service de mise à jour du serveur (deploy/update.sh).
+      - ./var/update:/data/update
     depends_on:
       db:
         condition: service_healthy
