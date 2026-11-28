@@ -195,7 +195,11 @@ Un document source est rangé dans le dossier de fichiers du cours, comme un fic
 main : un nom déjà pris est numéroté, rien n'est remplacé, et il n'est jamais affiché ni exécuté,
 seulement téléchargé.
 
-Reste à livrer : la nature « image » (PNG ou JPEG d'un cours).
+Une image (nature « image ») est enregistrée dans le cours avec les contrôles de l'envoi depuis
+l'éditeur : format reconnu à son contenu (PNG, JPEG, ou SVG assaini), 5 Mo au plus, refus si le
+cours est ouvert dans l'éditeur. Le billet porte le texte alternatif ; la réponse donne
+l'adresse à écrire dans le Markdown. Comme pour `upload_course_image`, une image que l'écriture
+suivante ne place pas est effacée au prochain enregistrement du cours.
 
 ## 6. Sécurité
 

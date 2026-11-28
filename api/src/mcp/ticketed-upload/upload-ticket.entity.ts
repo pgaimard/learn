@@ -5,8 +5,9 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-// Ce qu'un billet laisse envoyer : un document source, rangé dans le dossier du cours.
-export const UPLOAD_KINDS = ['source'] as const;
+// Ce qu'un billet laisse envoyer : un document source, rangé dans le dossier du cours, ou
+// une image du cours.
+export const UPLOAD_KINDS = ['source', 'image'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 // Billet d'envoi demandé par l'IA : un seul fichier, vers un cours, pendant quelques minutes.
@@ -28,6 +29,10 @@ export class UploadTicket {
   // Nom annoncé à la demande du billet : celui du fichier envoyé ne compte pas.
   @Column({ name: 'file_name', type: 'text' })
   fileName!: string;
+
+  // Texte alternatif d'une image ; null pour un document source.
+  @Column({ name: 'alt_text', type: 'text', nullable: true })
+  altText!: string | null;
 
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt!: Date;

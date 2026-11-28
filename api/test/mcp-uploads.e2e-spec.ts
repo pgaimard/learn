@@ -31,6 +31,11 @@ interface FileSummary {
 }
 
 const PDF = Buffer.from('%PDF-1.4 essai');
+// Image PNG d'un pixel.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 describe('Serveur MCP : envoi d’un document source par billet', () => {
   let app: NestExpressApplication;
@@ -193,6 +198,65 @@ describe('Serveur MCP : envoi d’un document source par billet', () => {
 
     expect(unknown.isError).toBe(true);
     expect(badName.isError).toBe(true);
+  });
+
+  it('enregistre une image PNG dans le cours et rend l’adresse à écrire', async () => {
+    const issued = JSON.parse(
+      (
+        await call('request_upload', {
+          course: courseId,
+          kind: 'image',
+          alt: 'Capture du terminal',
+        })
+      ).content[0].text,
+    ) as Ticket;
+
+    const response = await supertest(app.getHttpServer())
+      .post('/api/uploads')
+      .set('X-Upload-Ticket', issued.ticket)
+      .attach('file', PNG, 'capture.png');
+    const { src, markdown } = response.body as {
+      src: string;
+      markdown: string;
+    };
+    const image = await client('get', src);
+
+    expect(response.status).toBe(201);
+    expect(src).toMatch(new RegExp(`^/api/courses/${courseId}/images/\\d+$`));
+    expect(markdown).toBe(`![Capture du terminal](${src})`);
+    expect(image.status).toBe(200);
+    expect(image.get('Content-Type')).toBe('image/png');
+  });
+
+  it('refuse comme image un fichier qui n’en est pas une', async () => {
+    const issued = JSON.parse(
+      (
+        await call('request_upload', {
+          course: courseId,
+          kind: 'image',
+          alt: 'Faux',
+        })
+      ).content[0].text,
+    ) as Ticket;
+
+    const response = await send(issued.ticket, 'faux.png');
+
+    expect(response.status).toBe(400);
+  });
+
+  it('demande un nom pour un document source et un texte alternatif pour une image', async () => {
+    const source = await call('request_upload', {
+      course: courseId,
+      kind: 'source',
+    });
+    const image = await call('request_upload', {
+      course: courseId,
+      kind: 'image',
+      name: 'capture.png',
+    });
+
+    expect(source.isError).toBe(true);
+    expect(image.isError).toBe(true);
   });
 
   it('retire les billets en attente quand le jeton d’accès est remplacé', async () => {
