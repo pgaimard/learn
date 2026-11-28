@@ -87,6 +87,8 @@ Ce que fait le service :
 
 Le dossier `var/update` est monté dans le conteneur de l'API. L'application écrit dans `requests/` et ne fait que lire `status.json` et `last.log` (sortie de la dernière exécution). Le conteneur n'a accès ni à Docker ni au dépôt.
 
+Côté API (`api/src/updates`), trois routes sous la session : `GET /api/updates` (état), `POST /api/updates/check` (demande de vérification) et `POST /api/updates` (demande de mise à jour vers la dernière version publiée, mot de passe redemandé). Une demande est refusée tant qu'une autre attend ou qu'une mise à jour est en cours.
+
 Si une mise à jour échoue, l'écran affiche la fin de `last.log`. Rien n'est réparé automatiquement : selon l'étape, relancer `deploy.sh` à la main, ou restaurer la sauvegarde prise juste avant (`docs/restauration.md`).
 
 ## Revenir à la version précédente
