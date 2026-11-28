@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import { CoursesModule } from '../courses/courses.module.js';
+import { FilesModule } from '../files/files.module.js';
 import { SearchModule } from '../search/search.module.js';
 import { TermsModule } from '../terms/terms.module.js';
 import { ToolsModule } from '../tools/tools.module.js';
@@ -18,18 +19,24 @@ import { McpController } from './mcp.controller.js';
 import { ReferenceReaderService } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
 import { ToolWriterService } from './tool-writer.service.js';
+import { UploadTicket } from './uploads/upload-ticket.entity.js';
+import { UploadTicketGuard } from './uploads/upload-ticket.guard.js';
+import { UploadTicketsService } from './uploads/upload-tickets.service.js';
+import { UploadsController } from './uploads/uploads.controller.js';
+import { UploadsService } from './uploads/uploads.service.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AiAccessToken]),
+    TypeOrmModule.forFeature([AiAccessToken, UploadTicket]),
     AuthModule,
     UeModule,
     CoursesModule,
+    FilesModule,
     TermsModule,
     ToolsModule,
     SearchModule,
   ],
-  controllers: [AiAccessController, McpController],
+  controllers: [AiAccessController, McpController, UploadsController],
   providers: [
     AiAccessService,
     AiAccessGuard,
@@ -40,6 +47,9 @@ import { ToolWriterService } from './tool-writer.service.js';
     ReferenceReaderService,
     TermWriterService,
     ToolWriterService,
+    UploadTicketGuard,
+    UploadTicketsService,
+    UploadsService,
   ],
 })
 export class McpModule {}

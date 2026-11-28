@@ -22,6 +22,9 @@ import {
 } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
 import { ToolWriterService } from './tool-writer.service.js';
+import { UPLOAD_KINDS } from './uploads/upload-ticket.entity.js';
+import { UPLOAD_TICKET_HEADER } from './uploads/upload-ticket.guard.js';
+import { UploadTicketsService } from './uploads/upload-tickets.service.js';
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 // Une écriture se défait par l'écran des versions du cours, mais elle remplace ou retire
@@ -105,10 +108,12 @@ export class McpToolsService {
     private readonly termWriter: TermWriterService,
     private readonly toolWriter: ToolWriterService,
     private readonly commandWriter: CommandWriterService,
+    private readonly uploadTickets: UploadTicketsService,
   ) {}
 
   // Un serveur par requête : le point d'entrée ne garde aucun état entre deux appels.
-  createServer(): McpServer {
+  // origin : adresse publique de l'application, pour indiquer où envoyer un fichier.
+  createServer(origin: string): McpServer {
     const server = new McpServer({ name: 'learn', version: '1.0.0' });
     server.registerTool(
       'list_ues',
@@ -143,6 +148,7 @@ export class McpToolsService {
     this.registerTermWriting(server);
     this.registerToolWriting(server);
     this.registerCommandWriting(server);
+    this.registerUploads(server, origin);
     return server;
   }
 
@@ -769,6 +775,48 @@ export class McpToolsService {
         this.run('update_command', () =>
           this.commandWriter.updateCommand({ tool, command, readAt }, changes),
         ),
+    );
+  }
+
+  private registerUploads(server: McpServer, origin: string): void {
+    server.registerTool(
+      'request_upload',
+      {
+        title: 'Demander un billet d’envoi',
+        description:
+          'Prépare l’envoi d’un fichier que ce serveur ne peut pas recevoir comme texte (PDF, document Word, diaporama…) : un document source, rangé dans le dossier de fichiers du cours, où il se télécharge. Rend un billet valable dix minutes pour un seul envoi, et la commande curl qui envoie le fichier : y remplacer le chemin du fichier, puis l’exécuter depuis un terminal. La réponse de l’envoi dit sous quel nom le document a été rangé ; un nom déjà pris dans le dossier est numéroté, rien n’est remplacé. 50 Mo au plus. Sans terminal, l’envoi n’est pas possible : le dire, et proposer que le fichier soit déposé à la main dans le dossier du cours.',
+        inputSchema: {
+          course: courseId,
+          kind: z
+            .enum(UPLOAD_KINDS)
+            .describe('Nature du fichier : « source », un document source.'),
+          name: z
+            .string()
+            .trim()
+            .min(1)
+            .max(255)
+            // Le nom devient celui du fichier dans le dossier du cours.
+            .regex(/^[^/\\\p{Cc}]+$/u, {
+              message:
+                'Le nom ne contient ni « / », ni « \\ », ni caractère de contrôle.',
+            })
+            .describe(
+              'Nom sous lequel ranger le fichier, extension comprise : son nom d’origine.',
+            ),
+        },
+        annotations: ADDING,
+      },
+      ({ course, kind, name }) =>
+        this.run('request_upload', async () => {
+          const ticket = await this.uploadTickets.issue(course, kind, name);
+          const url = `${origin}/api/uploads`;
+          return {
+            url,
+            ticket: ticket.token,
+            expire_le: ticket.expiresAt.toISOString(),
+            commande: `curl --fail-with-body -H "${UPLOAD_TICKET_HEADER}: ${ticket.token}" --form "file=@<chemin du fichier>" "${url}"`,
+          };
+        }),
     );
   }
 
