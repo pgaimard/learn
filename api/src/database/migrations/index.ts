@@ -31,6 +31,8 @@ import { CreateAiAccessTokens1796400000000 } from './1796400000000-create-ai-acc
 import { AddHeadingIds1796500000000 } from './1796500000000-add-heading-ids.js';
 import { CreateObjectSnapshots1796600000000 } from './1796600000000-create-object-snapshots.js';
 import { AllowCourseCreationSnapshots1796700000000 } from './1796700000000-allow-course-creation-snapshots.js';
+import { CreateUploadTickets1796800000000 } from './1796800000000-create-upload-tickets.js';
+import { AddUploadTicketAltText1796900000000 } from './1796900000000-add-upload-ticket-alt-text.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -66,4 +68,6 @@ export const migrations = [
   AddHeadingIds1796500000000,
   CreateObjectSnapshots1796600000000,
   AllowCourseCreationSnapshots1796700000000,
+  CreateUploadTickets1796800000000,
+  AddUploadTicketAltText1796900000000,
 ];

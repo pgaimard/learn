@@ -31,7 +31,8 @@ export class McpController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    const server = this.tools.createServer();
+    const origin = `${request.protocol}://${request.get('host') ?? ''}`;
+    const server = this.tools.createServer(origin);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
