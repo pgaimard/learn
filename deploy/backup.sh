@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Sauvegarde quotidienne : export de la base et archive des fichiers envoyés, déposés
-# dans le stockage objet, puis suppression des sauvegardes de plus de 30 jours.
+# Sauvegarde quotidienne : export de la base et archive des fichiers envoyés, rangés dans
+# le dossier de sauvegarde du serveur, puis suppression des sauvegardes de plus de 30 jours.
 # Lancé chaque nuit par cron (voir deploy/setup-server.sh) ; se lance aussi à la main.
 set -euo pipefail
 
-readonly RETENTION=30d
+readonly RETENTION_DAYS=30
 
 cd "$(dirname "$(readlink -f "$0")")/.."
 # shellcheck source=deploy/backup-lib.sh
@@ -15,8 +15,8 @@ work=
 trap '[[ -z $work ]] || rm -rf "$work"' EXIT
 
 main() {
-  local remote stamp
-  remote=$(backup_remote)
+  local directory stamp
+  directory=$(backup_directory)
   stamp=$(date -u +%Y-%m-%dT%H%MZ)
   work=$(mktemp -d)
 
@@ -25,10 +25,12 @@ main() {
     >"$work/learn-$stamp.dump"
   docker compose exec -T api tar -czf - -C /data uploads >"$work/learn-$stamp-uploads.tar.gz"
 
-  rclone copy "$work" "$remote"
-  # Rien n'est supprimé si l'envoi a échoué : le script s'est arrêté avant.
-  rclone delete --min-age "$RETENTION" "$remote"
-  echo "Sauvegarde $stamp envoyée."
+  # L'export se fait à part : un export interrompu ne laisse rien dans le dossier.
+  chmod 600 "$work"/learn-*
+  cp -p "$work"/learn-* "$directory/"
+  # Rien n'est supprimé si la copie a échoué : le script s'est arrêté avant.
+  find "$directory" -maxdepth 1 -type f -name 'learn-*' -mtime "+$RETENTION_DAYS" -delete
+  echo "Sauvegarde $stamp rangée dans $directory."
 }
 
 main

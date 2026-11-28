@@ -33,7 +33,7 @@ install_packages() {
   apt-get upgrade -y -q
   # Paquets d'Ubuntu : leurs correctifs de sécurité arrivent par les mises à jour automatiques.
   apt-get install -y -q docker.io docker-compose-v2 docker-buildx git ufw openssl unattended-upgrades \
-    cron rclone
+    cron
   systemctl enable --now docker
 }
 
