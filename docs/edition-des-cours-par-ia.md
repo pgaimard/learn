@@ -162,6 +162,10 @@ sur les termes, puis sur les outils et les commandes.
   `read_tool`). Les modes, les déclinaisons et les UE donnés à `update_tool` s'ajoutent à ceux
   de l'outil : l'IA n'en retire aucun. La date de modification d'un outil avance à chaque
   enregistrement, même si seul un mode change.
+- Commandes : `create_command` et `update_command` (`modifie_le` rendue par `read_commands`).
+  Le mode et les déclinaisons sont cités par leur nom et doivent exister dans l'outil. Un
+  champ donné remplace l'ancien en entier, options et exemples compris ; les UE et les cours
+  donnés s'ajoutent. La date de modification d'une commande avance à chaque enregistrement.
 
 Fait quand : une définition et une commande modifiées par l'IA se retrouvent dans les
 instantanés et se restaurent.

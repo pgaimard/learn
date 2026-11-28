@@ -4,6 +4,7 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { extractMessages } from '../common/http-error.filter.js';
 import { z } from 'zod';
 import { CoursesService } from '../courses/courses.service.js';
+import { CommandWriterService } from './command-writer.service.js';
 import { UeService } from '../ue/ue.service.js';
 import {
   COURSE_DOCUMENTS,
@@ -103,6 +104,7 @@ export class McpToolsService {
     private readonly courseWriter: CourseWriterService,
     private readonly termWriter: TermWriterService,
     private readonly toolWriter: ToolWriterService,
+    private readonly commandWriter: CommandWriterService,
   ) {}
 
   // Un serveur par requête : le point d'entrée ne garde aucun état entre deux appels.
@@ -140,6 +142,7 @@ export class McpToolsService {
     this.registerImageUpload(server);
     this.registerTermWriting(server);
     this.registerToolWriting(server);
+    this.registerCommandWriting(server);
     return server;
   }
 
@@ -280,7 +283,7 @@ export class McpToolsService {
       {
         title: 'Lire les commandes d’un outil',
         description:
-          'Rend toutes les commandes d’un outil avec les clés de commandes.json (nom, description, syntaxe, mode, declinaisons, themes, notes, options, exemples), et les UE et les cours où chacune sert.',
+          'Rend toutes les commandes d’un outil avec les clés de commandes.json (nom, description, syntaxe, mode, declinaisons, themes, notes, options, exemples), les UE et les cours où chacune sert, et sa date « modifie_le », à redonner à update_command.',
         inputSchema: { tool: toolId },
         annotations: READ_ONLY,
       },
@@ -642,6 +645,129 @@ export class McpToolsService {
       ({ tool, modifie_le: readAt, ...changes }) =>
         this.run('update_tool', () =>
           this.toolWriter.updateTool(tool, readAt, changes),
+        ),
+    );
+  }
+
+  private registerCommandWriting(server: McpServer): void {
+    const declinaisons = z
+      .array(z.string().trim().min(1).max(50))
+      .max(30)
+      .optional();
+    const nom = z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Nom de la commande, par exemple « show ip route ».');
+    const fields = {
+      description: z
+        .string()
+        .trim()
+        .max(300)
+        .optional()
+        .describe('Une phrase.'),
+      syntaxe: z
+        .string()
+        .trim()
+        .max(500)
+        .optional()
+        .describe(
+          'Forme générale : entre crochets ce qui est facultatif, entre chevrons ce qu’il faut fournir.',
+        ),
+      mode: z
+        .string()
+        .trim()
+        .min(1)
+        .nullable()
+        .optional()
+        .describe(
+          'Nom d’un mode de l’outil où la commande se tape ; null : aucun.',
+        ),
+      declinaisons: declinaisons.describe(
+        'Déclinaisons de l’outil où la commande existe ; liste vide : toutes.',
+      ),
+      themes: z
+        .array(z.string().trim().min(1).max(40))
+        .max(10)
+        .optional()
+        .describe('Étiquettes libres.'),
+      notes: z.string().max(5000).optional().describe('Texte libre.'),
+      options: z
+        .array(
+          z.object({
+            texte: z.string().trim().min(1).max(200),
+            description: z.string().trim().max(1000).optional(),
+            declinaisons,
+          }),
+        )
+        .max(100)
+        .optional()
+        .describe('Toutes les options de la commande, dans l’ordre.'),
+      exemples: z
+        .array(
+          z.object({
+            ligne: z.string().trim().min(1).max(1000),
+            explication: z.string().trim().max(1000).optional(),
+            sortie: z.string().max(10_000).optional(),
+          }),
+        )
+        .max(50)
+        .optional()
+        .describe(
+          'Tous les exemples de la commande, dans l’ordre ; « sortie » est ce que le terminal répond.',
+        ),
+      ues: z
+        .array(z.string())
+        .max(50)
+        .optional()
+        .describe('Codes des UE où la commande sert.'),
+      cours: z
+        .array(courseId)
+        .max(100)
+        .optional()
+        .describe('Identifiants des cours où la commande sert.'),
+    };
+    server.registerTool(
+      'create_command',
+      {
+        title: 'Créer une commande',
+        description:
+          'Crée une commande dans un outil, avec les clés de commandes.json. Le mode et les déclinaisons cités doivent exister dans l’outil (les ajouter d’abord avec update_tool). Refusé si l’outil a déjà une commande de ce nom, sans tenir compte de la casse : le message donne alors son identifiant, à modifier par update_command. La création est inscrite dans les versions de la commande. La réponse rend la commande, avec son identifiant et « modifie_le ».',
+        inputSchema: { tool: toolId, nom, ...fields },
+        annotations: ADDING,
+      },
+      ({ tool, ...command }) =>
+        this.run('create_command', () =>
+          this.commandWriter.createCommand(tool, command),
+        ),
+    );
+    server.registerTool(
+      'update_command',
+      {
+        title: 'Modifier une commande',
+        description:
+          'Modifie une commande d’un outil. Un champ absent reste tel quel. Un champ donné remplace l’ancien en entier : donner « options » ou « exemples », c’est donner la liste complète, celles qui n’y sont plus sont perdues. Les UE et les cours donnés s’ajoutent à ceux de la commande. Lire d’abord la commande avec read_commands. L’écriture est refusée si la commande a changé depuis la date « modifie_le » indiquée (la relire alors). L’état d’avant est gardé dans les versions de la commande. La réponse rend la commande, avec sa nouvelle date « modifie_le ».',
+        inputSchema: {
+          tool: toolId,
+          command: z
+            .number()
+            .int()
+            .positive()
+            .describe('Identifiant de la commande, donné par read_commands.'),
+          modifie_le: z
+            .string()
+            .describe(
+              'Date « modifie_le » lue par read_commands ou rendue par la dernière écriture.',
+            ),
+          nom: nom.optional(),
+          ...fields,
+        },
+        annotations: REPLACING,
+      },
+      ({ tool, command, modifie_le: readAt, ...changes }) =>
+        this.run('update_command', () =>
+          this.commandWriter.updateCommand({ tool, command, readAt }, changes),
         ),
     );
   }
