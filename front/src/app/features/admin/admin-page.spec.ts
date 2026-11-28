@@ -4,6 +4,7 @@ import { ApiError } from '../../core/http/api-error';
 import { AdminPage } from './admin-page';
 import { AiAccessService } from './ai-access.service';
 import { ExportService } from './export.service';
+import { UpdateService } from './update.service';
 
 describe('AdminPage', () => {
   let fixture: ComponentFixture<AdminPage>;
@@ -17,6 +18,12 @@ describe('AdminPage', () => {
       providers: [
         { provide: ExportService, useValue: { authorize, download } },
         { provide: AiAccessService, useValue: { status: () => of(null) } },
+        {
+          provide: UpdateService,
+          useValue: {
+            overview: () => of({ available: false, pending: null, status: null, log: [] }),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(AdminPage);
