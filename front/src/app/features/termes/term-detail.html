@@ -8,6 +8,14 @@
     <a class="button" [routerLink]="['/ue', term().ue.code, 'termes', term().id, 'edition']">
       <app-icon name="pencil" />Modifier
     </a>
+    <a
+      class="button button-icon button-ghost"
+      [routerLink]="['/ue', term().ue.code, 'termes', term().id, 'versions']"
+      aria-label="Versions précédentes du terme"
+      title="Versions précédentes"
+    >
+      <app-icon name="history" />
+    </a>
     <button
       type="button"
       class="button button-icon button-ghost"
