@@ -243,6 +243,8 @@ describe('Serveur MCP', () => {
       'upload_course_image',
       'create_term',
       'update_term',
+      'create_tool',
+      'update_tool',
     ]);
     expect(
       tools
@@ -259,6 +261,8 @@ describe('Serveur MCP', () => {
       ['upload_course_image', false],
       ['create_term', false],
       ['update_term', true],
+      ['create_tool', false],
+      ['update_tool', true],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));
   });

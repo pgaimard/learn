@@ -158,6 +158,10 @@ sur les termes, puis sur les outils et les commandes.
   d'origine) et `update_term`, qui reçoit la date `modifie_le` rendue par `read_term` ou par
   l'écriture précédente. Une définition créée par l'IA ne contient pas d'image ; une
   modification garde celles du terme, écrites par leur adresse.
+- Outils : `create_tool` et `update_tool`, sur le même principe (`modifie_le` rendue par
+  `read_tool`). Les modes, les déclinaisons et les UE donnés à `update_tool` s'ajoutent à ceux
+  de l'outil : l'IA n'en retire aucun. La date de modification d'un outil avance à chaque
+  enregistrement, même si seul un mode change.
 
 Fait quand : une définition et une commande modifiées par l'IA se retrouvent dans les
 instantanés et se restaurent.

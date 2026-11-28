@@ -26,7 +26,6 @@ import { Ue } from '../ue/ue.entity.js';
 import { Command } from './command.entity.js';
 import { commandTarget } from './command-snapshots.js';
 import { CreateToolDto } from './dto/create-tool.dto.js';
-import { UpdateToolDto } from './dto/update-tool.dto.js';
 import { mergeItems } from './merge-items.js';
 import { Tool, ToolMode, ToolVariant } from './tool.entity.js';
 
@@ -59,7 +58,17 @@ const TOOL_ORDER = {
   ues: { position: 'ASC' },
 } as const;
 
-function sameName(a: string, b: string): boolean {
+// Ce qu'une création reçoit, de l'interface (DTO validé) ou de l'IA ; une modification
+// n'en donne qu'une partie.
+export type ToolInput = Omit<CreateToolDto, 'content'> & { content?: object };
+export type ToolChanges = Partial<ToolInput>;
+
+// Écriture de l'IA : la date de modification de l'outil qu'elle a lue (ISO 8601).
+export interface AiToolWrite {
+  readAt: string;
+}
+
+export function sameName(a: string, b: string): boolean {
   return a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
 }
 
@@ -99,7 +108,11 @@ export class ToolsService {
     return tool;
   }
 
-  async create(input: CreateToolDto): Promise<Tool> {
+  // author : une création par l'IA est inscrite dans les versions de l'outil.
+  async create(
+    input: ToolInput,
+    author: 'editor' | 'ai' = 'editor',
+  ): Promise<Tool> {
     const tool = this.tools.create({
       content: EMPTY_CONTENT,
       plainText: '',
@@ -108,14 +121,36 @@ export class ToolsService {
       ues: [],
     });
     await this.apply(tool, input);
-    const saved = await this.save(tool);
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const created = await this.save(tool, manager);
+      if (author === 'ai') {
+        await this.snapshots.recordCreation(
+          manager,
+          targetOf(created.id),
+          created.name,
+        );
+      }
+      return created;
+    });
     return this.findById(saved.id);
   }
 
-  async update(id: number, changes: UpdateToolDto): Promise<Tool> {
+  // ai : écriture de l'IA. Elle est refusée si l'outil a changé depuis sa lecture, et
+  // l'état d'avant est gardé dans un instantané.
+  async update(
+    id: number,
+    changes: ToolChanges,
+    ai?: AiToolWrite,
+  ): Promise<Tool> {
     const tool = await this.findById(id);
     await this.apply(tool, changes);
-    await this.save(tool);
+    await this.dataSource.transaction(async (manager) => {
+      if (ai) {
+        await this.assertUnchanged(manager, id, ai.readAt);
+        await this.takeSnapshot(manager, id, 'ai');
+      }
+      await this.save(tool, manager);
+    });
     return this.findById(id);
   }
 
@@ -180,7 +215,7 @@ export class ToolsService {
     await this.apply(tool, {
       name: state.name,
       summary: state.summary,
-      content: state.content as unknown as Record<string, unknown>,
+      content: state.content,
       ueCodes: known.map((ue) => ue.code),
       modes: state.modes.map((mode) => ({
         ...mode,
@@ -199,7 +234,7 @@ export class ToolsService {
   }
 
   // Reporte sur l'outil les champs fournis ; ceux qui manquent gardent leur valeur.
-  private async apply(tool: Tool, input: UpdateToolDto): Promise<void> {
+  private async apply(tool: Tool, input: ToolChanges): Promise<void> {
     tool.name = input.name ?? tool.name;
     tool.summary = input.summary ?? tool.summary ?? '';
     if (input.content !== undefined) {
@@ -229,6 +264,25 @@ export class ToolsService {
     }
   }
 
+  // Verrouille l'outil le temps de l'écriture et refuse si sa date de modification n'est
+  // plus celle qui a été lue.
+  private async assertUnchanged(
+    manager: EntityManager,
+    id: number,
+    readAt: string,
+  ): Promise<void> {
+    const tool = await manager.findOneOrFail(Tool, {
+      select: { id: true, updatedAt: true },
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (tool.updatedAt.toISOString() !== readAt) {
+      throw new ConflictException(
+        'Cet outil a changé depuis sa lecture : relisez-le avant de le modifier.',
+      );
+    }
+  }
+
   private async findUes(codes: string[]): Promise<Ue[]> {
     const wanted = [...new Set(codes.map((code) => code.trim().toUpperCase()))];
     const ues = await this.ues.findBy({ code: In(wanted) });
@@ -243,6 +297,9 @@ export class ToolsService {
     tool: Tool,
     manager: EntityManager = this.tools.manager,
   ): Promise<Tool> {
+    // Un changement de mode ou de déclinaison seul ne toucherait pas la ligne de
+    // l'outil : sa date de modification est avancée à chaque enregistrement.
+    tool.updatedAt = new Date();
     try {
       return await manager.save(tool);
     } catch (error) {

@@ -66,6 +66,24 @@ function namesOf(
   return named.filter((item) => ids.includes(item.id)).map((item) => item.name);
 }
 
+// Ce qui situe un outil, avec les clés de commandes.json. « modifie_le » est à redonner
+// à update_tool.
+export function toolAbout(tool: Tool): object {
+  return {
+    id: tool.id,
+    outil: tool.name,
+    presentation: tool.summary,
+    modes: tool.modes.map((mode) => ({
+      nom: mode.name,
+      invite: mode.prompt,
+      entree: mode.entry,
+    })),
+    declinaisons: tool.variants.map((variant) => variant.name),
+    ues: tool.ues.map((ue) => ue.code),
+    modifie_le: tool.updatedAt.toISOString(),
+  };
+}
+
 function commandEntry(command: CommandView, tool: Tool): object {
   return {
     id: command.id,
@@ -141,16 +159,7 @@ export class ReferenceReaderService {
     const { markdown, losses } = contentToMarkdown(tool.content);
     return {
       about: {
-        id: tool.id,
-        outil: tool.name,
-        presentation: tool.summary,
-        modes: tool.modes.map((mode) => ({
-          nom: mode.name,
-          invite: mode.prompt,
-          entree: mode.entry,
-        })),
-        declinaisons: tool.variants.map((variant) => variant.name),
-        ues: tool.ues.map((ue) => ue.code),
+        ...toolAbout(tool),
         commandes: commands.map(({ id: commandId, name, summary }) => ({
           id: commandId,
           nom: name,
