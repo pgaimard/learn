@@ -89,7 +89,12 @@ export class CoursesService {
     return course;
   }
 
-  async create(ueCode: string, input: CreateCourseDto): Promise<Course> {
+  // author : une création par l'IA est inscrite dans les versions du cours.
+  async create(
+    ueCode: string,
+    input: CreateCourseDto,
+    author: 'editor' | 'ai' = 'editor',
+  ): Promise<Course> {
     const ue = await this.ueService.findByCode(ueCode);
     const content = checkContent(input.content ?? EMPTY_CONTENT);
     if (collectFigures(content).length > 0) {
@@ -109,6 +114,9 @@ export class CoursesService {
     const saved = await this.dataSource.transaction(async (manager) => {
       const created = await this.save(manager, course);
       await this.courseFolders.attach(manager, created);
+      if (author === 'ai') {
+        await this.snapshots.recordCreation(manager, created);
+      }
       return created;
     });
     return this.findById(saved.id);

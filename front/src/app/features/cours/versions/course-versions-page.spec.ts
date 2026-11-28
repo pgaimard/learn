@@ -9,13 +9,21 @@ import { CourseVersionsPage } from './course-versions-page';
 
 const COURSE = { id: 7, title: 'Processus', revision: 12 } as Course;
 const VERSIONS: CourseVersion[] = [
-  { id: 3, origin: 'restore', revision: 11, title: 'Processus', createdAt: '2026-11-20T09:30:00Z' },
+  {
+    id: 3,
+    origin: 'restore',
+    revision: 11,
+    title: 'Processus',
+    createdAt: '2026-11-20T09:30:00Z',
+    restorable: true,
+  },
   {
     id: 2,
     origin: 'package',
     revision: 9,
     title: 'Les processus',
     createdAt: '2026-11-18T14:00:00Z',
+    restorable: true,
   },
 ];
 
@@ -68,6 +76,14 @@ describe('CourseVersionsPage', () => {
     expect(rows[0]).not.toContain('Titre :');
     expect(rows[1]).toContain('Avant le remplacement par un paquet');
     expect(rows[1]).toContain('Titre : Les processus');
+  });
+
+  it('montre la création par l’IA sans proposer de la restaurer', () => {
+    setup([{ ...VERSIONS[0], id: 1, origin: 'ai', restorable: false }]);
+
+    const row = element().querySelector('.versions li');
+    expect(row?.textContent).toContain('Création du cours par l’IA');
+    expect(row?.querySelector('button')).toBeNull();
   });
 
   it('le dit quand le cours n’a aucune version précédente', () => {

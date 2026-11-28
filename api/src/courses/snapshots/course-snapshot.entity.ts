@@ -28,8 +28,9 @@ export class CourseSnapshot {
   @Column({ type: 'text' })
   title!: string;
 
-  @Column({ type: 'jsonb' })
-  content!: ContentNode;
+  // Absent pour l'inscription d'une création par l'IA : il n'y a pas d'état d'avant.
+  @Column({ type: 'jsonb', nullable: true })
+  content!: ContentNode | null;
 
   @Column({ name: 'sheet_content', type: 'jsonb', nullable: true })
   sheetContent!: ContentNode | null;

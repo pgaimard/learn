@@ -7,13 +7,14 @@ import { Course } from '../course.service';
 export type VersionOrigin = 'ai' | 'package' | 'restore';
 
 // Version précédente d'un cours : son état juste avant une écriture qui ne venait pas de
-// l'éditeur.
+// l'éditeur, ou l'inscription de sa création par l'IA, qui n'a pas d'état à restaurer.
 export interface CourseVersion {
   id: number;
   origin: VersionOrigin;
   revision: number;
   title: string;
   createdAt: string;
+  restorable: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
