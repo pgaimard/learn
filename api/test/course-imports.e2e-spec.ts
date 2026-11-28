@@ -434,13 +434,14 @@ describe('Import d’un paquet de cours', () => {
       .query<object[]>('SELECT id FROM term_images WHERE term_id = $1', [
         rows[0].id,
       ]);
-    expect(images).toHaveLength(1);
-    // L'ancienne image du terme est effacée ; s'ajoutent celle du cours et la nouvelle.
+    // L'ancienne image du terme reste : l'instantané pris avant le remplacement la montre.
+    expect(images).toHaveLength(2);
+    // S'ajoutent l'image du cours et la nouvelle image du terme ; rien n'est effacé.
     const filesAfter = storedFiles();
-    expect(filesAfter).toHaveLength(filesBefore.length + 1);
+    expect(filesAfter).toHaveLength(filesBefore.length + 2);
     expect(
       filesBefore.filter((name) => !filesAfter.includes(name)),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     await client('delete', `/api/courses/${(imported.body as Course).id}`);
   });
 

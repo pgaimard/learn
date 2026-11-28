@@ -136,6 +136,22 @@ pour le cas nominal, l'entrée invalide, le conflit de révision et l'accès non
 
 ### 8.5 Écritures sur les termes, les outils et les commandes
 
+Décisions prises avec Pierre :
+
+1. Les instantanés des termes, des outils et des commandes ont leur propre table
+   (`object_snapshots` : type d'objet, objet, origine, libellé, état). Celle des cours n'est
+   pas touchée. Un état absent inscrit la création de l'objet par l'IA.
+2. Pas de révision ni de verrou d'édition sur ces objets : l'IA indique la date de modification
+   qu'elle a lue, et son écriture est refusée si l'objet a changé depuis.
+3. Aucun outil de suppression : ni terme, ni outil, ni commande, ni mode, ni déclinaison.
+4. Créer un terme déjà présent dans l'UE (même type, même libellé) est refusé, avec
+   l'identifiant de l'existant.
+
+Ordre de livraison : instantanés des termes (pris avant le remplacement d'une définition par
+un paquet, restauration, images gardées tant qu'un instantané les montre) ; instantanés des
+outils et des commandes ; inscription des créations ; écran des versions ; écritures de l'IA
+sur les termes, puis sur les outils et les commandes.
+
 - Outils calqués sur les imports existants, aux formats `termes.json` et `commandes.json`, avec
   les mêmes règles de doublons.
 

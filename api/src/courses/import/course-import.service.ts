@@ -33,6 +33,7 @@ import { CourseSnapshotsService } from '../snapshots/course-snapshots.service.js
 import { markdownToContent } from './markdown-to-content.js';
 import { TermImage } from '../../terms/images/term-image.entity.js';
 import { TermImagesService } from '../../terms/images/term-images.service.js';
+import { TermsService } from '../../terms/terms.service.js';
 import {
   CommandImportPreview,
   importCommands,
@@ -119,6 +120,7 @@ export class CourseImportService {
     private readonly imagesService: CourseImagesService,
     private readonly coursesService: CoursesService,
     private readonly termImagesService: TermImagesService,
+    private readonly termsService: TermsService,
     private readonly courseFolders: CourseFoldersService,
     private readonly snapshots: CourseSnapshotsService,
   ) {}
@@ -309,7 +311,12 @@ export class CourseImportService {
     };
     await insertTerms(manager, terms.fresh, origin, termImages);
     const obsoleteTermImages = replaced.terms
-      ? await replaceTerms(manager, terms.duplicates, origin, termImages)
+      ? await replaceTerms(manager, terms.duplicates, origin, termImages, {
+          snapshot: (transaction, termId) =>
+            this.termsService.takeSnapshot(transaction, termId, 'package'),
+          keptImageIds: (transaction, termId) =>
+            this.termsService.snapshotImageIds(transaction, termId),
+        })
       : [];
     await importCommands(manager, analysed.tools, {
       replace: replaced.commands,
