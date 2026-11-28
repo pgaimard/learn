@@ -1,0 +1,50 @@
+<nav class="breadcrumb" aria-label="Fil d’Ariane">
+  <a [routerLink]="target().back" [queryParams]="target().backParams">{{ target().backLabel }}</a>
+</nav>
+
+<div class="page-header">
+  <h1>{{ target().title }}</h1>
+</div>
+
+<p class="meta intro">{{ target().intro }}</p>
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (versions(); as versions) {
+  @if (versions.length === 0) {
+    <p class="empty">Aucune version précédente.</p>
+  } @else {
+    <ul class="versions">
+      @for (version of versions; track version.id) {
+        <li>
+          <div class="what">
+            <span class="when">{{ version.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</span>
+            <span class="meta">{{
+              version.restorable ? originLabels[version.origin] : 'Création par l’IA'
+            }}</span>
+            <span class="meta">{{ version.label }}</span>
+          </div>
+          @if (version.restorable) {
+            <button
+              type="button"
+              class="button"
+              [disabled]="isRestoring()"
+              [attr.aria-label]="
+                'Restaurer la version du ' + (version.createdAt | date: 'dd/MM/yyyy à HH:mm')
+              "
+              (click)="restore(version)"
+            >
+              <app-icon name="undo" [size]="15" />Restaurer
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+} @else if (errors().length === 0) {
+  <p>Chargement…</p>
+}
