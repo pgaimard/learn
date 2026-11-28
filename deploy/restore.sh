@@ -14,7 +14,8 @@ source deploy/backup-lib.sh
 
 list_backups() {
   echo "Sauvegardes disponibles :"
-  rclone lsf --include "learn-*.dump" "$1" | sed -E 's/^learn-(.*)\.dump$/  \1/' | sort
+  find "$1" -maxdepth 1 -type f -name 'learn-*.dump' |
+    sed -E 's/^.*\/learn-(.*)\.dump$/  \1/' | sort
 }
 
 confirm() {
@@ -66,25 +67,23 @@ restore_export() {
 }
 
 main() {
-  local remote stamp=${1:-}
+  local directory stamp=${1:-}
   if [[ $stamp == --fichier ]]; then
     restore_export "${2:-}"
     return
   fi
-  remote=$(backup_remote)
+  directory=$(backup_directory)
   if [[ -z $stamp ]]; then
-    list_backups "$remote"
+    list_backups "$directory"
     return
   fi
   [[ $stamp =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z$ ]] || fail "horodatage attendu, par exemple 2026-01-31T0315Z."
   confirm "la sauvegarde $stamp"
 
-  work=$(mktemp -d)
-  rclone copy --include "learn-$stamp*" "$remote" "$work"
-  [[ -s $work/learn-$stamp.dump && -s $work/learn-$stamp-uploads.tar.gz ]] ||
+  [[ -s $directory/learn-$stamp.dump && -s $directory/learn-$stamp-uploads.tar.gz ]] ||
     fail "sauvegarde $stamp introuvable ou incomplète."
 
-  apply "$work/learn-$stamp.dump" "$work/learn-$stamp-uploads.tar.gz"
+  apply "$directory/learn-$stamp.dump" "$directory/learn-$stamp-uploads.tar.gz"
   echo "Sauvegarde $stamp restaurée."
 }
 

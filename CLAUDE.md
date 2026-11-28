@@ -52,10 +52,10 @@ Procédures complètes : `docs/deploiement.md`, `docs/sauvegarde.md`, `docs/rest
 | Préparer un serveur vierge | `sudo ./deploy/setup-server.sh <nom-de-domaine>` |
 | Mettre une version en production | `sudo -u deploy ./deploy/deploy.sh <tag>` |
 | Installer le service de mise à jour (écran Administration) | `sudo ./deploy/install-update-service.sh` |
-| Sauvegarder maintenant | `sudo -u deploy -H ./deploy/backup.sh` |
-| Lister les sauvegardes | `sudo -u deploy -H ./deploy/restore.sh` |
-| Restaurer une sauvegarde | `sudo -u deploy -H ./deploy/restore.sh <horodatage>` |
-| Restaurer un export téléchargé (écran Administration) | `sudo -u deploy -H ./deploy/restore.sh --fichier <archive>` |
+| Sauvegarder maintenant | `sudo -u deploy ./deploy/backup.sh` |
+| Lister les sauvegardes | `sudo -u deploy ./deploy/restore.sh` |
+| Restaurer une sauvegarde | `sudo -u deploy ./deploy/restore.sh <horodatage>` |
+| Restaurer un export téléchargé (écran Administration) | `sudo -u deploy ./deploy/restore.sh --fichier <archive>` |
 
 ### API (dans `api/`)
 
