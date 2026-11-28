@@ -84,7 +84,9 @@ export function toolAbout(tool: Tool): object {
   };
 }
 
-function commandEntry(command: CommandView, tool: Tool): object {
+// Une commande avec les clés de commandes.json. « modifie_le » est à redonner à
+// update_command.
+export function commandEntry(command: CommandView, tool: Tool): object {
   return {
     id: command.id,
     nom: command.name,
@@ -106,6 +108,7 @@ function commandEntry(command: CommandView, tool: Tool): object {
     })),
     ues: command.ueCodes,
     cours: command.courses,
+    modifie_le: command.updatedAt,
   };
 }
 

@@ -10,6 +10,7 @@ import { AiAccessToken } from './ai-access-token.entity.js';
 import { AiAccessController } from './ai-access.controller.js';
 import { AiAccessGuard } from './ai-access.guard.js';
 import { AiAccessService } from './ai-access.service.js';
+import { CommandWriterService } from './command-writer.service.js';
 import { CourseReaderService } from './course-reader.service.js';
 import { CourseWriterService } from './course-writer.service.js';
 import { McpToolsService } from './mcp-tools.service.js';
@@ -32,6 +33,7 @@ import { ToolWriterService } from './tool-writer.service.js';
   providers: [
     AiAccessService,
     AiAccessGuard,
+    CommandWriterService,
     CourseReaderService,
     CourseWriterService,
     McpToolsService,

@@ -24,7 +24,7 @@ import {
   commandTarget,
   takeCommandSnapshot,
 } from './command-snapshots.js';
-import { UpdateCommandDto } from './dto/update-command.dto.js';
+import { CreateCommandDto } from './dto/create-command.dto.js';
 import { Tool, ToolMode, ToolVariant } from './tool.entity.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -41,6 +41,14 @@ export interface CommandCourse {
   id: number;
   title: string;
   ueCode: string;
+}
+
+// Ce qu'une écriture reçoit, de l'interface (DTO validé) ou de l'IA.
+export type CommandChanges = Partial<CreateCommandDto>;
+
+// Écriture de l'IA : la date de modification de la commande qu'elle a lue (ISO 8601).
+export interface AiCommandWrite {
+  readAt: string;
 }
 
 // Commande telle que l'API la rend : modes et déclinaisons par leur numéro, ceux de
@@ -64,6 +72,7 @@ export interface CommandView {
   }[];
   examples: { id: number; line: string; explanation: string; output: string }[];
   alsoIn: CommandTwin[];
+  updatedAt: string;
 }
 
 // Commandes d'une UE ou d'un cours, rangées sous leur outil : de quoi afficher leurs
@@ -129,7 +138,12 @@ export class CommandsService {
     return this.findGroups(rows.map((row) => row.id));
   }
 
-  async create(toolId: number, input: UpdateCommandDto): Promise<CommandView> {
+  // author : une création par l'IA est inscrite dans les versions de la commande.
+  async create(
+    toolId: number,
+    input: CommandChanges,
+    author: 'editor' | 'ai' = 'editor',
+  ): Promise<CommandView> {
     const tool = await this.findTool(toolId);
     const command = this.commands.create({
       tool,
@@ -141,19 +155,38 @@ export class CommandsService {
       examples: [],
     });
     await this.apply(command, input, tool);
-    const saved = await this.save(command);
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const created = await this.save(command, manager);
+      if (author === 'ai') {
+        await this.snapshots.recordCreation(
+          manager,
+          commandTarget(created.id),
+          created.name,
+        );
+      }
+      return created;
+    });
     return this.findView(toolId, saved.id);
   }
 
+  // ai : écriture de l'IA. Elle est refusée si la commande a changé depuis sa lecture,
+  // et l'état d'avant est gardé dans un instantané.
   async update(
     toolId: number,
     id: number,
-    changes: UpdateCommandDto,
+    changes: CommandChanges,
+    ai?: AiCommandWrite,
   ): Promise<CommandView> {
     const tool = await this.findTool(toolId);
     const command = await this.findOne(toolId, id);
     await this.apply(command, changes, tool);
-    await this.save(command);
+    await this.dataSource.transaction(async (manager) => {
+      if (ai) {
+        await this.assertUnchanged(manager, id, ai.readAt);
+        await takeCommandSnapshot(manager, this.snapshots, id, 'ai');
+      }
+      await this.save(command, manager);
+    });
     return this.findView(toolId, id);
   }
 
@@ -198,7 +231,7 @@ export class CommandsService {
   private async changesOf(
     state: CommandState,
     tool: Tool,
-  ): Promise<UpdateCommandDto> {
+  ): Promise<CommandChanges> {
     const variantIdsOf = (names: string[]): number[] =>
       tool.variants
         .filter((variant) =>
@@ -231,6 +264,25 @@ export class CommandsService {
       })),
       examples: state.examples,
     };
+  }
+
+  // Verrouille la commande le temps de l'écriture et refuse si sa date de modification
+  // n'est plus celle qui a été lue.
+  private async assertUnchanged(
+    manager: EntityManager,
+    id: number,
+    readAt: string,
+  ): Promise<void> {
+    const command = await manager.findOneOrFail(Command, {
+      select: { id: true, updatedAt: true },
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (command.updatedAt.toISOString() !== readAt) {
+      throw new ConflictException(
+        'Cette commande a changé depuis sa lecture : relisez-la avant de la modifier.',
+      );
+    }
   }
 
   private async findView(toolId: number, id: number): Promise<CommandView> {
@@ -372,7 +424,7 @@ export class CommandsService {
   // Reporte sur la commande les champs fournis ; ceux qui manquent gardent leur valeur.
   private async apply(
     command: Command,
-    input: UpdateCommandDto,
+    input: CommandChanges,
     tool: Tool,
   ): Promise<void> {
     command.name = input.name ?? command.name;
@@ -445,6 +497,9 @@ export class CommandsService {
     manager: EntityManager = this.commands.manager,
   ): Promise<Command> {
     command.plainText = buildPlainText(command);
+    // Un changement d'option, d'exemple ou de lien seul ne toucherait pas la ligne de la
+    // commande : sa date de modification est avancée à chaque enregistrement.
+    command.updatedAt = new Date();
     try {
       return await manager.save(command);
     } catch (error) {
@@ -568,6 +623,7 @@ function toView(
       output,
     })),
     alsoIn: twins.get(key(command.name)) ?? [],
+    updatedAt: command.updatedAt.toISOString(),
   };
 }
 
