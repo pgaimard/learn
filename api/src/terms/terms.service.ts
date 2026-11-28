@@ -11,15 +11,25 @@ import {
   QueryFailedError,
   Repository,
 } from 'typeorm';
-import { collectFigures } from '../courses/content/collect-figures.js';
+import {
+  collectFigures,
+  FigureReference,
+} from '../courses/content/collect-figures.js';
 import { ContentNode, EMPTY_CONTENT } from '../courses/content/content-node.js';
 import { extractPlainText } from '../courses/content/extract-plain-text.js';
 import { validateContent } from '../courses/content/validate-content.js';
 import { Course } from '../courses/course.entity.js';
+import type { SnapshotOrigin } from '../courses/snapshots/course-snapshot.entity.js';
+import {
+  ObjectSnapshotsService,
+  ObjectSnapshotSummary,
+  SnapshotTarget,
+} from '../snapshots/object-snapshots.service.js';
 import { Ue } from '../ue/ue.entity.js';
 import { CreateTermDto } from './dto/create-term.dto.js';
 import { ListTermsDto } from './dto/list-terms.dto.js';
 import { UpdateTermDto } from './dto/update-term.dto.js';
+import { TermImage } from './images/term-image.entity.js';
 import { TermImagesService } from './images/term-images.service.js';
 import { resolveExpandedForm } from './term-rules.js';
 import { Term } from './term.entity.js';
@@ -39,6 +49,16 @@ export interface TermSummary extends Pick<
   courseTitle: string | null;
 }
 
+// État d'un terme gardé dans un instantané : tout ce qu'une écriture peut changer.
+export type TermState = Pick<
+  Term,
+  'type' | 'label' | 'expandedForm' | 'content' | 'ueId' | 'courseId'
+>;
+
+function targetOf(id: number): SnapshotTarget {
+  return { type: 'term', id };
+}
+
 type Origin = Pick<Term, 'ueId' | 'courseId'>;
 // À la création, l'UE n'est pas encore connue.
 type CurrentOrigin = { ueId: number | null; courseId: number | null };
@@ -52,6 +72,7 @@ export class TermsService {
     @InjectRepository(Course) private readonly courses: Repository<Course>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly imagesService: TermImagesService,
+    private readonly snapshots: ObjectSnapshotsService,
   ) {}
 
   async findAll(filters: ListTermsDto): Promise<TermSummary[]> {
@@ -148,7 +169,7 @@ export class TermsService {
     // Le terme et ses images changent ensemble ou pas du tout.
     const unused = await this.dataSource.transaction(async (manager) => {
       await this.save(manager, term);
-      return this.imagesService.reconcile(manager, id, figures);
+      return this.reconcileImages(manager, id, figures);
     });
     await this.imagesService.removeFiles(unused);
     return this.findById(id);
@@ -157,8 +178,106 @@ export class TermsService {
   async remove(id: number): Promise<void> {
     const term = await this.findById(id);
     const images = await this.imagesService.findByTerm(id);
-    await this.terms.delete({ id: term.id });
+    await this.dataSource.transaction(async (manager) => {
+      await this.snapshots.removeFor(manager, targetOf(id));
+      await manager.delete(Term, { id: term.id });
+    });
     await this.imagesService.removeFiles(images);
+  }
+
+  async listSnapshots(id: number): Promise<ObjectSnapshotSummary[]> {
+    await this.findById(id);
+    return this.snapshots.list(targetOf(id));
+  }
+
+  // Garde l'état du terme tel qu'il est en base, à prendre avant de le modifier. À appeler
+  // dans la transaction de l'écriture.
+  async takeSnapshot(
+    manager: EntityManager,
+    id: number,
+    origin: SnapshotOrigin,
+  ): Promise<void> {
+    const term = await manager.findOneByOrFail(Term, { id });
+    const state: TermState = {
+      type: term.type,
+      label: term.label,
+      expandedForm: term.expandedForm,
+      content: term.content,
+      ueId: term.ueId,
+      courseId: term.courseId,
+    };
+    await this.snapshots.take(manager, targetOf(id), origin, term.label, state);
+  }
+
+  // Remet le terme dans l'état d'un de ses instantanés. L'état actuel est d'abord gardé :
+  // une restauration se défait comme toute autre écriture.
+  async restoreSnapshot(id: number, snapshotId: number): Promise<Term> {
+    const current = await this.findById(id);
+    const state = await this.snapshots.findState<TermState>(
+      targetOf(id),
+      snapshotId,
+    );
+    // L'instantané a pu être pris sous d'anciennes règles : il repasse par la liste blanche.
+    const content = checkContent(state.content);
+    const figures = collectFigures(content);
+    await this.imagesService.assertFiguresExist(id, figures);
+    const term = this.terms.create({
+      id,
+      type: state.type,
+      label: state.label,
+      expandedForm: state.expandedForm,
+      content,
+      plainText: extractPlainText(content),
+      ...(await this.restoredOrigin(state, current)),
+    });
+    const unused = await this.dataSource.transaction(async (manager) => {
+      await this.takeSnapshot(manager, id, 'restore');
+      await this.save(manager, term);
+      return this.reconcileImages(manager, id, figures);
+    });
+    await this.imagesService.removeFiles(unused);
+    return this.findById(id);
+  }
+
+  // Images que les instantanés du terme montrent encore : elles ne doivent pas être
+  // effacées, sans quoi une restauration afficherait des images manquantes.
+  async snapshotImageIds(
+    manager: EntityManager,
+    id: number,
+  ): Promise<number[]> {
+    const states = await this.snapshots.statesOf<TermState>(
+      manager,
+      targetOf(id),
+    );
+    const ids = states
+      .flatMap((state) => collectFigures(state.content))
+      .map((figure) => figure.imageId);
+    return [...new Set(ids)];
+  }
+
+  // Supprime les images que ni la définition ni un instantané du terme n'utilisent plus.
+  private async reconcileImages(
+    manager: EntityManager,
+    id: number,
+    figures: FigureReference[],
+  ): Promise<TermImage[]> {
+    const kept = await this.snapshotImageIds(manager, id);
+    return this.imagesService.reconcile(manager, id, figures, kept);
+  }
+
+  // UE et cours d'origine de l'état restauré ; un cours disparu depuis n'est pas remis,
+  // et un terme dont l'UE d'alors n'existe plus reste dans la sienne.
+  private async restoredOrigin(
+    state: TermState,
+    current: Term,
+  ): Promise<Origin> {
+    if (!(await this.ues.existsBy({ id: state.ueId }))) {
+      return { ueId: current.ueId, courseId: current.courseId };
+    }
+    const hasCourse =
+      state.courseId !== null &&
+      (await this.courses.existsBy({ id: state.courseId, ueId: state.ueId }));
+    return { ueId: state.ueId, courseId: hasCourse ? state.courseId : null };
   }
 
   // Un cours d'origine impose son UE ; sans cours, l'UE se choisit, mais il en faut une.

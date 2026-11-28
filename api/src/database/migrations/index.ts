@@ -29,6 +29,7 @@ import { AddCourseEditing1796200000000 } from './1796200000000-add-course-editin
 import { CreateCourseSnapshots1796300000000 } from './1796300000000-create-course-snapshots.js';
 import { CreateAiAccessTokens1796400000000 } from './1796400000000-create-ai-access-tokens.js';
 import { AddHeadingIds1796500000000 } from './1796500000000-add-heading-ids.js';
+import { CreateObjectSnapshots1796600000000 } from './1796600000000-create-object-snapshots.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -62,4 +63,5 @@ export const migrations = [
   CreateCourseSnapshots1796300000000,
   CreateAiAccessTokens1796400000000,
   AddHeadingIds1796500000000,
+  CreateObjectSnapshots1796600000000,
 ];
