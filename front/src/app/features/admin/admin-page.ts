@@ -4,10 +4,11 @@ import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
 import { AiAccessPanel } from './ai-access-panel';
 import { ExportService } from './export.service';
+import { UpdatePanel } from './update-panel';
 
 @Component({
   selector: 'app-admin-page',
-  imports: [AiAccessPanel, Icon, ReactiveFormsModule],
+  imports: [AiAccessPanel, Icon, ReactiveFormsModule, UpdatePanel],
   templateUrl: './admin-page.html',
   styleUrl: './admin-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

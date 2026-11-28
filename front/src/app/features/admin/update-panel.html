@@ -1,0 +1,111 @@
+<section class="card" aria-labelledby="update-title">
+  <h2 id="update-title">Mise à jour</h2>
+  <p class="meta">
+    Le serveur installe la dernière version publiée, après une sauvegarde. L’application ne fait que
+    le lui demander.
+  </p>
+
+  @if (overview(); as overview) {
+    @if (!overview.available) {
+      <p class="state">
+        Non disponible sur cette installation : le service de mise à jour du serveur n’est pas
+        installé.
+      </p>
+    } @else {
+      @if (status(); as status) {
+        <dl class="versions">
+          <div>
+            <dt>Version en service</dt>
+            <dd>{{ status.current ?? 'inconnue' }}</dd>
+          </div>
+          <div>
+            <dt>Dernière version publiée</dt>
+            <dd>
+              {{ status.latest ?? 'inconnue' }}
+              <span class="meta">au {{ status.at | date: 'dd/MM/yyyy à HH:mm' }}</span>
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <p class="state">Aucune vérification n’a encore été faite.</p>
+      }
+
+      <div role="status">
+        @if (progress(); as progress) {
+          <p class="state progress">{{ progress }}</p>
+          @if (isUnreachable()) {
+            <p class="meta">
+              L’application redémarre : cette page reprendra dès qu’elle répondra de nouveau.
+            </p>
+          }
+        } @else if (status()?.state === 'succeeded') {
+          <p class="state">
+            Version {{ status()?.target }} installée. Rechargez la page pour l’utiliser.
+          </p>
+        } @else if (status()?.state === 'checked' && !newVersion()) {
+          <p class="state">L’application est à jour.</p>
+        }
+      </div>
+
+      <div role="alert">
+        @if (failure(); as failure) {
+          <p class="form-error">{{ failure }}</p>
+          @if (overview.log.length > 0) {
+            <pre class="log" tabindex="0" aria-label="Fin du journal de la mise à jour">{{
+              overview.log.join('\n')
+            }}</pre>
+          }
+        }
+        @for (error of errors(); track error) {
+          <p class="form-error">{{ error }}</p>
+        }
+      </div>
+
+      @if (!isBusy()) {
+        @if (newVersion(); as version) {
+          <form [formGroup]="form" (ngSubmit)="update(version)" novalidate>
+            <div class="field">
+              <label for="update-password">Mot de passe</label>
+              <input
+                id="update-password"
+                type="password"
+                formControlName="password"
+                autocomplete="current-password"
+                [attr.aria-invalid]="
+                  form.controls.password.touched && form.controls.password.invalid
+                "
+                aria-describedby="update-password-hint"
+              />
+              @if (form.controls.password.touched && form.controls.password.invalid) {
+                <p class="field-error">Le mot de passe est requis.</p>
+              }
+              <p id="update-password-hint" class="field-hint">
+                L’application sera indisponible quelques minutes pendant l’installation.
+              </p>
+            </div>
+            <div class="actions">
+              <button type="submit" class="button button-primary" [disabled]="isSubmitting()">
+                <app-icon name="download" [size]="15" />Mettre à jour vers {{ version }}
+              </button>
+              <button type="button" class="button" [disabled]="isSubmitting()" (click)="check()">
+                Vérifier de nouveau
+              </button>
+            </div>
+          </form>
+        } @else {
+          <div class="actions">
+            <button type="button" class="button" [disabled]="isSubmitting()" (click)="check()">
+              Vérifier les mises à jour
+            </button>
+          </div>
+        }
+      }
+    }
+  } @else {
+    <div role="alert">
+      @for (error of errors(); track error) {
+        <p class="form-error">{{ error }}</p>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,61 @@
+:host {
+  display: block;
+  margin-top: 1rem;
+}
+
+h2 {
+  margin: 0 0 0.375rem;
+  font-size: 0.9375rem;
+}
+
+.versions {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.875rem 0;
+  font-size: 0.8125rem;
+}
+
+.versions div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.versions dt {
+  min-width: 11rem;
+  color: var(--color-text-muted);
+}
+
+.versions dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.state {
+  margin: 0.875rem 0;
+  font-size: 0.8125rem;
+}
+
+/* Le journal ne se coupe pas : il défile dans son cadre. */
+.log {
+  max-height: 14rem;
+  margin: 0.5rem 0 0.875rem;
+  padding: 0.5rem 0.625rem;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.field {
+  max-width: 18rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
