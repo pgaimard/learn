@@ -27,7 +27,9 @@ import {
   DocumentReading,
   PlaceReading,
 } from './course-reader.service.js';
+import { batchOf } from './batch-operations.js';
 import {
+  BatchResult,
   CourseWriterService,
   WHOLE_DOCUMENTS,
 } from './course-writer.service.js';
@@ -149,6 +151,26 @@ function asFoundBlocks({ places, ...about }: BlockSearch): CallToolResult {
     content: [
       { type: 'text', text: JSON.stringify(about, null, 2) },
       ...(text === '' ? [] : [{ type: 'text' as const, text }]),
+    ],
+  };
+}
+
+// La révision, puis chaque conteneur retouché et ses blocs tels qu'ils sont désormais.
+function asBatch({ places, ...about }: BatchResult): CallToolResult {
+  const text = places
+    .map(({ blocks, ...container }) =>
+      [
+        'exercise' in container
+          ? `exercice ${container.exercise} · ${container.part}`
+          : `section ${container.section}`,
+        ...blocks.map(previewLine),
+      ].join('\n'),
+    )
+    .join('\n\n');
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(about, null, 2) },
+      { type: 'text', text },
     ],
   };
 }
@@ -323,6 +345,7 @@ export class McpToolsService {
     this.registerSearch(server);
     this.registerSectionWriting(server);
     this.registerBlockWriting(server);
+    this.registerBatchWriting(server);
     this.registerDocumentWriting(server);
     this.registerImageUpload(server);
     this.registerTermWriting(server);
@@ -757,6 +780,75 @@ export class McpToolsService {
               { rank: block, fingerprint: read },
             ),
           asBlockPreview,
+        ),
+    );
+  }
+
+  private registerBatchWriting(server: McpServer): void {
+    const rank = z.number().int().positive();
+    const operation = z.strictObject({
+      op: z
+        .enum(['replace', 'insert', 'delete'])
+        .describe('Remplacer un bloc, insérer des blocs ou supprimer un bloc.'),
+      section: blockPlace.section,
+      exercise: blockPlace.exercise,
+      part: blockPlace.part,
+      block: rank
+        .optional()
+        .describe('Pour replace et delete : rang du bloc visé.'),
+      after: rank
+        .optional()
+        .describe(
+          'Pour insert : rang du bloc après lequel insérer. Absent : en tête.',
+        ),
+      fingerprint: z
+        .string()
+        .optional()
+        .describe('Empreinte du bloc « block » ou « after ».'),
+      markdown: z
+        .string()
+        .min(1)
+        .max(200_000)
+        .optional()
+        .describe(
+          'Pour replace et insert : un ou plusieurs blocs en Markdown, ni titre, ni QCM, ni exercice.',
+        ),
+    });
+    server.registerTool(
+      'edit_blocks',
+      {
+        title: 'Retoucher plusieurs blocs en une fois',
+        description: `Applique en une seule écriture plusieurs retouches de blocs dans un même document : remplacements, insertions et suppressions, dans une ou plusieurs sections ou exercices. À préférer à une série de replace_block, insert_block et delete_block : une seule révision, une seule version gardée, et rien n’est écrit si une seule opération est refusée (le refus dit laquelle). Les rangs et les empreintes sont ceux lus avant le lot par read_blocks ou find_blocks : ne pas les recalculer d’une opération à l’autre, le serveur gère les décalages. Un même bloc ne se remplace ni ne se supprime deux fois ; ce qui s’insère après un bloc supprimé ou remplacé prend sa place. Un titre, un QCM ou un exercice ne se retouchent pas ainsi, et un énoncé garde au moins un bloc. ${IMAGE_RULE} ${WRITE_REFUSALS} La réponse donne la nouvelle révision, puis, pour chaque section ou exercice retouché, ses blocs tels qu’ils sont désormais, une ligne par bloc.`,
+        inputSchema: {
+          course: courseId,
+          document: z
+            .enum(COURSE_DOCUMENTS)
+            .optional()
+            .describe(
+              'Document des sections retouchées. Inutile si le lot ne vise que des exercices.',
+            ),
+          revision: readRevision,
+          operations: z
+            .array(operation)
+            .min(1)
+            .max(50)
+            .describe(
+              'Les retouches, de 1 à 50, toutes dans le même document.',
+            ),
+        },
+        annotations: REPLACING,
+      },
+      ({ course, document, revision, operations }) =>
+        this.run(
+          'edit_blocks',
+          () => {
+            const batch = batchOf(operations, document);
+            return this.courseWriter.editBlocks(
+              { course, document: batch.document, revision },
+              batch.operations,
+            );
+          },
+          asBatch,
         ),
     );
   }

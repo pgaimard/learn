@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { extractMessages } from '../common/http-error.filter.js';
+import { BlockEdit, editBlocks } from '../courses/content/block-batch.js';
 import {
   BlockTarget,
   deleteBlock,
@@ -36,8 +38,10 @@ import {
   ImageRule,
   markdownToContent,
 } from '../courses/import/markdown-to-content.js';
+import { BlockContainer } from '../courses/content/content-blocks.js';
 import { BlockPlace } from './block-place.js';
 import {
+  BlockReading,
   BlocksReading,
   CourseDocument,
   readBlocksIn,
@@ -80,6 +84,31 @@ export type BlockWriteTarget = BlockPlace & {
   revision: number;
 };
 
+// Une retouche d'un lot, avec son Markdown encore à convertir.
+export type BatchOperation =
+  | {
+      op: 'replace';
+      container: BlockContainer;
+      target: BlockTarget;
+      markdown: string;
+    }
+  | {
+      op: 'insert';
+      container: BlockContainer;
+      after?: BlockTarget;
+      markdown: string;
+    }
+  | { op: 'delete'; container: BlockContainer; target: BlockTarget };
+
+// Ce qu'un lot rend : la révision, et les blocs de chaque conteneur retouché.
+export interface BatchResult {
+  course: number;
+  document: CourseDocument;
+  revision: number;
+  operations: number;
+  places: (BlockContainer & { blocks: BlockReading[] })[];
+}
+
 // Les documents qui se posent en entier ; le texte du cours se modifie par section.
 export const WHOLE_DOCUMENTS = ['fiche', 'exercices'] as const;
 export type WholeDocument = (typeof WHOLE_DOCUMENTS)[number];
@@ -108,6 +137,32 @@ function blocksOf(markdown: string): ContentNode[] {
     throw new BadRequestException(converted.errors);
   }
   return converted.document.content ?? [];
+}
+
+function editOf(operation: BatchOperation, number: number): BlockEdit {
+  if (operation.op === 'delete') {
+    return operation;
+  }
+  const { markdown, ...rest } = operation;
+  try {
+    return { ...rest, blocks: blocksOf(markdown) };
+  } catch (error) {
+    if (error instanceof BadRequestException) {
+      throw new BadRequestException(
+        extractMessages(error).map((text) => `Opération ${number} : ${text}`),
+      );
+    }
+    throw error;
+  }
+}
+
+// Conteneurs d'un lot, chacun une fois, dans l'ordre où le lot les nomme.
+function containersOf(operations: BatchOperation[]): BlockContainer[] {
+  const seen = new Map<string, BlockContainer>();
+  for (const { container } of operations) {
+    seen.set(JSON.stringify(container), container);
+  }
+  return [...seen.values()];
 }
 
 function solutionOf(markdown: string): ContentNode {
@@ -263,6 +318,31 @@ export class CourseWriterService {
     return this.retouch(target, (document) =>
       deleteBlock(document, target.container, block),
     );
+  }
+
+  // Plusieurs retouches d'un même document en une seule écriture : toutes, ou aucune.
+  async editBlocks(
+    target: WriteTarget,
+    operations: BatchOperation[],
+  ): Promise<BatchResult> {
+    const edits = operations.map((operation, index) =>
+      editOf(operation, index + 1),
+    );
+    const { written, result } = await this.save(
+      target,
+      (document) => editBlocks(document, edits),
+      'refuse',
+    );
+    return {
+      course: result.course,
+      document: result.document,
+      revision: result.revision,
+      operations: operations.length,
+      places: containersOf(operations).map((container) => ({
+        ...container,
+        blocks: readBlocksIn(written, container),
+      })),
+    };
   }
 
   private async retouch(
