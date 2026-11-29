@@ -6,11 +6,6 @@ import {
   replaceBlock,
 } from '../courses/content/block-edit.js';
 import {
-  BlockContainer,
-  blocksIn,
-  fingerprintOf,
-} from '../courses/content/content-blocks.js';
-import {
   buildImageSource,
   isImageSource,
 } from '../courses/content/collect-figures.js';
@@ -42,7 +37,11 @@ import {
   markdownToContent,
 } from '../courses/import/markdown-to-content.js';
 import { BlockPlace } from './block-place.js';
-import { CourseDocument } from './course-reader.service.js';
+import {
+  BlocksReading,
+  CourseDocument,
+  readBlocksIn,
+} from './course-reader.service.js';
 
 const FIELDS: Record<CourseDocument, CourseDocumentField> = {
   cours: 'content',
@@ -74,16 +73,6 @@ export interface WriteResult {
   // Pour les exercices : la clé de chacun, à laquelle ses tentatives sont rattachées.
   exercises?: OutlineExercise[];
 }
-
-// Un bloc après une retouche : de quoi désigner le suivant sans relire.
-export interface WrittenBlock {
-  rank: number;
-  fingerprint: string;
-  type: string;
-}
-
-// Ce qu'une retouche rend en plus : les blocs du conteneur tels qu'ils sont désormais.
-export type BlockWriteResult = WriteResult & { blocks: WrittenBlock[] };
 
 // Conteneur visé par une retouche, et révision du cours que l'IA a lue.
 export type BlockWriteTarget = BlockPlace & {
@@ -119,17 +108,6 @@ function blocksOf(markdown: string): ContentNode[] {
     throw new BadRequestException(converted.errors);
   }
   return converted.document.content ?? [];
-}
-
-function writtenBlocks(
-  document: ContentNode,
-  container: BlockContainer,
-): WrittenBlock[] {
-  return blocksIn(document, container).map((block, index) => ({
-    rank: index + 1,
-    fingerprint: fingerprintOf(block),
-    type: block.type,
-  }));
 }
 
 function solutionOf(markdown: string): ContentNode {
@@ -260,7 +238,7 @@ export class CourseWriterService {
     target: BlockWriteTarget,
     block: BlockTarget,
     markdown: string,
-  ): Promise<BlockWriteResult> {
+  ): Promise<BlocksReading> {
     const blocks = blocksOf(markdown);
     return this.retouch(target, (document) =>
       replaceBlock(document, target.container, block, blocks),
@@ -271,7 +249,7 @@ export class CourseWriterService {
     target: BlockWriteTarget,
     markdown: string,
     after?: BlockTarget,
-  ): Promise<BlockWriteResult> {
+  ): Promise<BlocksReading> {
     const blocks = blocksOf(markdown);
     return this.retouch(target, (document) =>
       insertBlocks(document, target.container, blocks, after),
@@ -281,7 +259,7 @@ export class CourseWriterService {
   deleteBlock(
     target: BlockWriteTarget,
     block: BlockTarget,
-  ): Promise<BlockWriteResult> {
+  ): Promise<BlocksReading> {
     return this.retouch(target, (document) =>
       deleteBlock(document, target.container, block),
     );
@@ -290,9 +268,17 @@ export class CourseWriterService {
   private async retouch(
     target: BlockWriteTarget,
     edit: (content: ContentNode) => ContentNode,
-  ): Promise<BlockWriteResult> {
+  ): Promise<BlocksReading> {
     const { written, result } = await this.save(target, edit, 'refuse');
-    return { ...result, blocks: writtenBlocks(written, target.container) };
+    // Ni le plan ni les exercices : une retouche ne les change pas, et ils pèseraient
+    // sur chaque réponse d'une série de retouches.
+    return {
+      course: result.course,
+      document: result.document,
+      ...target.container,
+      revision: result.revision,
+      blocks: readBlocksIn(written, target.container),
+    };
   }
 
   private async write(

@@ -51,8 +51,9 @@ const ADDING = {
 };
 const REPLACING = { ...ADDING, destructiveHint: true };
 
-const WRITE_RULES =
-  'L’écriture est refusée si le cours a changé depuis la révision indiquée (relire alors le plan), s’il est ouvert dans l’éditeur de l’application, ou si elle ferait perdre des réponses déjà enregistrées. L’état d’avant est gardé dans les versions du cours. La réponse donne la nouvelle révision et le nouveau plan du document.';
+const WRITE_REFUSALS =
+  'L’écriture est refusée si le cours a changé depuis la révision indiquée (relire alors le plan), s’il est ouvert dans l’éditeur de l’application, ou si elle ferait perdre des réponses déjà enregistrées. L’état d’avant est gardé dans les versions du cours.';
+const WRITE_RULES = `${WRITE_REFUSALS} La réponse donne la nouvelle révision et le nouveau plan du document.`;
 
 function asText(value: unknown): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
@@ -88,6 +89,29 @@ function asBlocks({ blocks, ...about }: BlocksReading): CallToolResult {
         type: 'text' as const,
         text: `${blockHeading(block)}\n\n${block.markdown}`,
       })),
+    ],
+  };
+}
+
+const PREVIEW_LENGTH = 100;
+
+// Première ligne écrite d'un bloc, coupée : de quoi le reconnaître sans le lire.
+function firstLine(markdown: string): string {
+  const line = markdown.split('\n').find((text) => text.trim() !== '') ?? '';
+  return line.length > PREVIEW_LENGTH
+    ? `${line.slice(0, PREVIEW_LENGTH)}…`
+    : line;
+}
+
+// Ce qui situe la lecture, puis une ligne par bloc : son en-tête et sa première ligne.
+function asBlockPreview({ blocks, ...about }: BlocksReading): CallToolResult {
+  const lines = blocks.map((block) =>
+    `${blockHeading(block).replaceAll('\n', ' ')} ${firstLine(block.markdown)}`.trimEnd(),
+  );
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(about, null, 2) },
+      { type: 'text', text: lines.join('\n') },
     ],
   };
 }
@@ -311,18 +335,26 @@ export class McpToolsService {
       {
         title: 'Lire les blocs d’une section ou d’un exercice',
         description:
-          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
-        inputSchema: blockPlace,
+          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
+        inputSchema: {
+          ...blockPlace,
+          preview: z
+            .boolean()
+            .optional()
+            .describe(
+              'Vrai : une ligne par bloc, sans son texte complet. Absent : le Markdown entier de chaque bloc.',
+            ),
+        },
         annotations: READ_ONLY,
       },
-      ({ course, ...where }) =>
+      ({ course, preview, ...where }) =>
         this.run(
           'read_blocks',
           () => {
             const { document, container } = blockPlaceOf(where);
             return this.courseReader.readBlocks(course, document, container);
           },
-          asBlocks,
+          preview ? asBlockPreview : asBlocks,
         ),
     );
     server.registerTool(
@@ -541,7 +573,7 @@ export class McpToolsService {
       .describe(
         'Un ou plusieurs blocs en Markdown, au format de read_content_format : ni titre, ni QCM, ni exercice.',
       );
-    const rules = `Lire d’abord les blocs avec read_blocks. L’écriture est refusée si l’empreinte n’est pas celle du bloc de ce rang. Les autres blocs ne sont pas touchés, ni réécrits. La réponse donne aussi les blocs tels qu’ils sont désormais (rang, empreinte, type), pour enchaîner une autre retouche. ${WRITE_RULES}`;
+    const rules = `Lire d’abord les blocs avec read_blocks. L’écriture est refusée si l’empreinte n’est pas celle du bloc de ce rang. Les autres blocs ne sont pas touchés, ni réécrits. ${WRITE_REFUSALS} La réponse donne la nouvelle révision, puis les blocs tels qu’ils sont désormais, une ligne par bloc (rang, empreinte, type, première ligne), pour enchaîner une autre retouche sans relire ; elle ne redonne pas le plan du document.`;
     server.registerTool(
       'replace_block',
       {
@@ -563,12 +595,15 @@ export class McpToolsService {
         markdown: text,
         ...where
       }) =>
-        this.run('replace_block', () =>
-          this.courseWriter.replaceBlock(
-            { course, revision, ...blockPlaceOf(where) },
-            { rank: block, fingerprint: read },
-            text,
-          ),
+        this.run(
+          'replace_block',
+          () =>
+            this.courseWriter.replaceBlock(
+              { course, revision, ...blockPlaceOf(where) },
+              { rank: block, fingerprint: read },
+              text,
+            ),
+          asBlockPreview,
         ),
     );
     server.registerTool(
@@ -598,12 +633,15 @@ export class McpToolsService {
         markdown: text,
         ...where
       }) =>
-        this.run('insert_block', () =>
-          this.courseWriter.insertBlocks(
-            { course, revision, ...blockPlaceOf(where) },
-            text,
-            afterBlock(after, read),
-          ),
+        this.run(
+          'insert_block',
+          () =>
+            this.courseWriter.insertBlocks(
+              { course, revision, ...blockPlaceOf(where) },
+              text,
+              afterBlock(after, read),
+            ),
+          asBlockPreview,
         ),
     );
     server.registerTool(
@@ -619,11 +657,14 @@ export class McpToolsService {
         annotations: REPLACING,
       },
       ({ course, revision, block, fingerprint: read, ...where }) =>
-        this.run('delete_block', () =>
-          this.courseWriter.deleteBlock(
-            { course, revision, ...blockPlaceOf(where) },
-            { rank: block, fingerprint: read },
-          ),
+        this.run(
+          'delete_block',
+          () =>
+            this.courseWriter.deleteBlock(
+              { course, revision, ...blockPlaceOf(where) },
+              { rank: block, fingerprint: read },
+            ),
+          asBlockPreview,
         ),
     );
   }
