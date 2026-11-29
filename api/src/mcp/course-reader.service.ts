@@ -15,6 +15,7 @@ import {
   sectionOf,
 } from '../courses/content/content-outline.js';
 import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
+import { findBlocks, FoundPlace } from '../courses/content/find-blocks.js';
 import { SectionEditError } from '../courses/content/section-edit.js';
 import { Course } from '../courses/course.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
@@ -64,6 +65,8 @@ export interface BlockReading {
   rank: number;
   fingerprint: string;
   type: string;
+  // Nature d'un encadré (retenir, attention…).
+  kind?: string;
   // Faux pour un titre, un QCM ou un exercice, qui ont leurs propres opérations.
   editable: boolean;
   losses: string[];
@@ -77,11 +80,35 @@ export type BlocksReading = BlockContainer & {
   blocks: BlockReading[];
 };
 
+// Ce qu'on cherche : un type de bloc et, pour un encadré, sa nature.
+export interface BlockFilter {
+  type: string;
+  kind?: string;
+}
+
+// Blocs trouvés dans un conteneur, chacun avec le rang et l'empreinte d'une retouche.
+export type PlaceReading = BlockContainer & {
+  document: CourseDocument;
+  title: string;
+  blocks: BlockReading[];
+};
+
+export interface BlockSearch extends BlockFilter {
+  course: number;
+  revision: number;
+  count: number;
+  // Blocs trouvés avant le premier titre d'un document : read_blocks ne les atteint pas.
+  outsideSections: number;
+  places: PlaceReading[];
+}
+
 function readBlock(block: ContentNode, index: number): BlockReading {
+  const kind = block.attrs?.['kind'];
   return {
     rank: index + 1,
     fingerprint: fingerprintOf(block),
     type: block.type,
+    ...(typeof kind === 'string' ? { kind } : {}),
     editable: !isStructural(block),
     ...contentToMarkdown({ type: 'doc', content: [block] }),
   };
@@ -100,6 +127,21 @@ export function readBlocksIn(
     }
     throw error;
   }
+}
+
+function matching(filter: BlockFilter): (block: ContentNode) => boolean {
+  return (block) =>
+    block.type === filter.type &&
+    (filter.kind === undefined || block.attrs?.['kind'] === filter.kind);
+}
+
+function readPlace(name: CourseDocument, place: FoundPlace): PlaceReading {
+  return {
+    document: name,
+    ...place.container,
+    title: place.title,
+    blocks: place.found.map(({ rank, block }) => readBlock(block, rank - 1)),
+  };
 }
 
 function documentOf(course: Course, name: CourseDocument): ContentNode | null {
@@ -187,6 +229,36 @@ export class CourseReaderService {
       ...container,
       revision: course.revision,
       blocks: readBlocksIn(document, container),
+    };
+  }
+
+  // Les blocs d'un type dans tout le cours, ou dans un seul de ses documents.
+  async findBlocks(
+    courseId: number,
+    filter: BlockFilter,
+    name?: CourseDocument,
+  ): Promise<BlockSearch> {
+    const course = await this.coursesService.findById(courseId);
+    if (name !== undefined && documentOf(course, name) === null) {
+      throw new NotFoundException(MISSING[name]);
+    }
+    const places: PlaceReading[] = [];
+    let outsideSections = 0;
+    for (const document of name === undefined ? COURSE_DOCUMENTS : [name]) {
+      const content = documentOf(course, document);
+      const result = content && findBlocks(content, matching(filter));
+      outsideSections += result?.outside ?? 0;
+      places.push(
+        ...(result?.places ?? []).map((place) => readPlace(document, place)),
+      );
+    }
+    return {
+      course: course.id,
+      revision: course.revision,
+      ...filter,
+      count: places.reduce((sum, place) => sum + place.blocks.length, 0),
+      outsideSections,
+      places,
     };
   }
 

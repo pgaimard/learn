@@ -227,6 +227,7 @@ describe('Serveur MCP', () => {
       'get_course_outline',
       'read_course_document',
       'read_blocks',
+      'find_blocks',
       'read_content_format',
       'list_terms',
       'read_term',

@@ -18,7 +18,7 @@ cloud d'Anthropic : il ne fonctionne qu'avec l'application en production, pas av
 
 ## Outils offerts
 
-Les outils de lecture ne modifient rien. Les trois derniers écrivent : Claude demande une
+Les outils de lecture ne modifient rien. Les autres écrivent : Claude demande une
 confirmation avant de les appeler, et chaque écriture se défait par l'écran des versions du cours.
 
 | Outil | Rôle |
@@ -28,6 +28,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `get_course_outline` | Le plan d'un cours : révision, sections du cours, de la fiche et des exercices, clés des exercices. |
 | `read_course_document` | Un document d'un cours en Markdown, en entier ou une section désignée par l'identifiant de son titre, avec ce qu'une réécriture perdrait. |
 | `read_blocks` | Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un, chacun avec son rang et son empreinte ; en aperçu, une ligne par bloc. |
+| `find_blocks` | Les blocs d'un type dans tout un cours (par exemple les encadrés « À retenir »), chacun avec sa section ou son exercice, son rang et son empreinte. |
 | `read_content_format` | La référence du format (`contracts/README.md`). |
 | `list_terms` | Les termes d'une UE, filtrables par cours et par type. |
 | `read_term` | Un terme aux clés de `termes.json`, et sa définition en Markdown. |

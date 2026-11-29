@@ -10,16 +10,22 @@ import { extractMessages } from '../common/http-error.filter.js';
 import { z } from 'zod';
 import type { BlockTarget } from '../courses/content/block-edit.js';
 import { EXERCISE_PARTS } from '../courses/content/content-blocks.js';
+import {
+  BLOCK_TYPES,
+  CALLOUT_KINDS,
+} from '../courses/content/content-schema.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { blockPlaceOf } from './block-place.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { UeService } from '../ue/ue.service.js';
 import {
   BlockReading,
+  BlockSearch,
   BlocksReading,
   COURSE_DOCUMENTS,
   CourseReaderService,
   DocumentReading,
+  PlaceReading,
 } from './course-reader.service.js';
 import {
   CourseWriterService,
@@ -75,7 +81,7 @@ function asReading({ markdown, ...about }: DocumentReading): CallToolResult {
 
 function blockHeading(block: BlockReading): string {
   return [
-    `[bloc ${block.rank} · empreinte ${block.fingerprint} · ${block.type}${block.editable ? '' : ' · non retouchable'}]`,
+    `[bloc ${block.rank} · empreinte ${block.fingerprint} · ${block.type}${block.kind ? ` ${block.kind}` : ''}${block.editable ? '' : ' · non retouchable'}]`,
     ...block.losses.map((loss) => `[perte : ${loss}]`),
   ].join('\n');
 }
@@ -95,9 +101,15 @@ function asBlocks({ blocks, ...about }: BlocksReading): CallToolResult {
 
 const PREVIEW_LENGTH = 100;
 
+// Ligne qui ne fait qu'ouvrir un encadré : sa nature est déjà dans l'en-tête du bloc.
+const CALLOUT_MARKER = /^>\s*\[![a-z]+\]\s*$/;
+
 // Première ligne écrite d'un bloc, coupée : de quoi le reconnaître sans le lire.
 function firstLine(markdown: string): string {
-  const line = markdown.split('\n').find((text) => text.trim() !== '') ?? '';
+  const line =
+    markdown
+      .split('\n')
+      .find((text) => text.trim() !== '' && !CALLOUT_MARKER.test(text)) ?? '';
   return line.length > PREVIEW_LENGTH
     ? `${line.slice(0, PREVIEW_LENGTH)}…`
     : line;
@@ -105,13 +117,38 @@ function firstLine(markdown: string): string {
 
 // Ce qui situe la lecture, puis une ligne par bloc : son en-tête et sa première ligne.
 function asBlockPreview({ blocks, ...about }: BlocksReading): CallToolResult {
-  const lines = blocks.map((block) =>
-    `${blockHeading(block).replaceAll('\n', ' ')} ${firstLine(block.markdown)}`.trimEnd(),
-  );
+  const lines = blocks.map(previewLine);
   return {
     content: [
       { type: 'text', text: JSON.stringify(about, null, 2) },
       { type: 'text', text: lines.join('\n') },
+    ],
+  };
+}
+
+function previewLine(block: BlockReading): string {
+  return `${blockHeading(block).replaceAll('\n', ' ')} ${firstLine(block.markdown)}`.trimEnd();
+}
+
+function placeLine(place: PlaceReading): string {
+  const where =
+    'exercise' in place
+      ? `exercice ${place.exercise} · ${place.part}`
+      : `section ${place.section}`;
+  return `${place.document} · ${where} · ${place.title}`;
+}
+
+// Ce qui situe la recherche, puis chaque conteneur et, dessous, une ligne par bloc trouvé.
+function asFoundBlocks({ places, ...about }: BlockSearch): CallToolResult {
+  const text = places
+    .map((place) =>
+      [placeLine(place), ...place.blocks.map(previewLine)].join('\n'),
+    )
+    .join('\n\n');
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(about, null, 2) },
+      ...(text === '' ? [] : [{ type: 'text' as const, text }]),
     ],
   };
 }
@@ -224,6 +261,13 @@ function afterBlock(
     ? undefined
     : { rank, fingerprint };
 }
+
+// Types qu'on peut chercher : un titre ou un exercice se lisent dans le plan.
+const SEARCHED_TYPES = [
+  'slideshow',
+  'quiz',
+  ...BLOCK_TYPES.filter((type) => type !== 'heading'),
+] as const;
 
 const IMAGE_RULE =
   'Une image existante s’écrit avec l’adresse que la lecture a donnée.';
@@ -355,6 +399,44 @@ export class McpToolsService {
             return this.courseReader.readBlocks(course, document, container);
           },
           preview ? asBlockPreview : asBlocks,
+        ),
+    );
+    server.registerTool(
+      'find_blocks',
+      {
+        title: 'Chercher des blocs par type dans un cours',
+        description:
+          'Cherche dans tout un cours, ou dans un seul de ses documents, les blocs d’un type : par exemple tous les encadrés « retenir » (type « callout », kind « retenir »), tous les tableaux ou toutes les images. Le premier texte de la réponse donne la révision du cours et le nombre de blocs trouvés. Le second range les blocs sous leur section la plus proche, ou sous l’énoncé ou le corrigé de leur exercice : une ligne pour le conteneur (document, identifiant de section ou clé d’exercice, titre), puis une ligne par bloc avec son rang, son empreinte, son type et sa première ligne. Le rang et l’empreinte se redonnent tels quels à replace_block, delete_block ou edit_blocks avec cette section ou cet exercice. Ne cherche pas dans un encadré, un tableau ou un diaporama. « outsideSections » compte les blocs trouvés avant le premier titre d’un document, qu’aucune section ne permet de désigner.',
+        inputSchema: {
+          course: courseId,
+          type: z
+            .enum(SEARCHED_TYPES)
+            .describe(
+              'Type de bloc, tel que read_blocks le nomme : « callout » pour un encadré, « figure » pour une image.',
+            ),
+          kind: z
+            .enum(CALLOUT_KINDS)
+            .optional()
+            .describe(
+              'Pour un encadré : ne garder que cette nature. Absent : toutes.',
+            ),
+          document: z
+            .enum(COURSE_DOCUMENTS)
+            .optional()
+            .describe('Ne chercher que dans ce document. Absent : les trois.'),
+        },
+        annotations: READ_ONLY,
+      },
+      ({ course, type, kind, document }) =>
+        this.run(
+          'find_blocks',
+          () =>
+            this.courseReader.findBlocks(
+              course,
+              { type, ...(kind === undefined ? {} : { kind }) },
+              document,
+            ),
+          asFoundBlocks,
         ),
     );
     server.registerTool(
