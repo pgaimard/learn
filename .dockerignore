@@ -5,3 +5,7 @@
 **/dist
 **/.angular
 **/coverage
+# Données du serveur (sauvegardes, échanges de mise à jour) : jamais dans une image.
+var
+data
+**/.DS_Store
