@@ -15,10 +15,10 @@ export interface BlockTarget {
   fingerprint: string;
 }
 
-const EMPTY_PARAGRAPH: ContentNode = { type: 'paragraph' };
+export const EMPTY_PARAGRAPH: ContentNode = { type: 'paragraph' };
 
 // Le rang seul peut être mal compté : l'empreinte prouve que le bloc visé est celui lu.
-function indexOf(blocks: ContentNode[], target: BlockTarget): number {
+export function indexOf(blocks: ContentNode[], target: BlockTarget): number {
   const block = blocks.at(target.rank - 1);
   if (target.rank < 1 || !block) {
     throw new SectionEditError(
@@ -33,7 +33,10 @@ function indexOf(blocks: ContentNode[], target: BlockTarget): number {
   return target.rank - 1;
 }
 
-function editableIndexOf(blocks: ContentNode[], target: BlockTarget): number {
+export function editableIndexOf(
+  blocks: ContentNode[],
+  target: BlockTarget,
+): number {
   const index = indexOf(blocks, target);
   if (isStructural(blocks[index])) {
     throw new SectionEditError(
@@ -43,7 +46,7 @@ function editableIndexOf(blocks: ContentNode[], target: BlockTarget): number {
   return index;
 }
 
-function assertOrdinary(
+export function assertOrdinary(
   blocks: ContentNode[],
   container: BlockContainer,
 ): void {
