@@ -390,6 +390,28 @@ describe('Serveur MCP', () => {
     expect(exercises.content[1].text).toBe(EXERCISES);
   });
 
+  it('ne rend que le plan du document demandé', async () => {
+    const whole = await call('get_course_outline', { course: courseId });
+    const only = await call('get_course_outline', {
+      course: courseId,
+      document: 'cours',
+    });
+    const unknown = await call('get_course_outline', {
+      course: courseId,
+      document: 'annexe',
+    });
+
+    const { documents, ...about } = JSON.parse(
+      whole.content[0].text,
+    ) as CourseOutline;
+    expect(Object.keys(documents)).toEqual(['cours', 'fiche', 'exercices']);
+    expect(JSON.parse(only.content[0].text)).toEqual({
+      ...about,
+      documents: { cours: documents.cours },
+    });
+    expect(unknown.isError).toBe(true);
+  });
+
   it('rend les blocs d’une section ou d’un corrigé, avec rang et empreinte', async () => {
     const outline = await call('get_course_outline', { course: courseId });
     const firstSection = (JSON.parse(outline.content[0].text) as CourseOutline)
