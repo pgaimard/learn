@@ -338,12 +338,22 @@ export class McpToolsService {
       {
         title: 'Plan d’un cours',
         description:
-          'Donne le plan d’un cours : sa révision et, pour chacun de ses trois documents (cours, fiche de révision, exercices), ses sections avec leur identifiant, leur niveau et leur titre. Un document absent vaut null. Pour les exercices, donne aussi la clé et le titre de chaque exercice. À appeler avant read_course_document pour ne lire que la section utile.',
-        inputSchema: { course: courseId },
+          'Donne le plan d’un cours : sa révision et, pour chacun de ses trois documents (cours, fiche de révision, exercices), ses sections avec leur identifiant, leur niveau et leur titre. Un document absent vaut null. Pour les exercices, donne aussi la clé et le titre de chaque exercice. Avec « document », ne donne que le plan de ce document : plus court quand la fiche et les exercices ne servent pas. À appeler avant read_course_document pour ne lire que la section utile.',
+        inputSchema: {
+          course: courseId,
+          document: z
+            .enum(COURSE_DOCUMENTS)
+            .optional()
+            .describe(
+              'Ne donner que le plan de ce document. Absent : les trois.',
+            ),
+        },
         annotations: READ_ONLY,
       },
-      ({ course }) =>
-        this.run('get_course_outline', () => this.courseReader.outline(course)),
+      ({ course, document }) =>
+        this.run('get_course_outline', () =>
+          this.courseReader.outline(course, document),
+        ),
     );
     server.registerTool(
       'read_course_document',
@@ -379,7 +389,7 @@ export class McpToolsService {
       {
         title: 'Lire les blocs d’une section ou d’un exercice',
         description:
-          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
+          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Les blocs d’une section comprennent ceux de ses sous-sections, dont les titres apparaissent comme des blocs : lire une section de haut niveau en aperçu montre donc tout ce qu’elle contient, sans appeler chaque sous-section. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
         inputSchema: {
           ...blockPlace,
           preview: z

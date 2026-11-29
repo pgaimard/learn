@@ -44,8 +44,8 @@ export interface CourseOutline {
   title: string;
   revision: number;
   updatedAt: Date;
-  // null : le cours n'a pas ce document.
-  documents: Record<CourseDocument, DocumentOutline | null>;
+  // null : le cours n'a pas ce document. Un seul document quand un seul est demandé.
+  documents: Partial<Record<CourseDocument, DocumentOutline | null>>;
 }
 
 export interface DocumentReading {
@@ -166,7 +166,10 @@ function outline(course: Course, name: CourseDocument): DocumentOutline | null {
 export class CourseReaderService {
   constructor(private readonly coursesService: CoursesService) {}
 
-  async outline(courseId: number): Promise<CourseOutline> {
+  async outline(
+    courseId: number,
+    name?: CourseDocument,
+  ): Promise<CourseOutline> {
     const course = await this.coursesService.findById(courseId);
     return {
       id: course.id,
@@ -174,11 +177,12 @@ export class CourseReaderService {
       title: course.title,
       revision: course.revision,
       updatedAt: course.updatedAt,
-      documents: {
-        cours: outline(course, 'cours'),
-        fiche: outline(course, 'fiche'),
-        exercices: outline(course, 'exercices'),
-      },
+      documents: Object.fromEntries(
+        (name === undefined ? COURSE_DOCUMENTS : [name]).map((document) => [
+          document,
+          outline(course, document),
+        ]),
+      ),
     };
   }
 
