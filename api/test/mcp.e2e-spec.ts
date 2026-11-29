@@ -425,6 +425,22 @@ describe('Serveur MCP', () => {
         /^\[bloc 3 · empreinte [0-9a-f]{8} · bulletList\]\n\n- Prêt\n- Élu\n$/,
       ),
     ]);
+    const preview = await call('read_blocks', {
+      course: courseId,
+      document: 'cours',
+      section: firstSection,
+      preview: true,
+    });
+    expect(preview.content).toHaveLength(2);
+    expect(JSON.parse(preview.content[0].text)).toEqual(
+      JSON.parse(section.content[0].text),
+    );
+    expect(preview.content[1].text.split('\n')).toEqual(
+      section.content
+        .slice(1)
+        .map(({ text }) => text.split('\n').filter((line) => line !== ''))
+        .map(([heading, first]) => `${heading} ${first}`),
+    );
     expect(JSON.parse(solution.content[0].text)).toMatchObject({
       document: 'exercices',
       exercise: 'exercice-1-tourniquet',

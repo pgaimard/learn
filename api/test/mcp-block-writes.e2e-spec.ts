@@ -10,7 +10,6 @@ import { Course } from '../src/courses/course.entity.js';
 import { markdownToContent } from '../src/courses/import/markdown-to-content.js';
 import { SnapshotSummary } from '../src/courses/snapshots/course-snapshots.service.js';
 import { GeneratedAiAccess } from '../src/mcp/ai-access.controller.js';
-import { BlockWriteResult } from '../src/mcp/course-writer.service.js';
 import {
   AuthenticatedClient,
   createAuthenticatedClient,
@@ -99,6 +98,33 @@ describe('Serveur MCP : retouches par bloc', () => {
     });
   }
 
+  // Ce qu'une écriture rend : la révision, et une ligne par bloc du conteneur.
+  function writtenOf(result: ToolResult): {
+    about: Record<string, unknown>;
+    revision: number;
+    blocks: ReadBlock[];
+    lines: string[];
+  } {
+    const about = JSON.parse(result.content[0].text) as Record<string, unknown>;
+    const lines = result.content[1].text.split('\n');
+    return {
+      about,
+      revision: Number(about['revision']),
+      lines,
+      blocks: lines.map((line) => {
+        const heading = /^\[bloc (\d+) · empreinte ([0-9a-f]{8})/.exec(line);
+        return {
+          rank: Number(heading?.[1]),
+          fingerprint: String(heading?.[2]),
+        };
+      }),
+    };
+  }
+
+  function asTarget(block: ReadBlock): { block: number; fingerprint: string } {
+    return { block: block.rank, fingerprint: block.fingerprint };
+  }
+
   // Retouche à la révision courante.
   async function write(name: string, args: object): Promise<ToolResult> {
     const { revision } = await read();
@@ -162,7 +188,7 @@ describe('Serveur MCP : retouches par bloc', () => {
       markdown: "Un processus est un programme en cours d'exécution.\n",
     });
     const after = await read();
-    const written = JSON.parse(result.content[0].text) as BlockWriteResult;
+    const written = writtenOf(result);
     const snapshots = (
       await client('get', `/api/courses/${courseId}/snapshots`)
     ).body as SnapshotSummary[];
@@ -175,19 +201,25 @@ describe('Serveur MCP : retouches par bloc', () => {
       before.content.content?.slice(2),
     );
     expect(after.exercisesContent).toEqual(before.exercisesContent);
-    expect(written.revision).toBe(before.revision + 1);
-    expect(written.blocks).toEqual(await blocksOf(where).then(withTypes));
+    expect(written.about).toEqual({
+      course: courseId,
+      document: 'cours',
+      section,
+      revision: before.revision + 1,
+    });
+    expect(written.blocks).toEqual(await blocksOf(where));
     expect(written.blocks[0].fingerprint).not.toBe(first.fingerprint);
+    expect(written.lines[0]).toMatch(
+      /^\[bloc 1 · empreinte [0-9a-f]{8} · paragraph\] Un processus est un programme en cours d'exécution\.$/,
+    );
+    expect(written.lines[2]).toMatch(
+      /· heading · non retouchable\] ### 1\.1 États$/,
+    );
     expect(snapshots[0]).toMatchObject({
       origin: 'ai',
       revision: before.revision,
     });
   });
-
-  // Les blocs rendus par une écriture portent aussi leur type.
-  function withTypes(blocks: ReadBlock[]): object[] {
-    return blocks.map((block) => expect.objectContaining(block) as object);
-  }
 
   it('insère puis supprime un bloc, en enchaînant sur les blocs rendus', async () => {
     const where = { document: 'cours', section };
@@ -200,9 +232,7 @@ describe('Serveur MCP : retouches par bloc', () => {
       fingerprint: second.fingerprint,
       markdown: 'Bloc de passage.\n',
     });
-    const { blocks, revision } = JSON.parse(
-      inserted.content[0].text,
-    ) as BlockWriteResult;
+    const { blocks, revision } = writtenOf(inserted);
     const during = await read();
     const removed = await call('delete_block', {
       ...where,
@@ -216,6 +246,30 @@ describe('Serveur MCP : retouches par bloc', () => {
     );
     expect(removed.isError).toBeUndefined();
     expect((await read()).content).toEqual(before.content);
+  });
+
+  it('ne rend d’un long bloc que le début de sa première ligne', async () => {
+    const where = { document: 'cours', section };
+    const long = 'mot '.repeat(60).trim();
+
+    const inserted = await write('insert_block', {
+      ...where,
+      markdown: `${long}\n\nSecond paragraphe.\n`,
+    });
+    const { blocks, lines, revision } = writtenOf(inserted);
+    await call('delete_block', { ...where, revision, ...asTarget(blocks[1]) });
+    const { revision: next } = await read();
+    await call('delete_block', {
+      ...where,
+      revision: next,
+      ...asTarget(blocks[0]),
+    });
+
+    expect(lines[0]).toMatch(
+      new RegExp(`paragraph\\] ${long.slice(0, 100)}…$`),
+    );
+    expect(lines[1]).toMatch(/paragraph\] Second paragraphe\.$/);
+    expect(inserted.content[1].text).not.toContain(long);
   });
 
   it('retouche le corrigé d’un exercice sans toucher à son énoncé', async () => {
@@ -233,9 +287,12 @@ describe('Serveur MCP : retouches par bloc', () => {
     expect(markdownOf((await read()).exercisesContent)).toBe(
       EXERCISES.replace('Second point.', 'Second point, précisé.'),
     );
-    expect(JSON.parse(result.content[0].text)).toMatchObject({
+    expect(JSON.parse(result.content[0].text)).toEqual({
+      course: courseId,
       document: 'exercices',
-      exercises: [{ key: EXERCISE, title: 'Exercice 1 : tourniquet' }],
+      exercise: EXERCISE,
+      part: 'corrige',
+      revision: expect.any(Number) as number,
     });
   });
 
