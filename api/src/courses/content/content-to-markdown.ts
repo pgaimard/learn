@@ -47,8 +47,20 @@ function hang(lines: string[], marker: string): string[] {
   ];
 }
 
+// Ce qui remplace le contenu d'un diaporama réduit. Ce n'est pas un diaporama valide :
+// recopiée dans une écriture, cette ligne la fait refuser.
+function collapsedSlideshow(steps: number): string {
+  return `(diaporama de ${steps} étape${steps > 1 ? 's' : ''}, non rendu ici)`;
+}
+
+export const COLLAPSED_SLIDESHOW_LOSS =
+  'contenu d’un diaporama, non rendu dans cette lecture : relire avec « slideshows » avant de réécrire ce passage';
+
 class BlockWriter {
-  constructor(private readonly report: ReportLoss) {}
+  constructor(
+    private readonly report: ReportLoss,
+    private readonly collapseSlideshows = false,
+  ) {}
 
   blocks(blocks: ContentNode[] | undefined, before?: Preceding): string[] {
     const lines: string[] = [];
@@ -174,6 +186,12 @@ class BlockWriter {
 
   // Chaque étape : son image, puis son explication.
   private slideshow(slideshow: ContentNode): string[] {
+    if (this.collapseSlideshows) {
+      this.report(COLLAPSED_SLIDESHOW_LOSS);
+      return this.titled('diaporama', slideshow, [
+        collapsedSlideshow((slideshow.content ?? []).length),
+      ]);
+    }
     const blocks = (slideshow.content ?? []).flatMap(
       (slide) => slide.content ?? [],
     );
@@ -254,11 +272,21 @@ function codeBlock(block: ContentNode): string[] {
 
 // Écrit un contenu de l'éditeur dans le Markdown du contrat (contracts/README.md) :
 // l'inverse de markdownToContent. Une figure garde sa source telle qu'elle est enregistrée.
-export function contentToMarkdown(document: ContentNode): ConvertedContent {
+export interface MarkdownOptions {
+  // Vrai : un diaporama est réduit à son titre et au nombre de ses étapes, et signalé
+  // parmi les pertes.
+  collapseSlideshows?: boolean;
+}
+
+export function contentToMarkdown(
+  document: ContentNode,
+  options: MarkdownOptions = {},
+): ConvertedContent {
   const losses = new Set<string>();
-  const lines = new BlockWriter((loss) => losses.add(loss)).blocks(
-    document.content,
-  );
+  const lines = new BlockWriter(
+    (loss) => losses.add(loss),
+    options.collapseSlideshows,
+  ).blocks(document.content);
   return {
     markdown: lines.length > 0 ? `${lines.join('\n')}\n` : '',
     losses: [...losses],
