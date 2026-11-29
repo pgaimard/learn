@@ -8,10 +8,14 @@ import {
 } from '@nestjs/common';
 import { extractMessages } from '../common/http-error.filter.js';
 import { z } from 'zod';
+import { EXERCISE_PARTS } from '../courses/content/content-blocks.js';
 import { CoursesService } from '../courses/courses.service.js';
+import { blockPlaceOf } from './block-place.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { UeService } from '../ue/ue.service.js';
 import {
+  BlockReading,
+  BlocksReading,
   COURSE_DOCUMENTS,
   CourseReaderService,
   DocumentReading,
@@ -63,6 +67,26 @@ function asReading({ markdown, ...about }: DocumentReading): CallToolResult {
     content: [
       { type: 'text', text: JSON.stringify(about, null, 2) },
       { type: 'text', text: markdown },
+    ],
+  };
+}
+
+function blockHeading(block: BlockReading): string {
+  return [
+    `[bloc ${block.rank} · empreinte ${block.fingerprint} · ${block.type}${block.editable ? '' : ' · non retouchable'}]`,
+    ...block.losses.map((loss) => `[perte : ${loss}]`),
+  ].join('\n');
+}
+
+// Ce qui situe la lecture, puis un texte par bloc : sa ligne d'en-tête et son Markdown.
+function asBlocks({ blocks, ...about }: BlocksReading): CallToolResult {
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(about, null, 2) },
+      ...blocks.map((block) => ({
+        type: 'text' as const,
+        text: `${blockHeading(block)}\n\n${block.markdown}`,
+      })),
     ],
   };
 }
@@ -133,6 +157,33 @@ function ticketRequest(
     altText: kind === 'image' ? (alt ?? null) : null,
   };
 }
+
+// Où sont les blocs lus ou retouchés un par un.
+const blockPlace = {
+  course: courseId,
+  document: z
+    .enum(COURSE_DOCUMENTS)
+    .optional()
+    .describe('Document de la section. Inutile avec « exercise ».'),
+  section: z
+    .string()
+    .optional()
+    .describe(
+      'Identifiant de la section, donné par get_course_outline : ses blocs sont ce qui suit son titre.',
+    ),
+  exercise: z
+    .string()
+    .optional()
+    .describe(
+      'Clé de l’exercice, donnée par get_course_outline, à la place de « section ».',
+    ),
+  part: z
+    .enum(EXERCISE_PARTS)
+    .optional()
+    .describe(
+      'Avec « exercise » : son énoncé ou son corrigé. Absent : le corrigé.',
+    ),
+};
 
 const IMAGE_RULE =
   'Une image existante s’écrit avec l’adresse que la lecture a donnée.';
@@ -236,6 +287,25 @@ export class McpToolsService {
           'read_course_document',
           () => this.courseReader.read(course, document, section),
           asReading,
+        ),
+    );
+    server.registerTool(
+      'read_blocks',
+      {
+        title: 'Lire les blocs d’une section ou d’un exercice',
+        description:
+          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
+        inputSchema: blockPlace,
+        annotations: READ_ONLY,
+      },
+      ({ course, ...where }) =>
+        this.run(
+          'read_blocks',
+          () => {
+            const { document, container } = blockPlaceOf(where);
+            return this.courseReader.readBlocks(course, document, container);
+          },
+          asBlocks,
         ),
     );
     server.registerTool(

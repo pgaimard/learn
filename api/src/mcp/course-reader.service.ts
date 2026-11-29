@@ -1,5 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
+import {
+  BlockContainer,
+  blocksIn,
+  fingerprintOf,
+  isStructural,
+} from '../courses/content/content-blocks.js';
 import { ContentNode } from '../courses/content/content-node.js';
 import {
   exercisesOf,
@@ -9,6 +15,7 @@ import {
   sectionOf,
 } from '../courses/content/content-outline.js';
 import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
+import { SectionEditError } from '../courses/content/section-edit.js';
 import { Course } from '../courses/course.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
 
@@ -49,6 +56,49 @@ export interface DocumentReading {
   // Ce que le Markdown ne dit pas et qu'une réécriture de ce passage perdrait.
   losses: string[];
   markdown: string;
+}
+
+// Un bloc d'un conteneur, tel qu'il faut le redonner pour le retoucher.
+export interface BlockReading {
+  // Rang dans le conteneur, à partir de 1.
+  rank: number;
+  fingerprint: string;
+  type: string;
+  // Faux pour un titre, un QCM ou un exercice, qui ont leurs propres opérations.
+  editable: boolean;
+  losses: string[];
+  markdown: string;
+}
+
+export type BlocksReading = BlockContainer & {
+  course: number;
+  document: CourseDocument;
+  revision: number;
+  blocks: BlockReading[];
+};
+
+function readBlock(block: ContentNode, index: number): BlockReading {
+  return {
+    rank: index + 1,
+    fingerprint: fingerprintOf(block),
+    type: block.type,
+    editable: !isStructural(block),
+    ...contentToMarkdown({ type: 'doc', content: [block] }),
+  };
+}
+
+function containedBlocks(
+  document: ContentNode,
+  container: BlockContainer,
+): ContentNode[] {
+  try {
+    return blocksIn(document, container);
+  } catch (error) {
+    if (error instanceof SectionEditError) {
+      throw new NotFoundException(error.message);
+    }
+    throw error;
+  }
 }
 
 function documentOf(course: Course, name: CourseDocument): ContentNode | null {
@@ -116,6 +166,26 @@ export class CourseReaderService {
         : { section: outlineOf({ type: 'doc', content })[0] }),
       revision: course.revision,
       ...contentToMarkdown({ type: 'doc', content }),
+    };
+  }
+
+  // Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un.
+  async readBlocks(
+    courseId: number,
+    name: CourseDocument,
+    container: BlockContainer,
+  ): Promise<BlocksReading> {
+    const course = await this.coursesService.findById(courseId);
+    const document = documentOf(course, name);
+    if (document === null) {
+      throw new NotFoundException(MISSING[name]);
+    }
+    return {
+      course: course.id,
+      document: name,
+      ...container,
+      revision: course.revision,
+      blocks: containedBlocks(document, container).map(readBlock),
     };
   }
 
