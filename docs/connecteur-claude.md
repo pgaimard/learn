@@ -38,6 +38,9 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `replace_section` | Remplace une section d'un document par du Markdown, sans toucher au reste. |
 | `insert_section` | Insère une section après une autre, ou à la fin du document. |
 | `delete_section` | Supprime une section et ses sous-sections. |
+| `replace_block` | Remplace un seul bloc d'une section, ou de l'énoncé ou du corrigé d'un exercice, désigné par son rang et son empreinte. |
+| `insert_block` | Insère des blocs après un bloc désigné, ou en tête. |
+| `delete_block` | Supprime un seul bloc. Titres, QCM et exercices ne se retouchent pas ainsi. |
 | `create_course` | Crée un cours dans une UE, à la suite des autres, avec son texte en Markdown. |
 | `set_course_document` | Pose en entier la fiche ou les exercices d'un cours : les crée, ou les remplace. |
 | `add_exercises` | Ajoute des QCM ou des exercices à la fin des exercices d'un cours, créés s'il n'en a pas. |

@@ -81,3 +81,47 @@ export function blocksIn(
   }
   return (document.content ?? []).slice(range.start + 1, range.end);
 }
+
+function withPart(
+  exercise: ContentNode,
+  part: ExercisePart,
+  next: ContentNode[],
+): ContentNode {
+  return {
+    ...exercise,
+    content: (exercise.content ?? []).map((child) =>
+      child.type === PART_TYPES[part] ? { ...child, content: next } : child,
+    ),
+  };
+}
+
+// Le document avec ces blocs à la place de ceux du conteneur ; tout le reste, titre de
+// la section compris, est rendu tel quel.
+export function putBlocksIn(
+  document: ContentNode,
+  container: BlockContainer,
+  next: ContentNode[],
+): ContentNode {
+  const all = document.content ?? [];
+  if ('exercise' in container) {
+    const exercise = exerciseOf(document, container.exercise);
+    return {
+      ...document,
+      content: all.map((block) =>
+        block === exercise ? withPart(block, container.part, next) : block,
+      ),
+    };
+  }
+  const range = sectionRange(document, container.section);
+  if (!range) {
+    return document;
+  }
+  return {
+    ...document,
+    content: [
+      ...all.slice(0, range.start + 1),
+      ...next,
+      ...all.slice(range.end),
+    ],
+  };
+}
