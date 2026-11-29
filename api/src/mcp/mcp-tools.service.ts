@@ -412,7 +412,7 @@ export class McpToolsService {
       {
         title: 'Lire les blocs d’une section ou d’un exercice',
         description:
-          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Les blocs d’une section comprennent ceux de ses sous-sections, dont les titres apparaissent comme des blocs : lire une section de haut niveau en aperçu montre donc tout ce qu’elle contient, sans appeler chaque sous-section. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
+          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Les blocs d’une section comprennent ceux de ses sous-sections, dont les titres apparaissent comme des blocs : lire une section de haut niveau en aperçu montre donc tout ce qu’elle contient, sans appeler chaque sous-section. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Avec « from » et « to », ne rend que les blocs de ces rangs, par exemple un seul paragraphe repéré en aperçu : leurs rangs restent ceux du conteneur, et « total » dit combien de blocs il compte. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
         inputSchema: {
           ...blockPlace,
           preview: z
@@ -421,15 +421,36 @@ export class McpToolsService {
             .describe(
               'Vrai : une ligne par bloc, sans son texte complet. Absent : le Markdown entier de chaque bloc.',
             ),
+          from: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe(
+              'Rang du premier bloc à lire. Absent : depuis le premier. Pour un seul bloc, donner le même rang à « from » et à « to ».',
+            ),
+          to: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe(
+              'Rang du dernier bloc à lire. Absent : jusqu’au dernier.',
+            ),
         },
         annotations: READ_ONLY,
       },
-      ({ course, preview, ...where }) =>
+      ({ course, preview, from, to, ...where }) =>
         this.run(
           'read_blocks',
           () => {
             const { document, container } = blockPlaceOf(where);
-            return this.courseReader.readBlocks(course, document, container);
+            return this.courseReader.readBlocks(
+              course,
+              document,
+              container,
+              from === undefined && to === undefined ? undefined : { from, to },
+            );
           },
           preview ? asBlockPreview : asBlocks,
         ),
