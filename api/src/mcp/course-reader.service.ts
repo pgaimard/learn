@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
 import {
   BlockContainer,
@@ -77,8 +81,32 @@ export type BlocksReading = BlockContainer & {
   course: number;
   document: CourseDocument;
   revision: number;
+  // Nombre de blocs du conteneur, quand seule une plage de rangs est lue.
+  total?: number;
   blocks: BlockReading[];
 };
+
+// Rangs à lire, bornes comprises. Une borne absente vaut le début ou la fin.
+export interface RankRange {
+  from?: number;
+  to?: number;
+}
+
+function inRange(blocks: BlockReading[], range: RankRange): BlockReading[] {
+  const from = range.from ?? 1;
+  const to = range.to ?? blocks.length;
+  if (from > blocks.length) {
+    throw new NotFoundException(
+      `Il n’y a pas de bloc ${from} ici : ${blocks.length} bloc(s).`,
+    );
+  }
+  if (from > to) {
+    throw new BadRequestException(
+      '« from » ne dépasse pas « to » : ce sont le premier et le dernier rang à lire.',
+    );
+  }
+  return blocks.slice(from - 1, to);
+}
 
 // Ce qu'on cherche : un type de bloc et, pour un encadré, sa nature.
 export interface BlockFilter {
@@ -216,23 +244,27 @@ export class CourseReaderService {
     };
   }
 
-  // Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un.
+  // Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un :
+  // tous, ou ceux d'une plage de rangs.
   async readBlocks(
     courseId: number,
     name: CourseDocument,
     container: BlockContainer,
+    range?: RankRange,
   ): Promise<BlocksReading> {
     const course = await this.coursesService.findById(courseId);
     const document = documentOf(course, name);
     if (document === null) {
       throw new NotFoundException(MISSING[name]);
     }
+    const blocks = readBlocksIn(document, container);
     return {
       course: course.id,
       document: name,
       ...container,
       revision: course.revision,
-      blocks: readBlocksIn(document, container),
+      ...(range ? { total: blocks.length } : {}),
+      blocks: range ? inRange(blocks, range) : blocks,
     };
   }
 

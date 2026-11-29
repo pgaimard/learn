@@ -51,7 +51,7 @@ interface ToolResult {
   content: { type: string; text: string }[];
 }
 
-describe('Serveur MCP : recherche de blocs par type', () => {
+describe('Serveur MCP : recherche et lecture ciblée de blocs', () => {
   let app: NestExpressApplication;
   let client: AuthenticatedClient;
   let url: URL;
@@ -183,6 +183,64 @@ describe('Serveur MCP : recherche de blocs par type', () => {
     expect(deleted.isError).toBeFalsy();
     const after = await call('find_blocks', { type: 'callout' });
     expect(JSON.parse(after.content[0].text)).toMatchObject({ count: 3 });
+  });
+
+  it('ne lit que les blocs d’une plage de rangs, sans changer leur rang', async () => {
+    const where = {
+      document: 'cours',
+      section: String(
+        (await read()).content.content?.find(
+          (block) => block.type === 'heading',
+        )?.attrs?.['id'],
+      ),
+    };
+    const all = await call('read_blocks', where);
+    const preview = await call('read_blocks', { ...where, preview: true });
+
+    const one = await call('read_blocks', { ...where, from: 2, to: 2 });
+    const tail = await call('read_blocks', {
+      ...where,
+      from: 3,
+      preview: true,
+    });
+    const head = await call('read_blocks', { ...where, to: 2 });
+
+    expect(JSON.parse(one.content[0].text)).toEqual({
+      ...(JSON.parse(all.content[0].text) as object),
+      total: all.content.length - 1,
+    });
+    expect(one.content.slice(1)).toEqual([all.content[2]]);
+    expect(one.content[1].text).toMatch(/^\[bloc 2 · /);
+    expect(tail.content[1].text.split('\n')).toEqual(
+      preview.content[1].text.split('\n').slice(2),
+    );
+    expect(head.content.slice(1)).toEqual(all.content.slice(1, 3));
+  });
+
+  it('refuse une plage de rangs inversée ou hors du conteneur', async () => {
+    const where = {
+      document: 'cours',
+      section: String(
+        (await read()).content.content?.find(
+          (block) => block.type === 'heading',
+        )?.attrs?.['id'],
+      ),
+    };
+    const { length } = (await call('read_blocks', where)).content;
+
+    const reversed = await call('read_blocks', { ...where, from: 2, to: 1 });
+    const beyond = await call('read_blocks', { ...where, from: 99 });
+    const zero = await call('read_blocks', { ...where, from: 0 });
+
+    expect(reversed.isError).toBe(true);
+    expect(reversed.content[0].text).toContain(
+      '« from » ne dépasse pas « to »',
+    );
+    expect(beyond.isError).toBe(true);
+    expect(beyond.content[0].text).toBe(
+      `Il n’y a pas de bloc 99 ici : ${length - 1} bloc(s).`,
+    );
+    expect(zero.isError).toBe(true);
   });
 
   it('répond sans liste quand rien ne correspond, et refuse une entrée invalide', async () => {
