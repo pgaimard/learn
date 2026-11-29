@@ -27,7 +27,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `list_courses` | Les cours d'une UE, dans leur ordre. |
 | `get_course_outline` | Le plan d'un cours : révision, sections du cours, de la fiche et des exercices, clés des exercices. |
 | `read_course_document` | Un document d'un cours en Markdown, en entier ou une section désignée par l'identifiant de son titre, avec ce qu'une réécriture perdrait. |
-| `read_blocks` | Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un, chacun avec son rang et son empreinte. |
+| `read_blocks` | Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un, chacun avec son rang et son empreinte ; en aperçu, une ligne par bloc. |
 | `read_content_format` | La référence du format (`contracts/README.md`). |
 | `list_terms` | Les termes d'une UE, filtrables par cours et par type. |
 | `read_term` | Un terme aux clés de `termes.json`, et sa définition en Markdown. |

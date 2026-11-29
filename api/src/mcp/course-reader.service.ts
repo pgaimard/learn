@@ -87,12 +87,13 @@ function readBlock(block: ContentNode, index: number): BlockReading {
   };
 }
 
-function containedBlocks(
+// Les blocs d'un conteneur, chacun avec ce qu'il faut pour le désigner.
+export function readBlocksIn(
   document: ContentNode,
   container: BlockContainer,
-): ContentNode[] {
+): BlockReading[] {
   try {
-    return blocksIn(document, container);
+    return blocksIn(document, container).map(readBlock);
   } catch (error) {
     if (error instanceof SectionEditError) {
       throw new NotFoundException(error.message);
@@ -185,7 +186,7 @@ export class CourseReaderService {
       document: name,
       ...container,
       revision: course.revision,
-      blocks: containedBlocks(document, container).map(readBlock),
+      blocks: readBlocksIn(document, container),
     };
   }
 
