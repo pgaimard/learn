@@ -18,7 +18,10 @@ import {
   outlineOf,
   sectionOf,
 } from '../courses/content/content-outline.js';
-import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
+import {
+  contentToMarkdown,
+  MarkdownOptions,
+} from '../courses/content/content-to-markdown.js';
 import { findBlocks, FoundPlace } from '../courses/content/find-blocks.js';
 import { SectionEditError } from '../courses/content/section-edit.js';
 import { Course } from '../courses/course.entity.js';
@@ -130,7 +133,11 @@ export interface BlockSearch extends BlockFilter {
   places: PlaceReading[];
 }
 
-function readBlock(block: ContentNode, index: number): BlockReading {
+function readBlock(
+  block: ContentNode,
+  index: number,
+  options: MarkdownOptions = {},
+): BlockReading {
   const kind = block.attrs?.['kind'];
   return {
     rank: index + 1,
@@ -138,7 +145,7 @@ function readBlock(block: ContentNode, index: number): BlockReading {
     type: block.type,
     ...(typeof kind === 'string' ? { kind } : {}),
     editable: !isStructural(block),
-    ...contentToMarkdown({ type: 'doc', content: [block] }),
+    ...contentToMarkdown({ type: 'doc', content: [block] }, options),
   };
 }
 
@@ -146,9 +153,12 @@ function readBlock(block: ContentNode, index: number): BlockReading {
 export function readBlocksIn(
   document: ContentNode,
   container: BlockContainer,
+  options: MarkdownOptions = {},
 ): BlockReading[] {
   try {
-    return blocksIn(document, container).map(readBlock);
+    return blocksIn(document, container).map((block, index) =>
+      readBlock(block, index, options),
+    );
   } catch (error) {
     if (error instanceof SectionEditError) {
       throw new NotFoundException(error.message);
@@ -218,6 +228,7 @@ export class CourseReaderService {
     courseId: number,
     name: CourseDocument,
     sectionId?: string,
+    options: MarkdownOptions = {},
   ): Promise<DocumentReading> {
     const course = await this.coursesService.findById(courseId);
     const document = documentOf(course, name);
@@ -240,7 +251,7 @@ export class CourseReaderService {
         ? {}
         : { section: outlineOf({ type: 'doc', content })[0] }),
       revision: course.revision,
-      ...contentToMarkdown({ type: 'doc', content }),
+      ...contentToMarkdown({ type: 'doc', content }, options),
     };
   }
 
@@ -251,13 +262,14 @@ export class CourseReaderService {
     name: CourseDocument,
     container: BlockContainer,
     range?: RankRange,
+    options: MarkdownOptions = {},
   ): Promise<BlocksReading> {
     const course = await this.coursesService.findById(courseId);
     const document = documentOf(course, name);
     if (document === null) {
       throw new NotFoundException(MISSING[name]);
     }
-    const blocks = readBlocksIn(document, container);
+    const blocks = readBlocksIn(document, container, options);
     return {
       course: course.id,
       document: name,
