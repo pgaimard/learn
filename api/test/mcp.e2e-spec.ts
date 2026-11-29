@@ -226,6 +226,7 @@ describe('Serveur MCP', () => {
       'list_courses',
       'get_course_outline',
       'read_course_document',
+      'read_blocks',
       'read_content_format',
       'list_terms',
       'read_term',
@@ -236,6 +237,9 @@ describe('Serveur MCP', () => {
       'replace_section',
       'insert_section',
       'delete_section',
+      'replace_block',
+      'insert_block',
+      'delete_block',
       'create_course',
       'set_course_document',
       'add_exercises',
@@ -257,6 +261,9 @@ describe('Serveur MCP', () => {
       ['replace_section', true],
       ['insert_section', false],
       ['delete_section', true],
+      ['replace_block', true],
+      ['insert_block', false],
+      ['delete_block', true],
       ['create_course', false],
       ['set_course_document', true],
       ['add_exercises', false],
@@ -380,6 +387,86 @@ describe('Serveur MCP', () => {
       section: { id: firstSection, level: 2, title: '1. Processus' },
     });
     expect(exercises.content[1].text).toBe(EXERCISES);
+  });
+
+  it('rend les blocs d’une section ou d’un corrigé, avec rang et empreinte', async () => {
+    const outline = await call('get_course_outline', { course: courseId });
+    const firstSection = (JSON.parse(outline.content[0].text) as CourseOutline)
+      .documents.cours?.sections[0].id;
+    const section = await call('read_blocks', {
+      course: courseId,
+      document: 'cours',
+      section: firstSection,
+    });
+    const solution = await call('read_blocks', {
+      course: courseId,
+      exercise: 'exercice-1-tourniquet',
+    });
+    const statement = await call('read_blocks', {
+      course: courseId,
+      exercise: 'exercice-1-tourniquet',
+      part: 'enonce',
+    });
+
+    expect(JSON.parse(section.content[0].text)).toEqual({
+      course: courseId,
+      document: 'cours',
+      section: firstSection,
+      revision: 2,
+    });
+    expect(section.content.slice(1).map((block) => block.text)).toEqual([
+      expect.stringMatching(
+        /^\[bloc 1 · empreinte [0-9a-f]{8} · paragraph\]\n\nUn \*\*processus\*\* est un programme en cours d'exécution\.\n$/,
+      ),
+      expect.stringMatching(
+        /^\[bloc 2 · empreinte [0-9a-f]{8} · heading · non retouchable\]\n\n### 1\.1 États\n$/,
+      ),
+      expect.stringMatching(
+        /^\[bloc 3 · empreinte [0-9a-f]{8} · bulletList\]\n\n- Prêt\n- Élu\n$/,
+      ),
+    ]);
+    expect(JSON.parse(solution.content[0].text)).toMatchObject({
+      document: 'exercices',
+      exercise: 'exercice-1-tourniquet',
+      part: 'corrige',
+    });
+    expect(solution.content[1].text).toMatch(/\n\nCorrigé\.\n$/);
+    expect(statement.content[1].text).toMatch(/\n\nÉnoncé\.\n$/);
+  });
+
+  it('refuse une lecture par blocs mal désignée', async () => {
+    const neither = await call('read_blocks', { course: courseId });
+    const noDocument = await call('read_blocks', {
+      course: courseId,
+      section: 'abc',
+    });
+    const unknownSection = await call('read_blocks', {
+      course: courseId,
+      document: 'cours',
+      section: 'inconnue',
+    });
+    const unknownExercise = await call('read_blocks', {
+      course: courseId,
+      exercise: 'inconnu',
+    });
+
+    expect(neither.content[0].text).toBe(
+      'Donnez « section » (avec « document ») ou « exercise », l’un ou l’autre.',
+    );
+    expect(noDocument.content[0].text).toBe(
+      'Une section demande « document », et « part » ne vaut que pour un exercice.',
+    );
+    expect(unknownSection.content[0].text).toBe(
+      'Ce document n’a pas de section « inconnue ». Ses sections sont données par get_course_outline.',
+    );
+    expect(unknownExercise.content[0].text).toBe(
+      'Ce document n’a pas d’exercice « inconnu ». Les clés des exercices sont données par get_course_outline.',
+    );
+    expect(
+      [neither, noDocument, unknownSection, unknownExercise].every(
+        (result) => result.isError,
+      ),
+    ).toBe(true);
   });
 
   it('refuse un cours, un document ou une section qui n’existent pas', async () => {

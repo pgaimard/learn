@@ -27,6 +27,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `list_courses` | Les cours d'une UE, dans leur ordre. |
 | `get_course_outline` | Le plan d'un cours : révision, sections du cours, de la fiche et des exercices, clés des exercices. |
 | `read_course_document` | Un document d'un cours en Markdown, en entier ou une section désignée par l'identifiant de son titre, avec ce qu'une réécriture perdrait. |
+| `read_blocks` | Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un, chacun avec son rang et son empreinte. |
 | `read_content_format` | La référence du format (`contracts/README.md`). |
 | `list_terms` | Les termes d'une UE, filtrables par cours et par type. |
 | `read_term` | Un terme aux clés de `termes.json`, et sa définition en Markdown. |
@@ -37,6 +38,9 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `replace_section` | Remplace une section d'un document par du Markdown, sans toucher au reste. |
 | `insert_section` | Insère une section après une autre, ou à la fin du document. |
 | `delete_section` | Supprime une section et ses sous-sections. |
+| `replace_block` | Remplace un seul bloc d'une section, ou de l'énoncé ou du corrigé d'un exercice, désigné par son rang et son empreinte. |
+| `insert_block` | Insère des blocs après un bloc désigné, ou en tête. |
+| `delete_block` | Supprime un seul bloc. Titres, QCM et exercices ne se retouchent pas ainsi. |
 | `create_course` | Crée un cours dans une UE, à la suite des autres, avec son texte en Markdown. |
 | `set_course_document` | Pose en entier la fiche ou les exercices d'un cours : les crée, ou les remplace. |
 | `add_exercises` | Ajoute des QCM ou des exercices à la fin des exercices d'un cours, créés s'il n'en a pas. |
