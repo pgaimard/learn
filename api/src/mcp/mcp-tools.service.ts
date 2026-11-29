@@ -10,18 +10,26 @@ import { extractMessages } from '../common/http-error.filter.js';
 import { z } from 'zod';
 import type { BlockTarget } from '../courses/content/block-edit.js';
 import { EXERCISE_PARTS } from '../courses/content/content-blocks.js';
+import {
+  BLOCK_TYPES,
+  CALLOUT_KINDS,
+} from '../courses/content/content-schema.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { blockPlaceOf } from './block-place.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { UeService } from '../ue/ue.service.js';
 import {
   BlockReading,
+  BlockSearch,
   BlocksReading,
   COURSE_DOCUMENTS,
   CourseReaderService,
   DocumentReading,
+  PlaceReading,
 } from './course-reader.service.js';
+import { batchOf } from './batch-operations.js';
 import {
+  BatchResult,
   CourseWriterService,
   WHOLE_DOCUMENTS,
 } from './course-writer.service.js';
@@ -75,7 +83,7 @@ function asReading({ markdown, ...about }: DocumentReading): CallToolResult {
 
 function blockHeading(block: BlockReading): string {
   return [
-    `[bloc ${block.rank} · empreinte ${block.fingerprint} · ${block.type}${block.editable ? '' : ' · non retouchable'}]`,
+    `[bloc ${block.rank} · empreinte ${block.fingerprint} · ${block.type}${block.kind ? ` ${block.kind}` : ''}${block.editable ? '' : ' · non retouchable'}]`,
     ...block.losses.map((loss) => `[perte : ${loss}]`),
   ].join('\n');
 }
@@ -95,9 +103,15 @@ function asBlocks({ blocks, ...about }: BlocksReading): CallToolResult {
 
 const PREVIEW_LENGTH = 100;
 
+// Ligne qui ne fait qu'ouvrir un encadré : sa nature est déjà dans l'en-tête du bloc.
+const CALLOUT_MARKER = /^>\s*\[![a-z]+\]\s*$/;
+
 // Première ligne écrite d'un bloc, coupée : de quoi le reconnaître sans le lire.
 function firstLine(markdown: string): string {
-  const line = markdown.split('\n').find((text) => text.trim() !== '') ?? '';
+  const line =
+    markdown
+      .split('\n')
+      .find((text) => text.trim() !== '' && !CALLOUT_MARKER.test(text)) ?? '';
   return line.length > PREVIEW_LENGTH
     ? `${line.slice(0, PREVIEW_LENGTH)}…`
     : line;
@@ -105,13 +119,58 @@ function firstLine(markdown: string): string {
 
 // Ce qui situe la lecture, puis une ligne par bloc : son en-tête et sa première ligne.
 function asBlockPreview({ blocks, ...about }: BlocksReading): CallToolResult {
-  const lines = blocks.map((block) =>
-    `${blockHeading(block).replaceAll('\n', ' ')} ${firstLine(block.markdown)}`.trimEnd(),
-  );
+  const lines = blocks.map(previewLine);
   return {
     content: [
       { type: 'text', text: JSON.stringify(about, null, 2) },
       { type: 'text', text: lines.join('\n') },
+    ],
+  };
+}
+
+function previewLine(block: BlockReading): string {
+  return `${blockHeading(block).replaceAll('\n', ' ')} ${firstLine(block.markdown)}`.trimEnd();
+}
+
+function placeLine(place: PlaceReading): string {
+  const where =
+    'exercise' in place
+      ? `exercice ${place.exercise} · ${place.part}`
+      : `section ${place.section}`;
+  return `${place.document} · ${where} · ${place.title}`;
+}
+
+// Ce qui situe la recherche, puis chaque conteneur et, dessous, une ligne par bloc trouvé.
+function asFoundBlocks({ places, ...about }: BlockSearch): CallToolResult {
+  const text = places
+    .map((place) =>
+      [placeLine(place), ...place.blocks.map(previewLine)].join('\n'),
+    )
+    .join('\n\n');
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(about, null, 2) },
+      ...(text === '' ? [] : [{ type: 'text' as const, text }]),
+    ],
+  };
+}
+
+// La révision, puis chaque conteneur retouché et ses blocs tels qu'ils sont désormais.
+function asBatch({ places, ...about }: BatchResult): CallToolResult {
+  const text = places
+    .map(({ blocks, ...container }) =>
+      [
+        'exercise' in container
+          ? `exercice ${container.exercise} · ${container.part}`
+          : `section ${container.section}`,
+        ...blocks.map(previewLine),
+      ].join('\n'),
+    )
+    .join('\n\n');
+  return {
+    content: [
+      { type: 'text', text: JSON.stringify(about, null, 2) },
+      { type: 'text', text },
     ],
   };
 }
@@ -225,6 +284,13 @@ function afterBlock(
     : { rank, fingerprint };
 }
 
+// Types qu'on peut chercher : un titre ou un exercice se lisent dans le plan.
+const SEARCHED_TYPES = [
+  'slideshow',
+  'quiz',
+  ...BLOCK_TYPES.filter((type) => type !== 'heading'),
+] as const;
+
 const IMAGE_RULE =
   'Une image existante s’écrit avec l’adresse que la lecture a donnée.';
 
@@ -279,6 +345,7 @@ export class McpToolsService {
     this.registerSearch(server);
     this.registerSectionWriting(server);
     this.registerBlockWriting(server);
+    this.registerBatchWriting(server);
     this.registerDocumentWriting(server);
     this.registerImageUpload(server);
     this.registerTermWriting(server);
@@ -294,12 +361,22 @@ export class McpToolsService {
       {
         title: 'Plan d’un cours',
         description:
-          'Donne le plan d’un cours : sa révision et, pour chacun de ses trois documents (cours, fiche de révision, exercices), ses sections avec leur identifiant, leur niveau et leur titre. Un document absent vaut null. Pour les exercices, donne aussi la clé et le titre de chaque exercice. À appeler avant read_course_document pour ne lire que la section utile.',
-        inputSchema: { course: courseId },
+          'Donne le plan d’un cours : sa révision et, pour chacun de ses trois documents (cours, fiche de révision, exercices), ses sections avec leur identifiant, leur niveau et leur titre. Un document absent vaut null. Pour les exercices, donne aussi la clé et le titre de chaque exercice. Avec « document », ne donne que le plan de ce document : plus court quand la fiche et les exercices ne servent pas. À appeler avant read_course_document pour ne lire que la section utile.',
+        inputSchema: {
+          course: courseId,
+          document: z
+            .enum(COURSE_DOCUMENTS)
+            .optional()
+            .describe(
+              'Ne donner que le plan de ce document. Absent : les trois.',
+            ),
+        },
         annotations: READ_ONLY,
       },
-      ({ course }) =>
-        this.run('get_course_outline', () => this.courseReader.outline(course)),
+      ({ course, document }) =>
+        this.run('get_course_outline', () =>
+          this.courseReader.outline(course, document),
+        ),
     );
     server.registerTool(
       'read_course_document',
@@ -335,7 +412,7 @@ export class McpToolsService {
       {
         title: 'Lire les blocs d’une section ou d’un exercice',
         description:
-          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
+          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Les blocs d’une section comprennent ceux de ses sous-sections, dont les titres apparaissent comme des blocs : lire une section de haut niveau en aperçu montre donc tout ce qu’elle contient, sans appeler chaque sous-section. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
         inputSchema: {
           ...blockPlace,
           preview: z
@@ -355,6 +432,44 @@ export class McpToolsService {
             return this.courseReader.readBlocks(course, document, container);
           },
           preview ? asBlockPreview : asBlocks,
+        ),
+    );
+    server.registerTool(
+      'find_blocks',
+      {
+        title: 'Chercher des blocs par type dans un cours',
+        description:
+          'Cherche dans tout un cours, ou dans un seul de ses documents, les blocs d’un type : par exemple tous les encadrés « retenir » (type « callout », kind « retenir »), tous les tableaux ou toutes les images. Le premier texte de la réponse donne la révision du cours et le nombre de blocs trouvés. Le second range les blocs sous leur section la plus proche, ou sous l’énoncé ou le corrigé de leur exercice : une ligne pour le conteneur (document, identifiant de section ou clé d’exercice, titre), puis une ligne par bloc avec son rang, son empreinte, son type et sa première ligne. Le rang et l’empreinte se redonnent tels quels à replace_block, delete_block ou edit_blocks avec cette section ou cet exercice. Ne cherche pas dans un encadré, un tableau ou un diaporama. « outsideSections » compte les blocs trouvés avant le premier titre d’un document, qu’aucune section ne permet de désigner.',
+        inputSchema: {
+          course: courseId,
+          type: z
+            .enum(SEARCHED_TYPES)
+            .describe(
+              'Type de bloc, tel que read_blocks le nomme : « callout » pour un encadré, « figure » pour une image.',
+            ),
+          kind: z
+            .enum(CALLOUT_KINDS)
+            .optional()
+            .describe(
+              'Pour un encadré : ne garder que cette nature. Absent : toutes.',
+            ),
+          document: z
+            .enum(COURSE_DOCUMENTS)
+            .optional()
+            .describe('Ne chercher que dans ce document. Absent : les trois.'),
+        },
+        annotations: READ_ONLY,
+      },
+      ({ course, type, kind, document }) =>
+        this.run(
+          'find_blocks',
+          () =>
+            this.courseReader.findBlocks(
+              course,
+              { type, ...(kind === undefined ? {} : { kind }) },
+              document,
+            ),
+          asFoundBlocks,
         ),
     );
     server.registerTool(
@@ -665,6 +780,75 @@ export class McpToolsService {
               { rank: block, fingerprint: read },
             ),
           asBlockPreview,
+        ),
+    );
+  }
+
+  private registerBatchWriting(server: McpServer): void {
+    const rank = z.number().int().positive();
+    const operation = z.strictObject({
+      op: z
+        .enum(['replace', 'insert', 'delete'])
+        .describe('Remplacer un bloc, insérer des blocs ou supprimer un bloc.'),
+      section: blockPlace.section,
+      exercise: blockPlace.exercise,
+      part: blockPlace.part,
+      block: rank
+        .optional()
+        .describe('Pour replace et delete : rang du bloc visé.'),
+      after: rank
+        .optional()
+        .describe(
+          'Pour insert : rang du bloc après lequel insérer. Absent : en tête.',
+        ),
+      fingerprint: z
+        .string()
+        .optional()
+        .describe('Empreinte du bloc « block » ou « after ».'),
+      markdown: z
+        .string()
+        .min(1)
+        .max(200_000)
+        .optional()
+        .describe(
+          'Pour replace et insert : un ou plusieurs blocs en Markdown, ni titre, ni QCM, ni exercice.',
+        ),
+    });
+    server.registerTool(
+      'edit_blocks',
+      {
+        title: 'Retoucher plusieurs blocs en une fois',
+        description: `Applique en une seule écriture plusieurs retouches de blocs dans un même document : remplacements, insertions et suppressions, dans une ou plusieurs sections ou exercices. À préférer à une série de replace_block, insert_block et delete_block : une seule révision, une seule version gardée, et rien n’est écrit si une seule opération est refusée (le refus dit laquelle). Les rangs et les empreintes sont ceux lus avant le lot par read_blocks ou find_blocks : ne pas les recalculer d’une opération à l’autre, le serveur gère les décalages. Un même bloc ne se remplace ni ne se supprime deux fois ; ce qui s’insère après un bloc supprimé ou remplacé prend sa place. Un titre, un QCM ou un exercice ne se retouchent pas ainsi, et un énoncé garde au moins un bloc. ${IMAGE_RULE} ${WRITE_REFUSALS} La réponse donne la nouvelle révision, puis, pour chaque section ou exercice retouché, ses blocs tels qu’ils sont désormais, une ligne par bloc.`,
+        inputSchema: {
+          course: courseId,
+          document: z
+            .enum(COURSE_DOCUMENTS)
+            .optional()
+            .describe(
+              'Document des sections retouchées. Inutile si le lot ne vise que des exercices.',
+            ),
+          revision: readRevision,
+          operations: z
+            .array(operation)
+            .min(1)
+            .max(50)
+            .describe(
+              'Les retouches, de 1 à 50, toutes dans le même document.',
+            ),
+        },
+        annotations: REPLACING,
+      },
+      ({ course, document, revision, operations }) =>
+        this.run(
+          'edit_blocks',
+          () => {
+            const batch = batchOf(operations, document);
+            return this.courseWriter.editBlocks(
+              { course, document: batch.document, revision },
+              batch.operations,
+            );
+          },
+          asBatch,
         ),
     );
   }

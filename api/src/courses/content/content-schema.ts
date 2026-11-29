@@ -64,6 +64,17 @@ export const BLOCK_TYPES = [
   'callout',
 ] as const;
 
+// Natures d'un encadré, sous le nom que leur donne le Markdown du contrat.
+export const CALLOUT_KINDS = [
+  'retenir',
+  'change',
+  'attention',
+  'definition',
+  'savoir',
+  'noter',
+  'astuce',
+] as const;
+
 export const INLINE_TYPES = ['text', 'hardBreak'] as const;
 
 // Blocs réservés au document « Exercices » d'un cours : refusés dans le texte du cours,
@@ -178,15 +189,7 @@ export const NODE_RULES: Record<string, NodeRule> = {
     minChildren: 1,
     attrs: {
       ...pinned,
-      kind: isOneOf([
-        'retenir',
-        'change',
-        'attention',
-        'definition',
-        'savoir',
-        'noter',
-        'astuce',
-      ]),
+      kind: isOneOf([...CALLOUT_KINDS]),
     },
   },
   // Diaporama : une suite d'étapes qu'on fait défiler, pour suivre un déroulement image

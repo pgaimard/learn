@@ -1,7 +1,7 @@
 FROM node:26.13.0-alpine AS build
 WORKDIR /app
 COPY front/package.json front/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY front/ ./
 RUN npm run build
 
