@@ -1,5 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
+  BlockTarget,
+  deleteBlock,
+  insertBlocks,
+  replaceBlock,
+} from '../courses/content/block-edit.js';
+import {
+  BlockContainer,
+  blocksIn,
+  fingerprintOf,
+} from '../courses/content/content-blocks.js';
+import {
   buildImageSource,
   isImageSource,
 } from '../courses/content/collect-figures.js';
@@ -30,6 +41,7 @@ import {
   ImageRule,
   markdownToContent,
 } from '../courses/import/markdown-to-content.js';
+import { BlockPlace } from './block-place.js';
 import { CourseDocument } from './course-reader.service.js';
 
 const FIELDS: Record<CourseDocument, CourseDocumentField> = {
@@ -63,6 +75,22 @@ export interface WriteResult {
   exercises?: OutlineExercise[];
 }
 
+// Un bloc après une retouche : de quoi désigner le suivant sans relire.
+export interface WrittenBlock {
+  rank: number;
+  fingerprint: string;
+  type: string;
+}
+
+// Ce qu'une retouche rend en plus : les blocs du conteneur tels qu'ils sont désormais.
+export type BlockWriteResult = WriteResult & { blocks: WrittenBlock[] };
+
+// Conteneur visé par une retouche, et révision du cours que l'IA a lue.
+export type BlockWriteTarget = BlockPlace & {
+  course: number;
+  revision: number;
+};
+
 // Les documents qui se posent en entier ; le texte du cours se modifie par section.
 export const WHOLE_DOCUMENTS = ['fiche', 'exercices'] as const;
 export type WholeDocument = (typeof WHOLE_DOCUMENTS)[number];
@@ -91,6 +119,17 @@ function blocksOf(markdown: string): ContentNode[] {
     throw new BadRequestException(converted.errors);
   }
   return converted.document.content ?? [];
+}
+
+function writtenBlocks(
+  document: ContentNode,
+  container: BlockContainer,
+): WrittenBlock[] {
+  return blocksIn(document, container).map((block, index) => ({
+    rank: index + 1,
+    fingerprint: fingerprintOf(block),
+    type: block.type,
+  }));
 }
 
 function solutionOf(markdown: string): ContentNode {
@@ -217,11 +256,58 @@ export class CourseWriterService {
     );
   }
 
+  replaceBlock(
+    target: BlockWriteTarget,
+    block: BlockTarget,
+    markdown: string,
+  ): Promise<BlockWriteResult> {
+    const blocks = blocksOf(markdown);
+    return this.retouch(target, (document) =>
+      replaceBlock(document, target.container, block, blocks),
+    );
+  }
+
+  insertBlocks(
+    target: BlockWriteTarget,
+    markdown: string,
+    after?: BlockTarget,
+  ): Promise<BlockWriteResult> {
+    const blocks = blocksOf(markdown);
+    return this.retouch(target, (document) =>
+      insertBlocks(document, target.container, blocks, after),
+    );
+  }
+
+  deleteBlock(
+    target: BlockWriteTarget,
+    block: BlockTarget,
+  ): Promise<BlockWriteResult> {
+    return this.retouch(target, (document) =>
+      deleteBlock(document, target.container, block),
+    );
+  }
+
+  private async retouch(
+    target: BlockWriteTarget,
+    edit: (content: ContentNode) => ContentNode,
+  ): Promise<BlockWriteResult> {
+    const { written, result } = await this.save(target, edit, 'refuse');
+    return { ...result, blocks: writtenBlocks(written, target.container) };
+  }
+
   private async write(
-    { course, document, revision }: WriteTarget,
+    target: WriteTarget,
     edit: (content: ContentNode) => ContentNode,
     missing: 'refuse' | 'create' = 'refuse',
   ): Promise<WriteResult> {
+    return (await this.save(target, edit, missing)).result;
+  }
+
+  private async save(
+    { course, document, revision }: WriteTarget,
+    edit: (content: ContentNode) => ContentNode,
+    missing: 'refuse' | 'create',
+  ): Promise<{ written: ContentNode; result: WriteResult }> {
     const field = FIELDS[document];
     const saved = await this.coursesService.writeDocument(
       course,
@@ -241,11 +327,16 @@ export class CourseWriterService {
     );
     const written = saved[field] as ContentNode;
     return {
-      course: saved.id,
-      document,
-      revision: saved.revision,
-      sections: outlineOf(written),
-      ...(document === 'exercices' ? { exercises: exercisesOf(written) } : {}),
+      written,
+      result: {
+        course: saved.id,
+        document,
+        revision: saved.revision,
+        sections: outlineOf(written),
+        ...(document === 'exercices'
+          ? { exercises: exercisesOf(written) }
+          : {}),
+      },
     };
   }
 }

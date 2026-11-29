@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { extractMessages } from '../common/http-error.filter.js';
 import { z } from 'zod';
+import type { BlockTarget } from '../courses/content/block-edit.js';
 import { EXERCISE_PARTS } from '../courses/content/content-blocks.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { blockPlaceOf } from './block-place.js';
@@ -185,6 +186,21 @@ const blockPlace = {
     ),
 };
 
+// Le bloc après lequel insérer se désigne comme tout bloc : rang et empreinte ensemble.
+function afterBlock(
+  rank: number | undefined,
+  fingerprint: string | undefined,
+): BlockTarget | undefined {
+  if ((rank === undefined) !== (fingerprint === undefined)) {
+    throw new BadRequestException(
+      '« after » et « fingerprint » se donnent ensemble : le rang du bloc après lequel insérer et son empreinte.',
+    );
+  }
+  return rank === undefined || fingerprint === undefined
+    ? undefined
+    : { rank, fingerprint };
+}
+
 const IMAGE_RULE =
   'Une image existante s’écrit avec l’adresse que la lecture a donnée.';
 
@@ -238,6 +254,7 @@ export class McpToolsService {
     this.registerToolReading(server);
     this.registerSearch(server);
     this.registerSectionWriting(server);
+    this.registerBlockWriting(server);
     this.registerDocumentWriting(server);
     this.registerImageUpload(server);
     this.registerTermWriting(server);
@@ -507,6 +524,106 @@ export class McpToolsService {
       ({ section, ...where }) =>
         this.run('delete_section', () =>
           this.courseWriter.deleteSection(where, section),
+        ),
+    );
+  }
+
+  private registerBlockWriting(server: McpServer): void {
+    const place = { ...blockPlace, revision: readRevision };
+    const rank = z.number().int().positive();
+    const fingerprint = z
+      .string()
+      .describe('Empreinte du bloc, lue avec son rang par read_blocks.');
+    const markdown = z
+      .string()
+      .min(1)
+      .max(200_000)
+      .describe(
+        'Un ou plusieurs blocs en Markdown, au format de read_content_format : ni titre, ni QCM, ni exercice.',
+      );
+    const rules = `Lire d’abord les blocs avec read_blocks. L’écriture est refusée si l’empreinte n’est pas celle du bloc de ce rang. Les autres blocs ne sont pas touchés, ni réécrits. La réponse donne aussi les blocs tels qu’ils sont désormais (rang, empreinte, type), pour enchaîner une autre retouche. ${WRITE_RULES}`;
+    server.registerTool(
+      'replace_block',
+      {
+        title: 'Remplacer un bloc',
+        description: `Remplace un seul bloc (paragraphe, liste, tableau, code, image, encadré) d’une section, ou de l’énoncé ou du corrigé d’un exercice, par le Markdown donné : pour corriger une coquille ou reprendre un passage sans réécrire le reste. Un titre, un QCM ou un exercice ne se remplacent pas ainsi. Ce que read_blocks signale comme perte pour ce bloc sera perdu. ${IMAGE_RULE} ${rules}`,
+        inputSchema: {
+          ...place,
+          block: rank.describe('Rang du bloc à remplacer.'),
+          fingerprint,
+          markdown,
+        },
+        annotations: REPLACING,
+      },
+      ({
+        course,
+        revision,
+        block,
+        fingerprint: read,
+        markdown: text,
+        ...where
+      }) =>
+        this.run('replace_block', () =>
+          this.courseWriter.replaceBlock(
+            { course, revision, ...blockPlaceOf(where) },
+            { rank: block, fingerprint: read },
+            text,
+          ),
+        ),
+    );
+    server.registerTool(
+      'insert_block',
+      {
+        title: 'Insérer des blocs',
+        description: `Insère un ou plusieurs blocs dans une section, ou dans l’énoncé ou le corrigé d’un exercice : après le bloc désigné par « after » et son empreinte, ou en tête si « after » est absent. ${IMAGE_RULE} ${rules}`,
+        inputSchema: {
+          ...place,
+          after: rank
+            .optional()
+            .describe(
+              'Rang du bloc après lequel insérer. Absent : en tête, juste après le titre de la section.',
+            ),
+          fingerprint: fingerprint
+            .optional()
+            .describe('Empreinte du bloc « after » ; à donner avec lui.'),
+          markdown,
+        },
+        annotations: ADDING,
+      },
+      ({
+        course,
+        revision,
+        after,
+        fingerprint: read,
+        markdown: text,
+        ...where
+      }) =>
+        this.run('insert_block', () =>
+          this.courseWriter.insertBlocks(
+            { course, revision, ...blockPlaceOf(where) },
+            text,
+            afterBlock(after, read),
+          ),
+        ),
+    );
+    server.registerTool(
+      'delete_block',
+      {
+        title: 'Supprimer un bloc',
+        description: `Supprime un seul bloc d’une section, ou de l’énoncé ou du corrigé d’un exercice. Un titre, un QCM ou un exercice ne se suppriment pas ainsi, et un énoncé garde au moins un bloc. ${rules}`,
+        inputSchema: {
+          ...place,
+          block: rank.describe('Rang du bloc à supprimer.'),
+          fingerprint,
+        },
+        annotations: REPLACING,
+      },
+      ({ course, revision, block, fingerprint: read, ...where }) =>
+        this.run('delete_block', () =>
+          this.courseWriter.deleteBlock(
+            { course, revision, ...blockPlaceOf(where) },
+            { rank: block, fingerprint: read },
+          ),
         ),
     );
   }
