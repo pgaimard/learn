@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
 import {
   BlockContainer,
@@ -14,7 +18,10 @@ import {
   outlineOf,
   sectionOf,
 } from '../courses/content/content-outline.js';
-import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
+import {
+  contentToMarkdown,
+  MarkdownOptions,
+} from '../courses/content/content-to-markdown.js';
 import { findBlocks, FoundPlace } from '../courses/content/find-blocks.js';
 import { SectionEditError } from '../courses/content/section-edit.js';
 import { Course } from '../courses/course.entity.js';
@@ -77,8 +84,32 @@ export type BlocksReading = BlockContainer & {
   course: number;
   document: CourseDocument;
   revision: number;
+  // Nombre de blocs du conteneur, quand seule une plage de rangs est lue.
+  total?: number;
   blocks: BlockReading[];
 };
+
+// Rangs à lire, bornes comprises. Une borne absente vaut le début ou la fin.
+export interface RankRange {
+  from?: number;
+  to?: number;
+}
+
+function inRange(blocks: BlockReading[], range: RankRange): BlockReading[] {
+  const from = range.from ?? 1;
+  const to = range.to ?? blocks.length;
+  if (from > blocks.length) {
+    throw new NotFoundException(
+      `Il n’y a pas de bloc ${from} ici : ${blocks.length} bloc(s).`,
+    );
+  }
+  if (from > to) {
+    throw new BadRequestException(
+      '« from » ne dépasse pas « to » : ce sont le premier et le dernier rang à lire.',
+    );
+  }
+  return blocks.slice(from - 1, to);
+}
 
 // Ce qu'on cherche : un type de bloc et, pour un encadré, sa nature.
 export interface BlockFilter {
@@ -102,7 +133,11 @@ export interface BlockSearch extends BlockFilter {
   places: PlaceReading[];
 }
 
-function readBlock(block: ContentNode, index: number): BlockReading {
+function readBlock(
+  block: ContentNode,
+  index: number,
+  options: MarkdownOptions = {},
+): BlockReading {
   const kind = block.attrs?.['kind'];
   return {
     rank: index + 1,
@@ -110,7 +145,7 @@ function readBlock(block: ContentNode, index: number): BlockReading {
     type: block.type,
     ...(typeof kind === 'string' ? { kind } : {}),
     editable: !isStructural(block),
-    ...contentToMarkdown({ type: 'doc', content: [block] }),
+    ...contentToMarkdown({ type: 'doc', content: [block] }, options),
   };
 }
 
@@ -118,9 +153,12 @@ function readBlock(block: ContentNode, index: number): BlockReading {
 export function readBlocksIn(
   document: ContentNode,
   container: BlockContainer,
+  options: MarkdownOptions = {},
 ): BlockReading[] {
   try {
-    return blocksIn(document, container).map(readBlock);
+    return blocksIn(document, container).map((block, index) =>
+      readBlock(block, index, options),
+    );
   } catch (error) {
     if (error instanceof SectionEditError) {
       throw new NotFoundException(error.message);
@@ -190,6 +228,7 @@ export class CourseReaderService {
     courseId: number,
     name: CourseDocument,
     sectionId?: string,
+    options: MarkdownOptions = {},
   ): Promise<DocumentReading> {
     const course = await this.coursesService.findById(courseId);
     const document = documentOf(course, name);
@@ -212,27 +251,32 @@ export class CourseReaderService {
         ? {}
         : { section: outlineOf({ type: 'doc', content })[0] }),
       revision: course.revision,
-      ...contentToMarkdown({ type: 'doc', content }),
+      ...contentToMarkdown({ type: 'doc', content }, options),
     };
   }
 
-  // Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un.
+  // Les blocs d'une section, ou de l'énoncé ou du corrigé d'un exercice, un par un :
+  // tous, ou ceux d'une plage de rangs.
   async readBlocks(
     courseId: number,
     name: CourseDocument,
     container: BlockContainer,
+    range?: RankRange,
+    options: MarkdownOptions = {},
   ): Promise<BlocksReading> {
     const course = await this.coursesService.findById(courseId);
     const document = documentOf(course, name);
     if (document === null) {
       throw new NotFoundException(MISSING[name]);
     }
+    const blocks = readBlocksIn(document, container, options);
     return {
       course: course.id,
       document: name,
       ...container,
       revision: course.revision,
-      blocks: readBlocksIn(document, container),
+      ...(range ? { total: blocks.length } : {}),
+      blocks: range ? inRange(blocks, range) : blocks,
     };
   }
 

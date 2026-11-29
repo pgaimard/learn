@@ -383,7 +383,7 @@ export class McpToolsService {
       {
         title: 'Lire un document d’un cours',
         description:
-          'Rend en Markdown un document d’un cours, en entier ou une seule section (son titre et tout ce qui le suit jusqu’au titre suivant de même niveau, sous-sections comprises). Le premier bloc de la réponse situe la lecture : révision du cours et « losses », ce que le Markdown ne sait pas exprimer et qu’une réécriture du passage perdrait. Le second est le Markdown, au format décrit par read_content_format. Une image y garde son adresse dans l’application.',
+          'Rend en Markdown un document d’un cours, en entier ou une seule section (son titre et tout ce qui le suit jusqu’au titre suivant de même niveau, sous-sections comprises). Le premier bloc de la réponse situe la lecture : révision du cours et « losses », ce que le Markdown ne sait pas exprimer et qu’une réécriture du passage perdrait. Le second est le Markdown, au format décrit par read_content_format. Une image y garde son adresse dans l’application. Un diaporama est réduit à son titre et au nombre de ses étapes, ce que « losses » signale : passer « slideshows » pour son contenu, et toujours avant de réécrire une section qui en contient un, sans quoi il serait perdu.',
         inputSchema: {
           course: courseId,
           document: z
@@ -397,13 +397,22 @@ export class McpToolsService {
             .describe(
               'Identifiant de la section, donné par get_course_outline. Absent : tout le document.',
             ),
+          slideshows: z
+            .boolean()
+            .optional()
+            .describe(
+              'Vrai : rendre le contenu des diaporamas. Absent : un diaporama est réduit à son titre et au nombre de ses étapes.',
+            ),
         },
         annotations: READ_ONLY,
       },
-      ({ course, document, section }) =>
+      ({ course, document, section, slideshows }) =>
         this.run(
           'read_course_document',
-          () => this.courseReader.read(course, document, section),
+          () =>
+            this.courseReader.read(course, document, section, {
+              collapseSlideshows: !slideshows,
+            }),
           asReading,
         ),
     );
@@ -412,7 +421,7 @@ export class McpToolsService {
       {
         title: 'Lire les blocs d’une section ou d’un exercice',
         description:
-          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Les blocs d’une section comprennent ceux de ses sous-sections, dont les titres apparaissent comme des blocs : lire une section de haut niveau en aperçu montre donc tout ce qu’elle contient, sans appeler chaque sous-section. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ».',
+          'Rend un par un les blocs (paragraphe, liste, tableau, code, image, encadré…) d’une section, ou de l’énoncé ou du corrigé d’un exercice. Les blocs d’une section comprennent ceux de ses sous-sections, dont les titres apparaissent comme des blocs : lire une section de haut niveau en aperçu montre donc tout ce qu’elle contient, sans appeler chaque sous-section. Le premier texte de la réponse situe la lecture, avec la révision du cours. Chaque texte suivant est un bloc : une ligne d’en-tête « [bloc rang · empreinte … · type] », les pertes qu’une réécriture de ce bloc causerait, puis son Markdown. Avec « preview », la réponse tient en un seul texte, une ligne par bloc : son en-tête et sa première ligne, de quoi repérer un bloc sans lire toute la section. Avec « from » et « to », ne rend que les blocs de ces rangs, par exemple un seul paragraphe repéré en aperçu : leurs rangs restent ceux du conteneur, et « total » dit combien de blocs il compte. Le rang et l’empreinte désignent le bloc à retoucher. Un titre, un QCM ou un exercice sont marqués « non retouchable ». Hors aperçu, un diaporama est réduit à son titre et au nombre de ses étapes : passer « slideshows » pour son contenu, et toujours avant de le remplacer.',
         inputSchema: {
           ...blockPlace,
           preview: z
@@ -421,15 +430,44 @@ export class McpToolsService {
             .describe(
               'Vrai : une ligne par bloc, sans son texte complet. Absent : le Markdown entier de chaque bloc.',
             ),
+          from: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe(
+              'Rang du premier bloc à lire. Absent : depuis le premier. Pour un seul bloc, donner le même rang à « from » et à « to ».',
+            ),
+          to: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .describe(
+              'Rang du dernier bloc à lire. Absent : jusqu’au dernier.',
+            ),
+          slideshows: z
+            .boolean()
+            .optional()
+            .describe(
+              'Vrai : rendre le contenu des diaporamas. Absent : un diaporama est réduit à son titre et au nombre de ses étapes.',
+            ),
         },
         annotations: READ_ONLY,
       },
-      ({ course, preview, ...where }) =>
+      ({ course, preview, from, to, slideshows, ...where }) =>
         this.run(
           'read_blocks',
           () => {
             const { document, container } = blockPlaceOf(where);
-            return this.courseReader.readBlocks(course, document, container);
+            return this.courseReader.readBlocks(
+              course,
+              document,
+              container,
+              from === undefined && to === undefined ? undefined : { from, to },
+              // Un aperçu ne montre que la première ligne : rien à réduire.
+              { collapseSlideshows: !slideshows && !preview },
+            );
           },
           preview ? asBlockPreview : asBlocks,
         ),
