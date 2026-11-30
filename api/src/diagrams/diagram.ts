@@ -96,6 +96,18 @@ export interface DiagramEdge extends DiagramStyle {
   points?: DiagramPoint[];
 }
 
+// Forme d'une ébauche : sa position et sa taille peuvent manquer.
+export type DiagramNodeDraft = Omit<
+  DiagramNode,
+  'x' | 'y' | 'width' | 'height'
+> &
+  Partial<Pick<DiagramNode, 'x' | 'y' | 'width' | 'height'>>;
+
+// Schéma tel que l'IA peut l'envoyer, sans placer les formes : la mise en page le complète.
+export interface DiagramDraft extends Omit<Diagram, 'nodes'> {
+  nodes: DiagramNodeDraft[];
+}
+
 // L'ordre des formes est leur ordre d'empilement : la dernière est au-dessus.
 export interface Diagram {
   version: typeof DIAGRAM_VERSION;

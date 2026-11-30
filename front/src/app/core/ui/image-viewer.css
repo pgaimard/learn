@@ -36,7 +36,8 @@ img {
   background: var(--color-surface);
 }
 
-.drawing :is(svg) {
+/* Le dessin est posé tel quel dans la page : il échappe à la portée des styles du composant. */
+.drawing ::ng-deep svg {
   display: block;
   width: 100%;
   height: auto;
