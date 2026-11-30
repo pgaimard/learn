@@ -1,5 +1,5 @@
-import type { ELK, ElkNode } from 'elkjs/lib/elk-api.js';
-import elkModule from 'elkjs/lib/elk.bundled.js';
+import type { ElkNode } from 'elkjs/lib/elk-api.js';
+import elkWorker from 'elkjs/lib/elk-worker.min.js';
 import {
   Diagram,
   DiagramDraft,
@@ -10,13 +10,42 @@ import {
 } from './diagram.js';
 
 // Mise en page automatique d'un schéma dont les formes ne sont pas placées. Les tailles
-// manquantes sont estimées d'après le texte, puis les formes sont rangées en couches, de
-// gauche à droite, en suivant les liens. Les positions données sont gardées quand toutes
-// les formes en ont une.
+// manquantes sont estimées d'après le texte. Si aucune forme n'est placée, elles sont rangées
+// en couches, de gauche à droite, en suivant les liens ; si certaines le sont, elles restent
+// où elles sont et les autres sont posées dessous.
 
-// La bibliothèque est un module CommonJS : son type, lu comme un module ES, ne dit pas que
-// son export par défaut se construit. C'est pourtant ce que Node en fait.
-const Elk = elkModule as unknown as new () => ELK;
+interface Answer {
+  data?: ElkNode;
+  error?: unknown;
+}
+
+// Moteur de la bibliothèque de mise en page. Son interface publique rend une promesse, mais
+// le calcul lui-même est immédiat : il est appelé ici sans attente, pour que la conversion
+// d'un Markdown reste une fonction ordinaire. Ce module CommonJS n'a pas de types.
+interface Engine {
+  onmessage: (event: { data: Answer }) => void;
+  dispatcher: { saveDispatch: (event: { data: unknown }) => void };
+}
+
+const engine = new (elkWorker as { Worker: new () => Engine }).Worker();
+let answer: Answer = {};
+engine.onmessage = (event) => {
+  answer = event.data;
+};
+engine.dispatcher.saveDispatch({
+  data: { id: 0, cmd: 'register', algorithms: ['layered'] },
+});
+
+function runLayout(graph: ElkNode): ElkNode {
+  answer = {};
+  engine.dispatcher.saveDispatch({ data: { id: 1, cmd: 'layout', graph } });
+  if (!answer.data) {
+    throw new Error('La mise en page du schéma a échoué.', {
+      cause: answer.error,
+    });
+  }
+  return answer.data;
+}
 
 const GRID = 10;
 const FONT_SIZES = { small: 11, medium: 13, large: 16 };
@@ -140,9 +169,9 @@ function withoutPoints(edge: DiagramEdge): DiagramEdge {
   return copy;
 }
 
-async function arrange(draft: DiagramDraft): Promise<Diagram> {
+function arrange(draft: DiagramDraft): Diagram {
   const roots = draft.nodes.filter((node) => node.parent === undefined);
-  const placed = await new Elk().layout({
+  const placed = runLayout({
     id: 'root',
     layoutOptions: LAYOUT_OPTIONS,
     children: roots.map((node) => toElk(node, draft.nodes)),
@@ -167,15 +196,40 @@ async function arrange(draft: DiagramDraft): Promise<Diagram> {
   };
 }
 
+// Écart laissé sous le dessin, et entre deux formes posées côte à côte.
+const ROW_GAP = 40;
+
+// Pose les formes sans place en une rangée sous celles qui en ont une, de gauche à droite.
+function placeBelow(draft: DiagramDraft): Diagram {
+  const nodes = draft.nodes.map(sized);
+  const placed = nodes.filter(isPlaced);
+  const left = Math.min(...placed.map((node) => node.x ?? 0));
+  const top =
+    Math.max(...placed.map((node) => (node.y ?? 0) + node.height)) + ROW_GAP;
+  let x = snap(left);
+  return {
+    ...draft,
+    nodes: nodes.map((node) => {
+      if (isPlaced(node)) {
+        return node as DiagramNode;
+      }
+      const position = { x, y: snap(top) };
+      x += snapUp(node.width + ROW_GAP);
+      return { ...node, ...position };
+    }),
+  };
+}
+
 // Complète une ébauche de schéma. Si toutes ses formes sont placées, seules les tailles
-// manquantes sont estimées ; sinon toutes les formes sont rangées, celles déjà placées
-// comprises, pour que le résultat soit cohérent.
-export async function layoutDiagram(draft: DiagramDraft): Promise<Diagram> {
+// manquantes sont estimées. Si aucune ne l'est, elles sont rangées en suivant les liens. Si
+// certaines le sont, le dessin existant est gardé et les nouvelles formes posées dessous :
+// ajouter une forme ne défait pas une mise en page faite à la main.
+export function layoutDiagram(draft: DiagramDraft): Diagram {
   if (draft.nodes.every(isPlaced)) {
     return {
       ...draft,
       nodes: draft.nodes.map((node) => sized(node) as DiagramNode),
     };
   }
-  return arrange(draft);
+  return draft.nodes.some(isPlaced) ? placeBelow(draft) : arrange(draft);
 }

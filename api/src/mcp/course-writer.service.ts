@@ -4,6 +4,7 @@ import { BlockEdit, editBlocks } from '../courses/content/block-batch.js';
 import {
   BlockTarget,
   deleteBlock,
+  indexOf,
   insertBlocks,
   replaceBlock,
 } from '../courses/content/block-edit.js';
@@ -38,7 +39,17 @@ import {
   ImageRule,
   markdownToContent,
 } from '../courses/import/markdown-to-content.js';
-import { BlockContainer } from '../courses/content/content-blocks.js';
+import {
+  BlockContainer,
+  blocksIn,
+  putBlocksIn,
+} from '../courses/content/content-blocks.js';
+import { Diagram } from '../diagrams/diagram.js';
+import {
+  DiagramEditError,
+  DiagramOperation,
+  editDiagram,
+} from '../diagrams/diagram-operations.js';
 import { BlockPlace } from './block-place.js';
 import {
   BlockReading,
@@ -163,6 +174,20 @@ function containersOf(operations: BatchOperation[]): BlockContainer[] {
     seen.set(JSON.stringify(container), container);
   }
   return [...seen.values()];
+}
+
+function editedDiagram(
+  block: ContentNode,
+  operations: DiagramOperation[],
+): Diagram {
+  try {
+    return editDiagram(block.attrs?.['diagram'] as Diagram, operations);
+  } catch (error) {
+    if (error instanceof DiagramEditError) {
+      throw new SectionEditError(error.message);
+    }
+    throw error;
+  }
 }
 
 function solutionOf(markdown: string): ContentNode {
@@ -318,6 +343,30 @@ export class CourseWriterService {
     return this.retouch(target, (document) =>
       deleteBlock(document, target.container, block),
     );
+  }
+
+  // Retouche un schéma par opérations, sans le réécrire : sa légende est gardée telle quelle.
+  editDiagram(
+    target: BlockWriteTarget,
+    block: BlockTarget,
+    operations: DiagramOperation[],
+  ): Promise<BlocksReading> {
+    return this.retouch(target, (document) => {
+      const all = blocksIn(document, target.container);
+      const index = indexOf(all, block);
+      const current = all[index];
+      if (current.type !== 'diagram') {
+        throw new SectionEditError(
+          `Le bloc ${block.rank} n’est pas un schéma : edit_diagram ne retouche que les blocs de type « diagram ».`,
+        );
+      }
+      const diagram = editedDiagram(current, operations);
+      return putBlocksIn(document, target.container, [
+        ...all.slice(0, index),
+        { ...current, attrs: { ...current.attrs, diagram } },
+        ...all.slice(index + 1),
+      ]);
+    });
   }
 
   // Plusieurs retouches d'un même document en une seule écriture : toutes, ou aucune.

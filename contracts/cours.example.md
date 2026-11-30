@@ -17,6 +17,21 @@ Un **processus** est un *programme en cours d'exécution*. Il est créé par l'a
 
 ![Schéma des trois états d'un processus](images/fig-01.svg "Figure 1 : états d'un processus")
 
+```schema Figure 2 : élection et préemption
+{
+  "version": 1,
+  "mode": "free",
+  "nodes": [
+    {"id":"pret","shape":"rounded","text":"Prêt","color":"teal"},
+    {"id":"elu","shape":"rounded","text":"Élu","color":"blue"}
+  ],
+  "edges": [
+    {"id":"election","source":"pret","target":"elu","label":"élection"},
+    {"id":"preemption","source":"elu","target":"pret","routing":"orthogonal","dashed":true,"label":"préemption"}
+  ]
+}
+```
+
 > [!retenir]
 > Un processus bloqué ne consomme pas de temps processeur.
 
