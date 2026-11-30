@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Editor } from '@tiptap/core';
-import { ImageViewerService } from '../../../core/ui/image-viewer.service';
+import { ImageViewerService, ViewerAction } from '../../../core/ui/image-viewer.service';
 import { SlideshowViewerService, ViewedSlideshow } from '../../../core/ui/slideshow-viewer.service';
 import { OpenedExercise, openedExercise } from '../exercise/exercise';
 import { applyChecked, QuizScore } from '../quiz/quiz-answers';
@@ -20,7 +20,7 @@ import { MAX_SLIDES, selectSlideText, slideshowAtSelection } from '../slideshow/
 import { setBookmarkBlock } from '../bookmark/bookmark-mark';
 import { ContentNode } from './content-node';
 import { Diagram } from '../../schemas/diagram';
-import { EMPTY_DIAGRAM } from './diagram-block';
+import { EMPTY_DIAGRAM, SHOWN_DIAGRAMS } from './diagram-block';
 import { revealPosition } from '../editor/sections/section-folding';
 import { SlashMenuState } from '../editor/slash/slash-menu-state';
 import { CodeBlockTarget } from '../editor/selection/selection-watcher';
@@ -33,6 +33,20 @@ import { MentionTerm, setMentionTerms } from './term-mentions';
 export interface ChangedQuiz {
   key: string;
   checked: boolean[][];
+}
+
+// Exports proposés sous un schéma ouvert en grand. Le code d'export, et la bibliothèque PDF
+// avec lui, ne sont chargés qu'au clic.
+function diagramExports(diagram: Diagram, caption: string): ViewerAction[] {
+  const run = (format: 'svg' | 'pdf') => (): void => {
+    void import('../../schemas/diagram-export').then((module) =>
+      module.exportDiagram(diagram, caption, format),
+    );
+  };
+  return [
+    { label: 'SVG', title: 'Télécharger le schéma en SVG, sur fond clair', run: run('svg') },
+    { label: 'PDF', title: 'Télécharger le schéma en PDF, sur fond clair', run: run('pdf') },
+  ];
 }
 
 // Schéma ouvert dans l'éditeur de schémas : la position de son bloc, son dessin et sa légende.
@@ -342,13 +356,16 @@ export class CourseContent {
   // Montre en grand une copie du dessin d'un schéma, avec sa légende pour nom.
   private openDiagram(holder: HTMLElement): void {
     const svg = holder.querySelector('svg');
-    const caption = holder.closest('figure')?.querySelector('figcaption')?.textContent.trim();
+    const figure = holder.closest('figure');
+    const caption = figure?.querySelector('figcaption')?.textContent.trim() ?? '';
+    const diagram = figure ? SHOWN_DIAGRAMS.get(figure) : undefined;
     if (svg) {
       this.imageViewer.open({
         src: '',
         alt: caption || 'Schéma',
-        caption: caption ?? '',
+        caption,
         drawing: svg.cloneNode(true) as SVGElement,
+        actions: diagram ? diagramExports(diagram, caption) : undefined,
       });
     }
   }

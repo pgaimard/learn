@@ -29,6 +29,7 @@ import { Icon, IconName } from '../../core/ui/icon';
 import { Diagram, NodeShape } from './diagram';
 import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { exportDiagram, ExportFormat } from './diagram-export';
 import { DiagramMenu } from './diagram-menu';
 import { nodeStyle } from './diagram-style';
 import { DiagramStyleBar } from './diagram-style-bar';
@@ -169,6 +170,8 @@ export class DiagramEditor {
   // de la déplacer.
   protected readonly isLinking = signal(false);
 
+  protected readonly isExporting = signal(false);
+  protected readonly exportError = signal(false);
   // Style de la sélection, montré par la barre de styles ; null sans sélection.
   protected readonly style = signal<SelectionStyle | null>(null);
   // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
@@ -455,6 +458,24 @@ export class DiagramEditor {
     if (this.graph) {
       runAction(this.graph, action);
       this.canvas().nativeElement.focus();
+    }
+  }
+
+  // Télécharge le schéma tel qu'il est dessiné, sans fermer la fenêtre.
+  protected async exportAs(format: ExportFormat): Promise<void> {
+    const graph = this.graph;
+    if (!graph) {
+      return;
+    }
+    graph.stopEditing(false);
+    this.isExporting.set(true);
+    this.exportError.set(false);
+    try {
+      await exportDiagram(readDiagram(graph), this.heading(), format);
+    } catch {
+      this.exportError.set(true);
+    } finally {
+      this.isExporting.set(false);
     }
   }
 

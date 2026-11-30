@@ -18,6 +18,9 @@ function parseDiagram(text: string | null): Diagram {
   }
 }
 
+// Schéma montré par chaque bloc affiché : la lecture y prend le dessin à exporter.
+export const SHOWN_DIAGRAMS = new WeakMap<Element, Diagram>();
+
 // Remplit la zone du dessin. La bibliothèque de dessin n'est chargée qu'ici, quand un
 // contenu porte un schéma ; le dessin rendu est du SVG construit par elle, jamais du HTML reçu.
 async function showDrawing(holder: HTMLElement, diagram: Diagram): Promise<void> {
@@ -92,6 +95,7 @@ export const DiagramBlock = Node.create({
         dom.insertBefore(button, contentDOM);
       }
       let shown: unknown = node.attrs['diagram'];
+      SHOWN_DIAGRAMS.set(dom, shown as Diagram);
       void showDrawing(holder, shown as Diagram);
 
       return {
@@ -103,6 +107,7 @@ export const DiagramBlock = Node.create({
           }
           if (updated.attrs['diagram'] !== shown) {
             shown = updated.attrs['diagram'];
+            SHOWN_DIAGRAMS.set(dom, shown as Diagram);
             void showDrawing(holder, shown as Diagram);
           }
           return true;

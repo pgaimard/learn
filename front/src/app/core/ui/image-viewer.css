@@ -42,3 +42,11 @@ img {
   height: auto;
   max-height: calc(100vh - 12rem);
 }
+
+/* Actions sur ce qui est montré, sous l'image. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

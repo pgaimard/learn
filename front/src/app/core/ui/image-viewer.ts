@@ -31,6 +31,15 @@ import { ImageViewerService } from './image-viewer.service';
             <img [src]="image.src" [alt]="image.alt" />
           }
         </button>
+        @if (image.actions; as actions) {
+          <div class="actions">
+            @for (action of actions; track action.label) {
+              <button type="button" class="button" [title]="action.title" (click)="action.run()">
+                {{ action.label }}
+              </button>
+            }
+          </div>
+        }
       }
     </dialog>
   `,
