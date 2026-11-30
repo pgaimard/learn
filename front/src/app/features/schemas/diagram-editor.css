@@ -127,3 +127,33 @@ h2 {
 .canvas.is-linking ::ng-deep * {
   cursor: crosshair !important;
 }
+
+/* Éléments que la bibliothèque dessine pendant un geste. Sa feuille de style n'est pas
+   chargée : ses couleurs fixes ne conviennent pas aux deux thèmes. */
+
+/* Rectangle de sélection au lasso. */
+.canvas ::ng-deep .mxRubberband {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+}
+
+/* Zone de saisie du texte d'une forme ou d'un lien. */
+.canvas ::ng-deep .mxCellEditor {
+  position: absolute;
+  display: inline-block;
+  min-width: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  outline: 1px solid var(--color-accent);
+  overflow: visible;
+  resize: none;
+}
+
+/* Contour du conteneur survolé pendant un déplacement : bleu vif par défaut, sans réglage. */
+.canvas ::ng-deep [stroke='#0000FF'] {
+  stroke: var(--color-accent);
+}

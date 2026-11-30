@@ -19,6 +19,7 @@ import {
   HandleConfig,
   InternalEvent,
   RubberBandHandler,
+  SelectionHandler,
   UndoManager,
   VertexHandlerConfig,
 } from '@maxgraph/core';
@@ -143,6 +144,11 @@ export class DiagramEditor {
     InternalEvent.disableContextMenu(container);
     const graph = createGraph(container, [...getDefaultPlugins(), RubberBandHandler]);
     this.setLinking(graph, false);
+    // Cadre qui suit une forme pendant son déplacement : noir par défaut, invisible en sombre.
+    const mover = graph.getPlugin<SelectionHandler>('SelectionHandler');
+    if (mover) {
+      mover.previewColor = ACCENT;
+    }
     graph.setAllowDanglingEdges(false);
     graph.setDisconnectOnMove(false);
     // Une forme déposée sur un conteneur y entre.
