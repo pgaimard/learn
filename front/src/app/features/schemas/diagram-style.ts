@@ -15,9 +15,8 @@ export const CONTAINER_TITLE_HEIGHT = 26;
 const FONT_FAMILY = 'IBM Plex Sans, system-ui, sans-serif';
 const TEXT_COLOR = 'var(--color-text)';
 const SURFACE = 'var(--color-surface)';
-// Tracé coudé : la bibliothèque part du milieu des côtés et fait le moins de coudes
-// possible ; dès qu'un segment est déplacé à la souris, elle suit les coudes posés.
-export const ORTHOGONAL = 'orthogonalEdgeStyle';
+// Tracé coudé de l'application, inscrit sous ce nom dans la bibliothèque (diagram-anchors).
+export const ORTHOGONAL = 'diagramOrthogonal';
 const FONT_SIZES: Record<TextSize, number> = { small: 11, medium: 13, large: 16 };
 
 interface Tones {

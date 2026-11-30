@@ -59,7 +59,7 @@ describe('edgeStyle', () => {
     );
 
     expect(style).toMatchObject({
-      edgeStyle: 'orthogonalEdgeStyle',
+      edgeStyle: 'diagramOrthogonal',
       dashed: true,
       startArrow: 'diamond',
       startFill: false,

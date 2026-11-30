@@ -1,4 +1,5 @@
-import { Cell, CellState, ConnectionConstraint, Graph, Point } from '@maxgraph/core';
+import { AbstractGraph, Cell, CellState, EdgeStyleRegistry, Point } from '@maxgraph/core';
+import { HEADINGS, routeLink } from './diagram-route';
 import { GROUP_SHAPE, ORTHOGONAL } from './diagram-style';
 
 // Point d'attache des liens coudés sur une forme. Il est toujours calculé, jamais posé à la
@@ -49,6 +50,21 @@ export function facingSide(shape: Box, target: Box): Side {
     return vertical(gapY);
   }
   return Math.abs(dx) >= Math.abs(dy) ? horizontal(dx) : vertical(dy);
+}
+
+// Côté par lequel rejoindre un coude posé à la main. En diagonale, c'est le côté le plus
+// proche de lui : le lien fait un court trajet pour sortir, puis longe le segment que le coude
+// fixe, là où on l'a tiré.
+export function sideToward(shape: Box, hint: { x: number; y: number }): Side {
+  const point = { ...hint, width: 0, height: 0 };
+  const gapX = gap(shape.x, shape.width, hint.x, 0);
+  const gapY = gap(shape.y, shape.height, hint.y, 0);
+  if (gapX === 0 || gapY === 0) {
+    return facingSide(shape, point);
+  }
+  const outX = gapX > 0 ? hint.x - (shape.x + shape.width) : shape.x - hint.x;
+  const outY = gapY > 0 ? hint.y - (shape.y + shape.height) : shape.y - hint.y;
+  return outX <= outY ? horizontal(gapX) : vertical(gapY);
 }
 
 // Vrai si le segment horizontal ou vertical qui joint les deux points traverse la boîte.
@@ -148,7 +164,7 @@ function descendants(parent: Cell): Cell[] {
 
 // Formes qu'un lien entre ces deux-là ne doit pas traverser : toutes les autres, sauf les
 // groupes, qui ne dessinent rien, et celles qui contiennent l'une des deux ou y sont contenues.
-function obstacles(graph: Graph, source: Cell, target: Cell): Box[] {
+function obstacles(graph: AbstractGraph, source: Cell, target: Cell): Box[] {
   const view = graph.getView();
   const ends = [source, target];
   return descendants(graph.getDefaultParent()).flatMap((cell) => {
@@ -167,28 +183,35 @@ interface Departure {
   toward: number;
 }
 
-function hintBox(graph: Graph, hint: Point): Box {
+// Coude en coordonnées de l'écran, comme les boîtes des formes.
+function onScreen(graph: AbstractGraph, hint: Point): { x: number; y: number } {
   const view = graph.getView();
   const origin = view.getTranslate();
   const scale = view.getScale();
-  return { x: (hint.x + origin.x) * scale, y: (hint.y + origin.y) * scale, width: 0, height: 0 };
+  return { x: (hint.x + origin.x) * scale, y: (hint.y + origin.y) * scale };
 }
 
 // Côté par lequel le lien quitte ou atteint cette forme. Un coude posé à la main l'emporte :
 // le lien passe par le côté tourné vers lui. Sinon les deux bouts sont choisis ensemble.
-function departure(graph: Graph, edge: Cell, shape: CellState): Departure | null {
+// points : coudes à prendre à la place de ceux du schéma, pendant qu'un segment est tiré.
+function departure(
+  graph: AbstractGraph,
+  edge: Cell,
+  shape: CellState,
+  points?: Point[],
+): Departure | null {
   const fromSource = edge.getTerminal(true) === shape.cell;
   const other = edge.getTerminal(!fromSource);
   const otherState = other && other !== shape.cell ? graph.getView().getState(other) : null;
   if (!otherState) {
     return null;
   }
-  const points = edge.getGeometry()?.points ?? [];
-  const hint = fromSource ? points.at(0) : points.at(-1);
+  const hints = points ?? edge.getGeometry()?.points ?? [];
+  const hint = fromSource ? hints.at(0) : hints.at(-1);
   if (hint) {
-    const target = hintBox(graph, hint);
-    const side = facingSide(shape, target);
-    return { side, toward: along(side, target) };
+    const target = onScreen(graph, hint);
+    const side = sideToward(shape, target);
+    return { side, toward: isHorizontal(side) ? target.y : target.x };
   }
   const blocked = obstacles(graph, shape.cell, otherState.cell);
   const sides = fromSource
@@ -223,8 +246,14 @@ function along(side: Side, target: Box): number {
   return side === 'left' || side === 'right' ? center(target).y : center(target).x;
 }
 
-function anchor(graph: Graph, edge: Cell, shape: CellState): { x: number; y: number } | null {
-  const own = departure(graph, edge, shape);
+// Point d'attache du lien sur cette forme, à l'écran, et côté par lequel il passe.
+function attachment(
+  graph: AbstractGraph,
+  edge: Cell,
+  shape: CellState,
+  points?: Point[],
+): { side: Side; point: Point } | null {
+  const own = departure(graph, edge, shape, points);
   if (!own) {
     return null;
   }
@@ -232,7 +261,7 @@ function anchor(graph: Graph, edge: Cell, shape: CellState): { x: number; y: num
   const sameSide = shape.cell.edges
     .filter(isOrthogonal)
     .flatMap((sibling) => {
-      const other = departure(graph, sibling, shape);
+      const other = sibling === edge ? own : departure(graph, sibling, shape);
       return other?.side === own.side ? [{ sibling, toward: other.toward }] : [];
     })
     .sort(
@@ -240,19 +269,63 @@ function anchor(graph: Graph, edge: Cell, shape: CellState): { x: number; y: num
         a.toward - b.toward || (a.sibling.getId() ?? '').localeCompare(b.sibling.getId() ?? ''),
     );
   const rank = sameSide.findIndex((entry) => entry.sibling === edge);
-  return rank < 0 ? null : anchorPoint(own.side, rank, sameSide.length);
+  const place = anchorPoint(own.side, Math.max(rank, 0), Math.max(sameSide.length, 1));
+  const onBox = new Point(shape.x + place.x * shape.width, shape.y + place.y * shape.height);
+  // Sur une ellipse ou un losange, le point est ramené sur le contour, sans quitter la
+  // droite par laquelle le lien sort.
+  const heading = HEADINGS[own.side];
+  const outside = new Point(
+    onBox.x + heading.x * (shape.width + shape.height),
+    onBox.y + heading.y * (shape.width + shape.height),
+  );
+  return {
+    side: own.side,
+    point: graph.getView().getPerimeterPoint(shape, outside, true) ?? onBox,
+  };
 }
 
-// Fait calculer par la bibliothèque le point d'attache des liens coudés. Rien n'est écrit
-// dans le schéma : le calcul est refait à chaque affichage.
-export function spreadAnchors(graph: Graph): void {
-  const floating = graph.getConnectionConstraint.bind(graph);
-  graph.getConnectionConstraint = (edge, terminal, source) => {
-    const point = terminal && isOrthogonal(edge.cell) ? anchor(graph, edge.cell, terminal) : null;
-    return point
-      ? new ConnectionConstraint(new Point(point.x, point.y), true)
-      : floating(edge, terminal, source);
-  };
+// Distance dont un lien s'écarte d'une forme quand il doit la contourner, à l'échelle 1.
+const STUB = 20;
+
+// Tracé des liens coudés, à la place de celui de la bibliothèque. Il fixe lui-même les deux
+// points d'attache : ils ne se déplacent pas à la main, et le lien en part toujours
+// perpendiculairement au côté. hints : coudes posés à la main, ou ceux d'un segment en train
+// d'être tiré.
+function route(
+  state: CellState,
+  source: CellState | null,
+  target: CellState | null,
+  hints: Point[] | null,
+  result: Point[],
+): void {
+  const graph = state.view.graph;
+  const points = hints ?? [];
+  const start = source ? attachment(graph, state.cell, source, points) : null;
+  const end = target ? attachment(graph, state.cell, target, points) : null;
+  if (!start || !end) {
+    return;
+  }
+  const corners = points.flatMap((hint) => state.view.transformControlPoint(state, hint) ?? []);
+  const path = routeLink(
+    start.point,
+    HEADINGS[start.side],
+    end.point,
+    HEADINGS[end.side],
+    corners,
+    STUB * state.view.getScale(),
+  );
+  // La bibliothèque passe le point de départ en tête du résultat, et relit le point d'arrivée
+  // sur le lien une fois le tracé rendu : les deux sont posés ici.
+  result[0] = start.point;
+  result.push(...path.map((spot) => new Point(spot.x, spot.y)));
+  state.absolutePoints[Math.max(state.absolutePoints.length - 1, 1)] = end.point;
+}
+
+// Inscrit le tracé coudé de l'application dans la bibliothèque. Rien de ce qu'il calcule n'est
+// écrit dans le schéma : le calcul est refait à chaque affichage.
+export function spreadAnchors(graph: AbstractGraph): void {
+  // Les segments du tracé se déplacent à la souris, comme ceux du tracé de la bibliothèque.
+  EdgeStyleRegistry.add(ORTHOGONAL, route, { handlerKind: 'segment', isOrthogonal: true });
   // Le point d'attache d'un lien dépend de ses voisins : à chaque changement du schéma, tous
   // les liens coudés sont recalculés, pas seulement ceux de la forme touchée.
   const redraw = graph.graphModelChanged.bind(graph);

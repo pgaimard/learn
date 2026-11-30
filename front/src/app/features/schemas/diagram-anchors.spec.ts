@@ -1,6 +1,6 @@
 import { Graph } from '@maxgraph/core';
 import { Diagram } from './diagram';
-import { anchorPoint, facingSide, sidesBetween } from './diagram-anchors';
+import { anchorPoint, facingSide, sidesBetween, sideToward } from './diagram-anchors';
 import { createGraph, drawDiagram } from './diagram-graph';
 
 const SHAPE = { x: 100, y: 100, width: 120, height: 60 };
@@ -21,6 +21,20 @@ describe('facingSide', () => {
     const wide = { x: 0, y: 0, width: 600, height: 60 };
 
     expect(facingSide(wide, box(400, 200))).toBe('bottom');
+  });
+});
+
+describe('sideToward', () => {
+  it('passe par le côté qui fait face au coude', () => {
+    expect(sideToward(SHAPE, { x: 400, y: 120 })).toBe('right');
+    expect(sideToward(SHAPE, { x: 150, y: 400 })).toBe('bottom');
+  });
+
+  it('passe, en diagonale, par le côté le plus proche du coude', () => {
+    // Juste à droite de la forme, bien plus bas : un court départ à droite, puis la descente.
+    expect(sideToward(SHAPE, { x: 240, y: 400 })).toBe('right');
+    // Juste sous la forme, bien plus à droite : un court départ vers le bas.
+    expect(sideToward(SHAPE, { x: 600, y: 180 })).toBe('bottom');
   });
 });
 
