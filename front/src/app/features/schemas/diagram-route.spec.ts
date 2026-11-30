@@ -96,6 +96,15 @@ describe('routeLink', () => {
     ]);
   });
 
+  it('ne laisse pas dépasser un trait quand un coude fait revenir le lien sur ses pas', () => {
+    // Le coude est à gauche de la droite par laquelle le lien monte, la cible à droite.
+    const corners = routeLink({ x: 60, y: 150 }, top, { x: 320, y: -90 }, left, [
+      { x: 50, y: -90 },
+    ]);
+
+    expect(corners).toEqual([{ x: 60, y: -90 }]);
+  });
+
   it('ne produit que des segments horizontaux ou verticaux', () => {
     const start = { x: 0, y: 0 };
     const end = { x: 400, y: 300 };

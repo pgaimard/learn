@@ -129,6 +129,8 @@ const MENU_MARGIN = 6;
 
 const ACCENT = 'var(--color-accent)';
 const GRID = 10;
+// Écart minimal entre deux points du fond, en pixels à l'écran.
+const MIN_DOT_SPACING = 8;
 const ZOOM_STEP = 1.2;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 4;
@@ -254,6 +256,16 @@ export class DiagramEditor {
     const zoomed = (): void => this.zoomPercent.set(Math.round(graph.getView().getScale() * 100));
     graph.getView().addListener(InternalEvent.SCALE, zoomed);
     graph.getView().addListener(InternalEvent.SCALE_AND_TRANSLATE, zoomed);
+    // Le fond pointé suit la zone de dessin : les formes restent posées sur ses points.
+    const moved = (): void => this.placeGrid(graph, container);
+    for (const event of [
+      InternalEvent.TRANSLATE,
+      InternalEvent.SCALE,
+      InternalEvent.SCALE_AND_TRANSLATE,
+    ]) {
+      graph.getView().addListener(event, moved);
+    }
+    moved();
     container.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
     container.addEventListener('contextmenu', (event) => this.openMenuAt(graph, event));
     // En phase de capture : le geste est pris avant que la bibliothèque ne le voie.
@@ -279,6 +291,27 @@ export class DiagramEditor {
     if (this.graph) {
       this.setLinking(this.graph, linking);
     }
+  }
+
+  // Cale le fond pointé sur le schéma : un point par pas de grille, à la même échelle et au
+  // même décalage que le dessin. En vue réduite, un point sur deux, puis sur quatre, pour
+  // que le fond reste lisible.
+  private placeGrid(graph: Graph, container: HTMLElement): void {
+    const view = graph.getView();
+    let tile = GRID * view.getScale();
+    // Une échelle nulle (zone sans taille) ne donne aucun fond à caler.
+    if (!(tile > 0)) {
+      return;
+    }
+    while (tile < MIN_DOT_SPACING) {
+      tile *= 2;
+    }
+    const origin = view.getTranslate();
+    // Le point est au centre de sa tuile : la tuile est reculée d'une demi-largeur.
+    const x = origin.x * view.getScale() - tile / 2;
+    const y = origin.y * view.getScale() - tile / 2;
+    container.style.backgroundSize = `${tile}px ${tile}px`;
+    container.style.backgroundPosition = `${x}px ${y}px`;
   }
 
   private refresh(): void {

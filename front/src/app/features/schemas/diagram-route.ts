@@ -104,14 +104,10 @@ function simplify(start: Spot, path: Spot[], end: Spot): Spot[] {
       return false;
     }
     const repeated = spot.x === before.x && spot.y === before.y;
-    // Au milieu d'un segment droit : aligné avec ses voisins, et entre eux. Un point où le
-    // lien rebrousse chemin est gardé.
-    const between =
-      (spot.x - before.x) * (after.x - spot.x) >= 0 &&
-      (spot.y - before.y) * (after.y - spot.y) >= 0;
+    // Aligné avec ses deux voisins : au milieu d'un segment droit, ou au bout d'un aller et
+    // retour sur la même droite, qui ne se verrait que comme un trait qui dépasse.
     const aligned =
-      between &&
-      ((before.x === spot.x && spot.x === after.x) || (before.y === spot.y && spot.y === after.y));
+      (before.x === spot.x && spot.x === after.x) || (before.y === spot.y && spot.y === after.y);
     return !repeated && !aligned;
   });
 }

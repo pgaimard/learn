@@ -112,6 +112,13 @@ describe('points d’attache des liens coudés', () => {
     return { x: Math.round(point.x), y: Math.round(point.y) };
   }
 
+  // Points du lien tel qu'il est tracé, de son départ à son arrivée.
+  function path(id: string): number[][] {
+    const cell = graph.getDataModel().getCell(id);
+    const points = cell ? (graph.getView().getState(cell)?.absolutePoints ?? []) : [];
+    return points.map((point) => [Math.round(point?.x ?? NaN), Math.round(point?.y ?? NaN)]);
+  }
+
   beforeEach(() => {
     container = document.createElement('div');
     document.body.append(container);
@@ -154,6 +161,60 @@ describe('points d’attache des liens coudés', () => {
     // le plus à droite.
     expect(start('vers-proche')).toEqual({ x: 80, y: 60 });
     expect(start('vers-loin')).toEqual({ x: 40, y: 60 });
+  });
+
+  it('met un lien seul sur son côté à la hauteur de l’autre bout, pour arriver tout droit', () => {
+    graph.destroy();
+    graph = createGraph(container);
+    drawDiagram(graph, {
+      version: 1,
+      mode: 'free',
+      nodes: [
+        { id: 'a', shape: 'rectangle', x: 0, y: 100, width: 120, height: 90 },
+        { id: 'haut', shape: 'rectangle', x: 300, y: 0, width: 120, height: 60 },
+        { id: 'face', shape: 'rectangle', x: 300, y: 115, width: 120, height: 60 },
+        { id: 'bas', shape: 'rectangle', x: 300, y: 300, width: 120, height: 60 },
+      ],
+      edges: [
+        { id: 'vers-haut', source: 'a', target: 'haut', routing: 'orthogonal' },
+        { id: 'vers-face', source: 'a', target: 'face', routing: 'orthogonal' },
+        { id: 'vers-bas', source: 'a', target: 'bas', routing: 'orthogonal' },
+      ],
+    });
+    // Trois liens se partagent le côté droit de « a » ; celui du milieu arrive droit sur
+    // « face », qui déplace son point d'attache au lieu de le garder au milieu.
+    expect(path('vers-face').map(([, y]) => y)).toEqual([145, 145]);
+  });
+
+  it('ignore un coude posé sous la forme de départ', () => {
+    graph.destroy();
+    graph = createGraph(container);
+    drawDiagram(graph, {
+      version: 1,
+      mode: 'free',
+      nodes: [
+        { id: 'a', shape: 'rectangle', x: 0, y: 150, width: 120, height: 60 },
+        { id: 'loin', shape: 'rectangle', x: 320, y: -120, width: 120, height: 60 },
+      ],
+      edges: [
+        {
+          id: 'lien',
+          source: 'a',
+          target: 'loin',
+          routing: 'orthogonal',
+          points: [
+            { x: 50, y: 180 },
+            { x: 50, y: -90 },
+          ],
+        },
+      ],
+    });
+    // Il sort par le haut, au milieu, monte, puis tourne une fois vers la cible.
+    expect(path('lien')).toEqual([
+      [60, 150],
+      [60, -90],
+      [320, -90],
+    ]);
   });
 
   it('ne compte pas un lien droit parmi les liens coudés du côté', () => {

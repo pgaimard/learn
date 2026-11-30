@@ -181,6 +181,8 @@ interface Departure {
   side: Side;
   // Position de ce qu'il vise le long de ce côté : elle range les liens d'un même côté.
   toward: number;
+  // Vrai quand un coude posé à la main a décidé du côté.
+  hinted: boolean;
 }
 
 // Coude en coordonnées de l'écran, comme les boîtes des formes.
@@ -189,6 +191,36 @@ function onScreen(graph: AbstractGraph, hint: Point): { x: number; y: number } {
   const origin = view.getTranslate();
   const scale = view.getScale();
   return { x: (hint.x + origin.x) * scale, y: (hint.y + origin.y) * scale };
+}
+
+function stateOf(graph: AbstractGraph, cell: Cell | null): CellState | null {
+  return cell ? graph.getView().getState(cell) : null;
+}
+
+function contains(box: Box, spot: { x: number; y: number }): boolean {
+  return (
+    spot.x >= box.x &&
+    spot.x <= box.x + box.width &&
+    spot.y >= box.y &&
+    spot.y <= box.y + box.height
+  );
+}
+
+// Coudes posés à la main dont le tracé tient compte. Ceux qui tombent dans la forme de départ,
+// en tête, ou dans la forme d'arrivée, en queue, sont écartés : la bibliothèque en pose là
+// quand on tire un segment, et un lien ne passe pas sous ses propres formes.
+function outerHints(graph: AbstractGraph, edge: Cell, points?: Point[] | null): Point[] {
+  const source = stateOf(graph, edge.getTerminal(true));
+  const target = stateOf(graph, edge.getTerminal(false));
+
+  const hints = [...(points ?? edge.getGeometry()?.points ?? [])];
+  while (source && hints.length > 0 && contains(source, onScreen(graph, hints[0]))) {
+    hints.shift();
+  }
+  while (target && hints.length > 0 && contains(target, onScreen(graph, hints[hints.length - 1]))) {
+    hints.pop();
+  }
+  return hints;
 }
 
 // Côté par lequel le lien quitte ou atteint cette forme. Un coude posé à la main l'emporte :
@@ -206,12 +238,12 @@ function departure(
   if (!otherState) {
     return null;
   }
-  const hints = points ?? edge.getGeometry()?.points ?? [];
+  const hints = outerHints(graph, edge, points);
   const hint = fromSource ? hints.at(0) : hints.at(-1);
   if (hint) {
     const target = onScreen(graph, hint);
     const side = sideToward(shape, target);
-    return { side, toward: isHorizontal(side) ? target.y : target.x };
+    return { side, toward: isHorizontal(side) ? target.y : target.x, hinted: true };
   }
   const blocked = obstacles(graph, shape.cell, otherState.cell);
   const sides = fromSource
@@ -219,7 +251,7 @@ function departure(
     : sidesBetween(otherState, shape, blocked);
   const side = fromSource ? sides.source : sides.target;
   const otherSide = fromSource ? sides.target : sides.source;
-  return { side, toward: rankAlong(side, otherSide, shape, otherState) };
+  return { side, toward: rankAlong(side, otherSide, shape, otherState), hinted: false };
 }
 
 function isHorizontal(side: Side): boolean {
@@ -246,13 +278,16 @@ function along(side: Side, target: Box): number {
   return side === 'left' || side === 'right' ? center(target).y : center(target).x;
 }
 
-// Point d'attache du lien sur cette forme, à l'écran, et côté par lequel il passe.
-function attachment(
-  graph: AbstractGraph,
-  edge: Cell,
-  shape: CellState,
-  points?: Point[],
-): { side: Side; point: Point } | null {
+// Place du lien sur un côté de la forme : le côté, le point à l'écran (sur le rectangle qui
+// entoure la forme) et le nombre de liens coudés qui partagent ce côté.
+interface Slot {
+  side: Side;
+  point: { x: number; y: number };
+  count: number;
+  hinted: boolean;
+}
+
+function slot(graph: AbstractGraph, edge: Cell, shape: CellState, points?: Point[]): Slot | null {
   const own = departure(graph, edge, shape, points);
   if (!own) {
     return null;
@@ -270,18 +305,61 @@ function attachment(
     );
   const rank = sameSide.findIndex((entry) => entry.sibling === edge);
   const place = anchorPoint(own.side, Math.max(rank, 0), Math.max(sameSide.length, 1));
-  const onBox = new Point(shape.x + place.x * shape.width, shape.y + place.y * shape.height);
-  // Sur une ellipse ou un losange, le point est ramené sur le contour, sans quitter la
-  // droite par laquelle le lien sort.
-  const heading = HEADINGS[own.side];
-  const outside = new Point(
-    onBox.x + heading.x * (shape.width + shape.height),
-    onBox.y + heading.y * (shape.width + shape.height),
-  );
   return {
     side: own.side,
-    point: graph.getView().getPerimeterPoint(shape, outside, true) ?? onBox,
+    point: { x: shape.x + place.x * shape.width, y: shape.y + place.y * shape.height },
+    count: sameSide.length,
+    hinted: own.hinted,
   };
+}
+
+const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+// Distance gardée entre un point d'attache déplacé et le coin de la forme, à l'échelle 1.
+const CORNER_MARGIN = 8;
+
+// Un lien seul sur son côté, face au côté d'où il vient, se met à la hauteur de l'autre bout
+// plutôt qu'au milieu : il arrive tout droit au lieu de faire un décroché. Quand les deux
+// bouts sont seuls, c'est l'arrivée qui s'aligne sur le départ.
+function aligned(graph: AbstractGraph, edge: Cell, shape: CellState, own: Slot): Slot {
+  const fromSource = edge.getTerminal(true) === shape.cell;
+  const otherState = stateOf(graph, edge.getTerminal(!fromSource));
+  const peer = otherState ? slot(graph, edge, otherState) : null;
+  const yields = peer && !peer.hinted && (peer.count > 1 || !fromSource);
+  if (own.count !== 1 || own.hinted || !peer || !yields || peer.side !== OPPOSITE[own.side]) {
+    return own;
+  }
+  const margin = CORNER_MARGIN * graph.getView().getScale();
+  const fits = (value: number, start: number, size: number): boolean =>
+    value >= start + margin && value <= start + size - margin;
+  if (isHorizontal(own.side)) {
+    return fits(peer.point.y, shape.y, shape.height)
+      ? { ...own, point: { x: own.point.x, y: peer.point.y } }
+      : own;
+  }
+  return fits(peer.point.x, shape.x, shape.width)
+    ? { ...own, point: { x: peer.point.x, y: own.point.y } }
+    : own;
+}
+
+// Point d'attache du lien sur cette forme, à l'écran, et côté par lequel il passe.
+function attachment(
+  graph: AbstractGraph,
+  edge: Cell,
+  shape: CellState,
+  points?: Point[],
+): { side: Side; point: Point } | null {
+  const own = slot(graph, edge, shape, points);
+  if (!own) {
+    return null;
+  }
+  const { side, point } = aligned(graph, edge, shape, own);
+  // Sur une ellipse ou un losange, le point est ramené sur le contour, sans quitter la
+  // droite par laquelle le lien sort.
+  const heading = HEADINGS[side];
+  const reach = shape.width + shape.height;
+  const outside = new Point(point.x + heading.x * reach, point.y + heading.y * reach);
+  const onBox = new Point(point.x, point.y);
+  return { side, point: graph.getView().getPerimeterPoint(shape, outside, true) ?? onBox };
 }
 
 // Distance dont un lien s'écarte d'une forme quand il doit la contourner, à l'échelle 1.
@@ -305,7 +383,9 @@ function route(
   if (!start || !end) {
     return;
   }
-  const corners = points.flatMap((hint) => state.view.transformControlPoint(state, hint) ?? []);
+  const corners = outerHints(graph, state.cell, points).flatMap(
+    (hint) => state.view.transformControlPoint(state, hint) ?? [],
+  );
   const path = routeLink(
     start.point,
     HEADINGS[start.side],
