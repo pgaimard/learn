@@ -72,22 +72,39 @@
       <app-icon name="link-elbow" [size]="15" />
     </button>
     <span class="separator" aria-hidden="true"></span>
-    <app-dropdown
-      compact
-      label="Pointe au départ"
-      title="Pointe au départ"
-      [options]="arrows"
-      [value]="link.startArrow"
-      (valueChange)="changed.emit({ startArrow: arrow($event) })"
-    />
-    <app-dropdown
-      compact
-      label="Pointe à l’arrivée"
-      title="Pointe à l’arrivée"
-      [options]="arrows"
-      [value]="link.endArrow"
-      (valueChange)="changed.emit({ endArrow: arrow($event) })"
-    />
+    @for (end of ends; track end.key) {
+      <div class="picker">
+        <button
+          type="button"
+          class="button button-ghost tip"
+          [title]="end.label + ' : ' + tipLabel(link[end.key])"
+          [attr.aria-label]="end.label + ' : ' + tipLabel(link[end.key])"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="opened() === end.key"
+          (click)="toggle(end.key)"
+        >
+          <app-diagram-tip [kind]="link[end.key]" [start]="end.key === 'startArrow'" />
+          <app-icon name="chevron-down" [size]="12" />
+        </button>
+        @if (opened() === end.key) {
+          <div class="tips" role="menu" [attr.aria-label]="end.label">
+            @for (kind of arrows; track kind) {
+              <button
+                type="button"
+                role="menuitemradio"
+                class="button button-ghost tip"
+                [title]="tipLabel(kind)"
+                [attr.aria-label]="tipLabel(kind)"
+                [attr.aria-checked]="link[end.key] === kind"
+                (click)="pick(end.key, kind)"
+              >
+                <app-diagram-tip [kind]="kind" [start]="end.key === 'startArrow'" />
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
     <button
       type="button"
       class="button button-icon button-ghost"

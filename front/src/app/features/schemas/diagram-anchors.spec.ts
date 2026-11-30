@@ -1,6 +1,6 @@
 import { Graph } from '@maxgraph/core';
 import { Diagram } from './diagram';
-import { anchorPoint, facingSide } from './diagram-anchors';
+import { anchorPoint, facingSide, sidesBetween } from './diagram-anchors';
 import { createGraph, drawDiagram } from './diagram-graph';
 
 const SHAPE = { x: 100, y: 100, width: 120, height: 60 };
@@ -21,6 +21,37 @@ describe('facingSide', () => {
     const wide = { x: 0, y: 0, width: 600, height: 60 };
 
     expect(facingSide(wide, box(400, 200))).toBe('bottom');
+  });
+});
+
+describe('sidesBetween', () => {
+  it('relie face à face deux formes en regard', () => {
+    expect(sidesBetween(SHAPE, box(400, 110))).toEqual({ source: 'right', target: 'left' });
+    expect(sidesBetween(SHAPE, box(130, 400))).toEqual({ source: 'bottom', target: 'top' });
+  });
+
+  it('relie en équerre deux formes en diagonale, le long de l’axe le plus long d’abord', () => {
+    expect(sidesBetween(SHAPE, box(500, 300))).toEqual({ source: 'right', target: 'top' });
+    expect(sidesBetween(SHAPE, box(300, 600))).toEqual({ source: 'bottom', target: 'left' });
+    expect(sidesBetween(SHAPE, box(-400, -100))).toEqual({ source: 'left', target: 'bottom' });
+  });
+
+  it('prend l’autre équerre quand une forme barre la première', () => {
+    const onTheWay = box(300, 100);
+
+    expect(sidesBetween(SHAPE, box(500, 300), [onTheWay])).toEqual({
+      source: 'bottom',
+      target: 'left',
+    });
+  });
+
+  it('passe en baïonnette, entre deux côtés qui se font face, quand les deux équerres sont barrées', () => {
+    const obstacles = [box(300, 100), box(100, 300)];
+
+    expect(sidesBetween(SHAPE, box(500, 300), obstacles)).toEqual({
+      source: 'right',
+      target: 'left',
+    });
   });
 });
 
@@ -86,6 +117,29 @@ describe('points d’attache des liens coudés', () => {
 
   it('laisse au milieu du côté le lien qui y est seul', () => {
     expect(start('vers-dessous')).toEqual({ x: 60, y: 210 });
+  });
+
+  it('range deux liens en équerre du même côté pour qu’ils ne se coupent pas', () => {
+    graph.destroy();
+    graph = createGraph(container);
+    drawDiagram(graph, {
+      version: 1,
+      mode: 'free',
+      nodes: [
+        { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 120, height: 60 },
+        { id: 'proche', shape: 'rectangle', x: 200, y: 300, width: 120, height: 60 },
+        { id: 'loin', shape: 'rectangle', x: 200, y: 600, width: 120, height: 60 },
+      ],
+      edges: [
+        { id: 'vers-proche', source: 'a', target: 'proche', routing: 'orthogonal' },
+        { id: 'vers-loin', source: 'a', target: 'loin', routing: 'orthogonal' },
+      ],
+    });
+
+    // Les deux sortent par le bas puis tournent à droite : celui qui tourne le plus tôt est
+    // le plus à droite.
+    expect(start('vers-proche')).toEqual({ x: 80, y: 60 });
+    expect(start('vers-loin')).toEqual({ x: 40, y: 60 });
   });
 
   it('ne compte pas un lien droit parmi les liens coudés du côté', () => {
