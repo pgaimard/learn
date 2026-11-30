@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  Cell,
   ConnectionHandler,
   EdgeHandlerConfig,
   FitPlugin,
@@ -18,6 +19,7 @@ import {
   Graph,
   HandleConfig,
   InternalEvent,
+  PopupMenuHandler,
   RubberBandHandler,
   SelectionHandler,
   UndoManager,
@@ -25,7 +27,9 @@ import {
 } from '@maxgraph/core';
 import { Icon, IconName } from '../../core/ui/icon';
 import { Diagram, NodeShape } from './diagram';
+import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { DiagramMenu } from './diagram-menu';
 import { nodeStyle } from './diagram-style';
 
 // Forme proposée par la palette : sa taille et son texte à la création.
@@ -77,6 +81,50 @@ const PALETTE: PaletteShape[] = [
   },
 ];
 
+// Raccourcis avec Ctrl ou Cmd, puis touches seules.
+const COMMAND_KEYS: Partial<Record<string, DiagramAction>> = {
+  x: 'cut',
+  c: 'copy',
+  v: 'paste',
+  d: 'duplicate',
+  g: 'group',
+  'shift+g': 'ungroup',
+};
+const PLAIN_KEYS: Partial<Record<string, DiagramAction>> = {
+  delete: 'delete',
+  backspace: 'delete',
+};
+// Sens du déplacement de la sélection pour chaque flèche.
+const ARROW_STEPS: Partial<Record<string, [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+// Ce qu'un clic sur la cellule sélectionne : la forme elle-même, ou le groupe le plus large
+// qui la porte, comme le fait le clic gauche.
+function selectable(graph: Graph, cell: Cell): Cell {
+  let target = cell;
+  for (let parent = cell.getParent(); parent?.isVertex(); parent = parent.getParent()) {
+    if (!graph.isSwimlane(parent)) {
+      target = parent;
+    }
+  }
+  return target;
+}
+
+interface OpenMenu {
+  top: number;
+  left: number;
+  selection: SelectionState;
+}
+
+// Place réservée au menu des actions, pour qu'il ne sorte pas de la zone de travail.
+const MENU_WIDTH = 264;
+const MENU_HEIGHT = 340;
+const MENU_MARGIN = 6;
+
 const ACCENT = 'var(--color-accent)';
 const GRID = 10;
 const ZOOM_STEP = 1.2;
@@ -89,7 +137,7 @@ const INSERT_SHIFT = 20;
 // et rend, à sa fermeture, le schéma tel qu'il a été laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [Icon],
+  imports: [DiagramMenu, Icon],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -115,7 +163,12 @@ export class DiagramEditor {
   // de la déplacer.
   protected readonly isLinking = signal(false);
 
+  // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
+  // dans la zone de travail et ce que la sélection permet.
+  protected readonly menu = signal<OpenMenu | null>(null);
+
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly work = viewChild.required<ElementRef<HTMLElement>>('work');
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
   private readonly history = new UndoManager();
   private graph: Graph | null = null;
@@ -148,12 +201,20 @@ export class DiagramEditor {
     const mover = graph.getPlugin<SelectionHandler>('SelectionHandler');
     if (mover) {
       mover.previewColor = ACCENT;
+      // Traits d'alignement sur les formes voisines pendant un déplacement.
+      mover.guidesEnabled = true;
+    }
+    // Le clic droit ouvre le menu de l'application, qui règle lui-même la sélection : celui
+    // de la bibliothèque ne doit pas la refaire au relâchement du bouton.
+    const popup = graph.getPlugin<PopupMenuHandler>('PopupMenuHandler');
+    if (popup) {
+      popup.selectOnPopup = false;
+      popup.clearSelectionOnBackground = false;
     }
     graph.setAllowDanglingEdges(false);
     graph.setDisconnectOnMove(false);
     // Une forme déposée sur un conteneur y entre.
     graph.setDropEnabled(true);
-    graph.setPanning(true);
     graph.setGridSize(GRID);
     drawDiagram(graph, this.diagram());
     this.center(graph);
@@ -173,6 +234,7 @@ export class DiagramEditor {
     graph.getView().addListener(InternalEvent.SCALE, zoomed);
     graph.getView().addListener(InternalEvent.SCALE_AND_TRANSLATE, zoomed);
     container.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+    container.addEventListener('contextmenu', (event) => this.openMenuAt(graph, event));
   }
 
   // Hors de l'outil « Lien », aucun lien ne se trace ; avec lui, toute la surface d'une
@@ -277,6 +339,46 @@ export class DiagramEditor {
     this.zoom(1 / ZOOM_STEP);
   }
 
+  // Clic droit : la forme ou le lien visé devient la sélection, sauf s'il en fait déjà
+  // partie ; dans le vide, la sélection est levée.
+  private openMenuAt(graph: Graph, event: MouseEvent): void {
+    event.preventDefault();
+    const canvas = this.canvas().nativeElement.getBoundingClientRect();
+    const cell = graph.getCellAt(event.clientX - canvas.left, event.clientY - canvas.top);
+    if (!cell) {
+      graph.clearSelection();
+    } else if (!graph.isCellSelected(cell) && !graph.isCellSelected(selectable(graph, cell))) {
+      graph.setSelectionCell(selectable(graph, cell));
+    }
+    const work = this.work().nativeElement.getBoundingClientRect();
+    this.showMenu(graph, event.clientX - work.left, event.clientY - work.top);
+  }
+
+  // Ouvre le menu sous le bouton de l'en-tête, pour la sélection en cours.
+  protected openMenu(): void {
+    if (this.graph) {
+      this.showMenu(this.graph, Number.MAX_SAFE_INTEGER, MENU_MARGIN);
+    }
+  }
+
+  // Le menu reste dans la zone de travail, même ouvert près d'un bord.
+  private showMenu(graph: Graph, left: number, top: number): void {
+    const work = this.work().nativeElement;
+    this.menu.set({
+      left: Math.max(MENU_MARGIN, Math.min(left, work.clientWidth - MENU_WIDTH - MENU_MARGIN)),
+      top: Math.max(MENU_MARGIN, Math.min(top, work.clientHeight - MENU_HEIGHT - MENU_MARGIN)),
+      selection: selectionState(graph),
+    });
+  }
+
+  protected run(action: DiagramAction): void {
+    this.menu.set(null);
+    if (this.graph) {
+      runAction(this.graph, action);
+      this.canvas().nativeElement.focus();
+    }
+  }
+
   protected fit(): void {
     if (this.graph) {
       this.center(this.graph);
@@ -286,20 +388,30 @@ export class DiagramEditor {
   // Raccourcis de la fenêtre ; pendant la saisie d'un texte, les touches vont au texte.
   protected onKey(event: KeyboardEvent): void {
     const graph = this.graph;
-    if (!graph || graph.isEditing()) {
+    // Menu ouvert : ses touches lui reviennent.
+    if (!graph || graph.isEditing() || this.menu()) {
       return;
     }
     const command = event.ctrlKey || event.metaKey;
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      graph.removeCells();
-    } else if (command && event.key.toLowerCase() === 'z') {
+    const key = event.key.toLowerCase();
+    const action = command ? COMMAND_KEYS[event.shiftKey ? `shift+${key}` : key] : PLAIN_KEYS[key];
+    const step = ARROW_STEPS[event.key];
+    if (action) {
+      runAction(graph, action);
+    } else if (command && key === 'z') {
       if (event.shiftKey) {
         this.redo();
       } else {
         this.undo();
       }
-    } else if (command && event.key.toLowerCase() === 'y') {
+    } else if (command && key === 'y') {
       this.redo();
+    } else if (command && key === 'a') {
+      graph.selectAll();
+    } else if (step && !command) {
+      // Maj : au pixel près, hors de la grille.
+      const distance = event.shiftKey ? 1 : GRID;
+      nudge(graph, step[0] * distance, step[1] * distance);
     } else {
       return;
     }
@@ -310,7 +422,10 @@ export class DiagramEditor {
   protected finish(event?: Event): void {
     event?.preventDefault();
     const graph = this.graph;
-    if (graph && event && this.isLinking()) {
+    if (event && this.menu()) {
+      // Échap ferme d'abord le menu.
+      this.menu.set(null);
+    } else if (graph && event && this.isLinking()) {
       // Échap quitte d'abord l'outil « Lien » ; la fenêtre reste ouverte.
       this.setLinking(graph, false);
     } else if (graph) {

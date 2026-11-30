@@ -74,6 +74,41 @@ describe('DiagramEditor', () => {
     expect(finish()).toEqual(DIAGRAM);
   });
 
+  it('duplique la sélection avec Ctrl+D', () => {
+    button('Ajouter : Rectangle').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true }));
+
+    expect(finish().nodes).toHaveLength(4);
+  });
+
+  it('déplace la sélection aux flèches, d’un pas de grille', () => {
+    button('Ajouter : Rectangle').click();
+    const before = finish().nodes[2];
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+
+    expect(finish().nodes[2]).toMatchObject({ x: before.x + 10, y: before.y });
+  });
+
+  it('ouvre le menu des actions, grisé selon la sélection, et le referme après une action', async () => {
+    button('Ajouter : Rectangle').click();
+    button('Actions sur la sélection').click();
+    await fixture.whenStable();
+    const menu = (fixture.nativeElement as HTMLElement).querySelector('app-diagram-menu');
+    const items = [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const item = (label: string): HTMLButtonElement | undefined =>
+      items.find((entry) => entry.textContent.includes(label));
+
+    expect(item('Dupliquer')?.disabled).toBe(false);
+    expect(item('Grouper')?.disabled).toBe(true);
+
+    item('Supprimer')?.click();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-diagram-menu')).toBeNull();
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
   it('s’ouvre sur l’outil Sélection, passe à l’outil Lien et en revient', async () => {
     expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
 
