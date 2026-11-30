@@ -56,6 +56,24 @@
     </div>
     <button
       type="button"
+      class="button"
+      title="Télécharger le schéma en SVG, sur fond clair"
+      [disabled]="isExporting()"
+      (click)="exportAs('svg')"
+    >
+      SVG
+    </button>
+    <button
+      type="button"
+      class="button"
+      title="Télécharger le schéma en PDF, sur fond clair"
+      [disabled]="isExporting()"
+      (click)="exportAs('pdf')"
+    >
+      PDF
+    </button>
+    <button
+      type="button"
       class="button button-icon button-ghost"
       title="Actions sur la sélection (ou clic droit)"
       aria-label="Actions sur la sélection"
@@ -123,6 +141,9 @@
       />
     }
   </div>
+  @if (exportError()) {
+    <p class="hint error" role="alert">L’export a échoué. Réessayez.</p>
+  }
   <p class="hint">
     Double-clic : écrire. Maj + clic : ajouter à la sélection. Option + glisser : dupliquer. Clic
     droit : actions. Espace + glisser ou molette : déplacer la zone ; Ctrl + molette : zoomer.

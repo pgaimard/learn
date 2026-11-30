@@ -7,6 +7,14 @@ export interface ViewedImage {
   caption: string;
   // Schéma dessiné dans l'application : son dessin, montré à la place de l'image.
   drawing?: SVGElement;
+  // Actions proposées sous l'image, comme l'export d'un schéma.
+  actions?: ViewerAction[];
+}
+
+export interface ViewerAction {
+  label: string;
+  title: string;
+  run: () => void;
 }
 
 // Image affichée en grand dans une fenêtre ; null quand la fenêtre est fermée.

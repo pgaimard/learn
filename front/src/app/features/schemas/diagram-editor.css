@@ -164,3 +164,7 @@ h2 {
 .canvas.is-panning {
   cursor: grab !important;
 }
+
+.hint.error {
+  color: var(--color-danger);
+}
