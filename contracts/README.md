@@ -507,6 +507,11 @@ Ce que fait l'import :
 toutes les propriétés du format. L'API vérifie que sa liste blanche l'accepte
 (`validate-diagram.spec.ts`).
 
+Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
+format et son contenu est la légende, comme pour une image. `course-content.example.json` en
+contient un. Il ne s'écrit pas encore dans le Markdown du contrat : la lecture d'une section par
+l'IA le signale comme une perte.
+
 Le format ne dépend pas de la bibliothèque de dessin :
 
 - `version` vaut 1 ; `mode` vaut `free` (schéma libre) ;

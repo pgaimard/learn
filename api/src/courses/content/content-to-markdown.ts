@@ -104,6 +104,9 @@ class BlockWriter {
         return ['---'];
       case 'figure':
         return [this.figure(block)];
+      case 'diagram':
+        this.report('schéma (il ne s’écrit pas en Markdown)');
+        return [];
       case 'slideshow':
         return this.slideshow(block);
       case 'quiz':

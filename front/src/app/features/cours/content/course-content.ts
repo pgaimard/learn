@@ -308,6 +308,11 @@ export class CourseContent {
       this.slideshowViewer.open(readSlideshow(slideshow));
       return;
     }
+    const drawing = image.closest<HTMLElement>('.diagram-drawing');
+    if (drawing) {
+      this.openDiagram(drawing);
+      return;
+    }
     if (!(image instanceof HTMLImageElement)) {
       return;
     }
@@ -317,6 +322,20 @@ export class CourseContent {
         src: image.getAttribute('src') ?? '',
         alt: image.alt,
         caption: figure.querySelector('figcaption')?.textContent.trim() ?? '',
+      });
+    }
+  }
+
+  // Montre en grand une copie du dessin d'un schéma, avec sa légende pour nom.
+  private openDiagram(holder: HTMLElement): void {
+    const svg = holder.querySelector('svg');
+    const caption = holder.closest('figure')?.querySelector('figcaption')?.textContent.trim();
+    if (svg) {
+      this.imageViewer.open({
+        src: '',
+        alt: caption || 'Schéma',
+        caption: caption ?? '',
+        drawing: svg.cloneNode(true) as SVGElement,
       });
     }
   }
