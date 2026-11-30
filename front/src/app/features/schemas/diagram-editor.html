@@ -108,6 +108,7 @@
       #canvas
       class="canvas"
       [class.is-linking]="isLinking()"
+      [class.is-panning]="isPanning()"
       tabindex="0"
       aria-label="Zone de dessin"
     ></div>
@@ -122,7 +123,7 @@
     }
   </div>
   <p class="hint">
-    Double-clic : écrire dans une forme ou sur un lien. Clic droit : actions sur la sélection.
-    Molette : déplacer la zone ; Ctrl + molette : zoomer. Flèches : déplacer la sélection.
+    Double-clic : écrire dans une forme ou sur un lien. Maj + clic : ajouter à la sélection. Clic
+    droit : actions. Espace + glisser ou molette : déplacer la zone ; Ctrl + molette : zoomer.
   </p>
 </dialog>

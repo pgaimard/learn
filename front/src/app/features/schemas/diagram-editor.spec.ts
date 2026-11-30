@@ -109,6 +109,33 @@ describe('DiagramEditor', () => {
     expect(finish()).toEqual(DIAGRAM);
   });
 
+  it('passe en déplacement de la zone tant que la barre d’espace est tenue', async () => {
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('.canvas');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    await fixture.whenStable();
+    expect(canvas?.classList.contains('is-panning')).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+    await fixture.whenStable();
+    expect(canvas?.classList.contains('is-panning')).toBe(false);
+  });
+
+  it('déplace la zone, et aucune forme, par un glisser fait barre d’espace tenue', () => {
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('.canvas');
+    const target = canvas?.querySelector('svg') ?? canvas;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+
+    target?.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }),
+    );
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 160, clientY: 130 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 160, clientY: 130 }));
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
   it('s’ouvre sur l’outil Sélection, passe à l’outil Lien et en revient', async () => {
     expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
 

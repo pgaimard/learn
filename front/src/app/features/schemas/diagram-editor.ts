@@ -144,6 +144,8 @@ const INSERT_SHIFT = 20;
     // La bibliothèque de dessin garde le curseur hors de la fenêtre : les raccourcis
     // s'écoutent sur tout le document.
     '(document:keydown)': 'onKey($event)',
+    '(document:keyup)': 'onKeyUp($event)',
+    '(window:blur)': 'isPanning.set(false)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -163,6 +165,8 @@ export class DiagramEditor {
   // de la déplacer.
   protected readonly isLinking = signal(false);
 
+  // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
+  protected readonly isPanning = signal(false);
   // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
   // dans la zone de travail et ce que la sélection permet.
   protected readonly menu = signal<OpenMenu | null>(null);
@@ -211,6 +215,9 @@ export class DiagramEditor {
       popup.selectOnPopup = false;
       popup.clearSelectionOnBackground = false;
     }
+    // Maj + clic ajoute une forme à la sélection ou l'en retire, comme Ctrl ou Cmd + clic.
+    const isToggle = graph.isToggleEvent.bind(graph);
+    graph.isToggleEvent = (event: MouseEvent) => event.shiftKey || isToggle(event);
     graph.setAllowDanglingEdges(false);
     graph.setDisconnectOnMove(false);
     // Une forme déposée sur un conteneur y entre.
@@ -235,6 +242,8 @@ export class DiagramEditor {
     graph.getView().addListener(InternalEvent.SCALE_AND_TRANSLATE, zoomed);
     container.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
     container.addEventListener('contextmenu', (event) => this.openMenuAt(graph, event));
+    // En phase de capture : le geste est pris avant que la bibliothèque ne le voie.
+    container.addEventListener('mousedown', (event) => this.startPan(graph, event), true);
   }
 
   // Hors de l'outil « Lien », aucun lien ne se trace ; avec lui, toute la surface d'une
@@ -339,6 +348,28 @@ export class DiagramEditor {
     this.zoom(1 / ZOOM_STEP);
   }
 
+  // Barre d'espace tenue : le glisser déplace la zone, sans sélectionner ni bouger de forme.
+  private startPan(graph: Graph, event: MouseEvent): void {
+    if (!this.isPanning() || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const view = graph.getView();
+    const origin = view.getTranslate().clone();
+    const move = (moved: MouseEvent): void =>
+      view.setTranslate(
+        origin.x + (moved.clientX - event.clientX) / view.getScale(),
+        origin.y + (moved.clientY - event.clientY) / view.getScale(),
+      );
+    const stop = (): void => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', stop);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', stop);
+  }
+
   // Clic droit : la forme ou le lien visé devient la sélection, sauf s'il en fait déjà
   // partie ; dans le vide, la sélection est levée.
   private openMenuAt(graph: Graph, event: MouseEvent): void {
@@ -392,6 +423,12 @@ export class DiagramEditor {
     if (!graph || graph.isEditing() || this.menu()) {
       return;
     }
+    if (event.key === ' ') {
+      // Sans cela, la barre d'espace actionnerait le dernier bouton cliqué.
+      event.preventDefault();
+      this.isPanning.set(true);
+      return;
+    }
     const command = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     const action = command ? COMMAND_KEYS[event.shiftKey ? `shift+${key}` : key] : PLAIN_KEYS[key];
@@ -416,6 +453,13 @@ export class DiagramEditor {
       return;
     }
     event.preventDefault();
+  }
+
+  protected onKeyUp(event: KeyboardEvent): void {
+    if (event.key === ' ' && this.isPanning()) {
+      event.preventDefault();
+      this.isPanning.set(false);
+    }
   }
 
   // Ferme la fenêtre en gardant le texte en cours de saisie. event : fermeture par Échap.

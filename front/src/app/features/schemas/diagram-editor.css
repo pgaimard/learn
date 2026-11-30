@@ -158,3 +158,9 @@ h2 {
 .canvas ::ng-deep [stroke='#0000FF'] {
   stroke: var(--color-accent);
 }
+
+/* Barre d'espace tenue : la main annonce qu'un glisser déplace la zone. */
+.canvas.is-panning ::ng-deep *,
+.canvas.is-panning {
+  cursor: grab !important;
+}
