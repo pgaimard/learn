@@ -1,0 +1,54 @@
+@for (entry of edit; track entry.action) {
+  <button
+    type="button"
+    role="menuitem"
+    class="menu-item"
+    [disabled]="!canRun(entry.action)"
+    (click)="picked.emit(entry.action)"
+  >
+    <app-icon [name]="entry.icon" [size]="15" />{{ entry.label
+    }}<span class="kbd">{{ entry.keys }}</span>
+  </button>
+}
+<hr />
+@for (entry of arrange; track entry.action) {
+  <button
+    type="button"
+    role="menuitem"
+    class="menu-item"
+    [disabled]="!canRun(entry.action)"
+    (click)="picked.emit(entry.action)"
+  >
+    <app-icon [name]="entry.icon" [size]="15" />{{ entry.label }}
+    @if (entry.keys) {
+      <span class="kbd">{{ entry.keys }}</span>
+    }
+  </button>
+}
+<p class="title" id="diagram-menu-align">Aligner et répartir</p>
+<div class="row" role="group" aria-labelledby="diagram-menu-align">
+  @for (entry of align; track entry.action) {
+    <button
+      type="button"
+      role="menuitem"
+      class="button button-icon button-ghost"
+      [title]="entry.label"
+      [attr.aria-label]="entry.label"
+      [disabled]="!canRun(entry.action)"
+      (click)="picked.emit(entry.action)"
+    >
+      <app-icon [name]="entry.icon" [size]="15" />
+    </button>
+  }
+</div>
+<hr />
+<button
+  type="button"
+  role="menuitem"
+  class="menu-item menu-item-danger"
+  [disabled]="!canRun(remove.action)"
+  (click)="picked.emit(remove.action)"
+>
+  <app-icon [name]="remove.icon" [size]="15" />{{ remove.label
+  }}<span class="kbd">{{ remove.keys }}</span>
+</button>

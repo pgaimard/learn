@@ -54,9 +54,19 @@
         <app-icon name="fit" [size]="15" />
       </button>
     </div>
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      title="Actions sur la sélection (ou clic droit)"
+      aria-label="Actions sur la sélection"
+      aria-haspopup="menu"
+      (click)="openMenu()"
+    >
+      <app-icon name="dots" [size]="15" />
+    </button>
     <button type="button" class="button button-primary" (click)="finish()">Terminer</button>
   </header>
-  <div class="work">
+  <div #work class="work">
     <div class="palette" role="toolbar" aria-label="Outils et formes" aria-orientation="vertical">
       <!-- Les deux outils : l'un des deux est toujours actif. -->
       <button
@@ -98,12 +108,22 @@
       #canvas
       class="canvas"
       [class.is-linking]="isLinking()"
+      [class.is-panning]="isPanning()"
       tabindex="0"
       aria-label="Zone de dessin"
     ></div>
+    @if (menu(); as target) {
+      <app-diagram-menu
+        [selection]="target.selection"
+        [style.top.px]="target.top"
+        [style.left.px]="target.left"
+        (picked)="run($event)"
+        (closed)="menu.set(null)"
+      />
+    }
   </div>
   <p class="hint">
-    Double-clic : écrire dans une forme ou sur un lien. Outil Lien : glisser d’une forme à une
-    autre. Suppr : supprimer la sélection. Clic droit maintenu : déplacer la zone.
+    Double-clic : écrire. Maj + clic : ajouter à la sélection. Option + glisser : dupliquer. Clic
+    droit : actions. Espace + glisser ou molette : déplacer la zone ; Ctrl + molette : zoomer.
   </p>
 </dialog>

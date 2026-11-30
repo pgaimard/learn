@@ -73,6 +73,7 @@ h2 {
 }
 
 .work {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -156,4 +157,10 @@ h2 {
 /* Contour du conteneur survolé pendant un déplacement : bleu vif par défaut, sans réglage. */
 .canvas ::ng-deep [stroke='#0000FF'] {
   stroke: var(--color-accent);
+}
+
+/* Barre d'espace tenue : la main annonce qu'un glisser déplace la zone. */
+.canvas.is-panning ::ng-deep *,
+.canvas.is-panning {
+  cursor: grab !important;
 }
