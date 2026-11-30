@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "mode": "free",
+  "nodes": [
+    {
+      "id": "zone",
+      "shape": "container",
+      "x": 20,
+      "y": 20,
+      "width": 340,
+      "height": 180,
+      "text": "Réseau local",
+      "color": "teal"
+    },
+    {
+      "id": "poste",
+      "shape": "rounded",
+      "x": 40,
+      "y": 70,
+      "width": 110,
+      "height": 50,
+      "text": "Poste client",
+      "parent": "zone"
+    },
+    {
+      "id": "filtre",
+      "shape": "diamond",
+      "x": 210,
+      "y": 60,
+      "width": 120,
+      "height": 70,
+      "text": "Autorisé ?",
+      "parent": "zone",
+      "color": "amber",
+      "strokeWidth": 2
+    },
+    {
+      "id": "serveur",
+      "shape": "rectangle",
+      "x": 460,
+      "y": 70,
+      "width": 110,
+      "height": 50,
+      "text": "Serveur web",
+      "color": "blue",
+      "textSize": "large"
+    },
+    {
+      "id": "base",
+      "shape": "cylinder",
+      "x": 475,
+      "y": 200,
+      "width": 80,
+      "height": 90,
+      "text": "Base de\ndonnées",
+      "color": "purple"
+    },
+    {
+      "id": "rejet",
+      "shape": "ellipse",
+      "x": 225,
+      "y": 260,
+      "width": 90,
+      "height": 60,
+      "text": "Rejet",
+      "color": "pink"
+    },
+    {
+      "id": "remarque",
+      "shape": "note",
+      "x": 40,
+      "y": 250,
+      "width": 140,
+      "height": 70,
+      "text": "Le filtrage se fait à la sortie du réseau.",
+      "color": "green",
+      "textSize": "small"
+    },
+    {
+      "id": "titre",
+      "shape": "text",
+      "x": 420,
+      "y": 20,
+      "width": 190,
+      "height": 30,
+      "text": "Côté hébergeur"
+    },
+    {
+      "id": "grappe",
+      "shape": "group",
+      "x": 640,
+      "y": 70,
+      "width": 110,
+      "height": 130,
+      "strokeWidth": 3
+    },
+    {
+      "id": "copie-1",
+      "shape": "rectangle",
+      "x": 640,
+      "y": 70,
+      "width": 110,
+      "height": 50,
+      "text": "Copie 1",
+      "parent": "grappe"
+    },
+    {
+      "id": "copie-2",
+      "shape": "rectangle",
+      "x": 640,
+      "y": 150,
+      "width": 110,
+      "height": 50,
+      "text": "Copie 2",
+      "parent": "grappe"
+    }
+  ],
+  "edges": [
+    {
+      "id": "demande",
+      "source": "poste",
+      "target": "filtre",
+      "label": "demande"
+    },
+    {
+      "id": "accepte",
+      "source": "filtre",
+      "target": "serveur",
+      "routing": "straight",
+      "label": "oui",
+      "color": "teal",
+      "strokeWidth": 2
+    },
+    {
+      "id": "refuse",
+      "source": "filtre",
+      "target": "rejet",
+      "routing": "orthogonal",
+      "dashed": true,
+      "label": "non",
+      "textSize": "small"
+    },
+    {
+      "id": "lecture",
+      "source": "serveur",
+      "target": "base",
+      "startArrow": true,
+      "endArrow": true
+    },
+    {
+      "id": "replication",
+      "source": "serveur",
+      "target": "copie-2",
+      "routing": "orthogonal",
+      "endArrow": false,
+      "points": [
+        { "x": 600, "y": 95 },
+        { "x": 600, "y": 175 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+import { Diagram } from './diagram.js';
+import { diagramText } from './diagram-text.js';
+
+describe('diagramText', () => {
+  it('donne les textes des formes puis les étiquettes des liens, un par ligne', () => {
+    const diagram: Diagram = {
+      version: 1,
+      mode: 'free',
+      nodes: [
+        {
+          id: 'a',
+          shape: 'rectangle',
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          text: 'Client',
+        },
+        { id: 'b', shape: 'group', x: 0, y: 0, width: 10, height: 10 },
+        {
+          id: 'c',
+          shape: 'note',
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          text: ' Base de\ndonnées ',
+        },
+      ],
+      edges: [
+        { id: 'd', source: 'a', target: 'c', label: 'lit' },
+        { id: 'e', source: 'c', target: 'a', label: '  ' },
+      ],
+    };
+
+    expect(diagramText(diagram)).toBe('Client\nBase de données\nlit');
+  });
+});
