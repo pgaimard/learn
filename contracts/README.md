@@ -500,3 +500,30 @@ Ce que fait l'import :
 
 `commandes.example.json` est lu par les tests de l'API (`parse-commands.spec.ts`,
 `command-imports.e2e-spec.ts`).
+
+## Schéma
+
+`diagram.example.json` est un schéma d'exemple, en mode libre, qui utilise toutes les formes et
+toutes les propriétés du format. L'API vérifie que sa liste blanche l'accepte
+(`validate-diagram.spec.ts`).
+
+Le format ne dépend pas de la bibliothèque de dessin :
+
+- `version` vaut 1 ; `mode` vaut `free` (schéma libre) ;
+- `nodes` : les formes, dans leur ordre d'empilement (la dernière est au-dessus). Chacune a un
+  `id` unique dans le schéma (lettres, chiffres, `-` et `_`, 40 caractères au plus), une `shape`
+  (`rectangle`, `rounded`, `ellipse`, `diamond`, `cylinder`, `note`, `text`, `container`, `group`),
+  une position `x`, `y` et une taille `width`, `height`. La position est celle du coin haut
+  gauche, toujours absolue, même pour une forme placée dans une autre ;
+- `text` est le texte de la forme ; `parent` désigne le conteneur (`container`, zone titrée) ou le
+  groupe (`group`, qui ne dessine rien) qui la porte ;
+- `edges` : les liens. Chacun a un `id`, une `source` et une `target`, qui sont des formes du
+  schéma. `routing` vaut `straight` (par défaut) ou `orthogonal` (coudé) ; `startArrow` (faux par
+  défaut) et `endArrow` (vrai par défaut) posent les flèches ; `dashed` donne un trait pointillé ;
+  `label` est l'étiquette ; `points` liste les points de passage posés à la main ;
+- formes et liens acceptent `color` (`neutral` par défaut, `teal`, `blue`, `amber`, `purple`,
+  `pink`, `green`), `strokeWidth` (1 par défaut, 2 ou 3) et `textSize` (`small`, `medium` par
+  défaut, `large`). Une couleur est un nom : sa teinte dépend du thème.
+
+Toute autre propriété fait refuser le schéma. Limites : 500 formes, 1000 liens, 1000 caractères
+par texte, 200 par étiquette, 20 points de passage par lien.
