@@ -248,6 +248,87 @@ describe('Serveur MCP : retouches par bloc', () => {
     expect((await read()).content).toEqual(before.content);
   });
 
+  it('crée un schéma sans positions, le rend placé, puis le retouche par opérations', async () => {
+    const where = { document: 'cours', section };
+    const draft = {
+      version: 1,
+      mode: 'free',
+      nodes: [
+        { id: 'client', shape: 'rounded', text: 'Client' },
+        { id: 'serveur', shape: 'rectangle', text: 'Serveur' },
+      ],
+      edges: [{ id: 'appel', source: 'client', target: 'serveur' }],
+    };
+
+    const inserted = await write('insert_block', {
+      ...where,
+      markdown: `\`\`\`schema Figure 1 : appel\n${JSON.stringify(draft)}\n\`\`\`\n`,
+    });
+    const created = writtenOf(inserted);
+    const edited = await call('edit_diagram', {
+      ...where,
+      revision: created.revision,
+      ...asTarget(created.blocks[0]),
+      operations: [
+        { op: 'add_node', id: 'base', shape: 'cylinder', text: 'Base' },
+        { op: 'add_edge', source: 'serveur', target: 'base', label: 'lit' },
+        { op: 'update_node', id: 'client', color: 'blue' },
+      ],
+    });
+    const blocks = (await read()).content.content ?? [];
+    const diagram = blocks.find((block) => block.type === 'diagram');
+    const stored = diagram?.attrs?.['diagram'] as {
+      nodes: Record<string, unknown>[];
+      edges: Record<string, unknown>[];
+    };
+
+    expect(inserted.isError).toBeUndefined();
+    expect(created.lines[0]).toMatch(/diagram\] ```schema Figure 1 : appel$/);
+    expect(edited.isError).toBeUndefined();
+    expect(diagram?.content).toEqual([
+      { type: 'text', text: 'Figure 1 : appel' },
+    ]);
+    expect(stored.nodes.map((node) => node['id'])).toEqual([
+      'client',
+      'serveur',
+      'base',
+    ]);
+    expect(stored.nodes.every((node) => typeof node['x'] === 'number')).toBe(
+      true,
+    );
+    expect(stored.nodes[0]).toMatchObject({ color: 'blue' });
+    expect(stored.edges.at(-1)).toMatchObject({
+      id: 'edge-1',
+      source: 'serveur',
+      target: 'base',
+      label: 'lit',
+    });
+
+    const after = writtenOf(edited);
+    const refused = await call('edit_diagram', {
+      ...where,
+      revision: after.revision,
+      ...asTarget(after.blocks[1]),
+      operations: [{ op: 'remove_node', id: 'client' }],
+    });
+    const invalid = await call('edit_diagram', {
+      ...where,
+      revision: after.revision,
+      ...asTarget(after.blocks[0]),
+      operations: [{ op: 'add_edge', source: 'client', target: 'absent' }],
+    });
+    await call('delete_block', {
+      ...where,
+      revision: after.revision,
+      ...asTarget(after.blocks[0]),
+    });
+
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toContain('n’est pas un schéma');
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0].text).toContain('forme absente du schéma');
+  });
+
   it('ne rend d’un long bloc que le début de sa première ligne', async () => {
     const where = { document: 'cours', section };
     const long = 'mot '.repeat(60).trim();

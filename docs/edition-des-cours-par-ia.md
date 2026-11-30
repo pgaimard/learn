@@ -129,6 +129,10 @@ Fait quand : depuis une session Cowork, Claude lit le plan et une section d'un c
   section ; ajouter un exercice ou un QCM ; poser ou remplacer le corrigé d'un exercice désigné
   par sa clé ; envoyer une image SVG.
 - Messages d'erreur de validation précis : l'IA s'en sert pour se corriger.
+- Schémas (tranche 10) : un schéma s'écrit dans le Markdown comme un bloc de code `schema` dont le
+  corps est son JSON, positions facultatives ; l'API place les formes. Il se retouche par
+  opérations avec `edit_diagram`. Le format est décrit dans `contracts/README.md`, que rend
+  `read_content_format`.
 - Texte de recherche recalculé, images vérifiées, instantané pris, le tout dans une transaction.
 
 Fait quand : remplacer une section laisse le reste du document identique ; tests d'intégration

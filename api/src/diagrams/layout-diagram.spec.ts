@@ -27,8 +27,8 @@ function byId(nodes: DiagramNode[], id: string): DiagramNode {
 }
 
 describe('layoutDiagram', () => {
-  it('place les formes d’une ébauche et rend un schéma que la liste blanche accepte', async () => {
-    const result = await layoutDiagram(
+  it('place les formes d’une ébauche et rend un schéma que la liste blanche accepte', () => {
+    const result = layoutDiagram(
       draft(
         [
           { id: 'a', shape: 'rectangle', text: 'Client' },
@@ -46,8 +46,8 @@ describe('layoutDiagram', () => {
     expect(result.edges).toHaveLength(2);
   });
 
-  it('range les formes de gauche à droite en suivant les liens, sans chevauchement', async () => {
-    const { nodes } = await layoutDiagram(
+  it('range les formes de gauche à droite en suivant les liens, sans chevauchement', () => {
+    const { nodes } = layoutDiagram(
       draft(
         [
           { id: 'fin', shape: 'rectangle', text: 'Fin' },
@@ -72,8 +72,8 @@ describe('layoutDiagram', () => {
     }
   });
 
-  it('pose les formes sur la grille', async () => {
-    const { nodes } = await layoutDiagram(
+  it('pose les formes sur la grille', () => {
+    const { nodes } = layoutDiagram(
       draft(
         [
           {
@@ -94,8 +94,8 @@ describe('layoutDiagram', () => {
     }
   });
 
-  it('agrandit une forme pour son texte, et garde la taille donnée', async () => {
-    const { nodes } = await layoutDiagram(
+  it('agrandit une forme pour son texte, et garde la taille donnée', () => {
+    const { nodes } = layoutDiagram(
       draft([
         { id: 'court', shape: 'rectangle', text: 'A' },
         {
@@ -120,8 +120,8 @@ describe('layoutDiagram', () => {
     expect(byId(nodes, 'fixe')).toMatchObject({ width: 300, height: 90 });
   });
 
-  it('range les formes d’un conteneur à l’intérieur, sous son titre', async () => {
-    const { nodes } = await layoutDiagram(
+  it('range les formes d’un conteneur à l’intérieur, sous son titre', () => {
+    const { nodes } = layoutDiagram(
       draft(
         [
           { id: 'zone', shape: 'container', text: 'Réseau local' },
@@ -147,8 +147,8 @@ describe('layoutDiagram', () => {
     expect(overlap(zone, byId(nodes, 'dehors'))).toBe(false);
   });
 
-  it('ne déplace rien quand toutes les formes sont placées, et complète les tailles', async () => {
-    const result = await layoutDiagram(
+  it('ne déplace rien quand toutes les formes sont placées, et complète les tailles', () => {
+    const result = layoutDiagram(
       draft(
         [
           { id: 'a', shape: 'rectangle', x: 15, y: 25, text: 'A' },
@@ -181,29 +181,47 @@ describe('layoutDiagram', () => {
     expect(result.edges[0].points).toEqual([{ x: 200, y: 100 }]);
   });
 
-  it('replace toutes les formes dès qu’une seule n’est pas placée, et oublie les coudes', async () => {
-    const result = await layoutDiagram(
+  it('garde les formes placées et pose les nouvelles dessous, sans toucher aux coudes', () => {
+    const result = layoutDiagram(
       draft(
         [
-          { id: 'a', shape: 'rectangle', x: 5000, y: 5000, text: 'A' },
-          { id: 'b', shape: 'rectangle', text: 'B' },
+          { id: 'a', shape: 'rectangle', x: 100, y: 50, text: 'A' },
+          {
+            id: 'b',
+            shape: 'rectangle',
+            x: 400,
+            y: 200,
+            width: 80,
+            height: 40,
+          },
+          { id: 'c', shape: 'rectangle', text: 'Nouvelle' },
+          { id: 'd', shape: 'ellipse', text: 'Autre' },
         ],
         [
           {
             id: 'ab',
             source: 'a',
             target: 'b',
-            points: [{ x: 5100, y: 5100 }],
+            routing: 'orthogonal',
+            points: [{ x: 300, y: 80 }],
           },
         ],
       ),
     );
 
-    expect(byId(result.nodes, 'a').x).toBeLessThan(1000);
-    expect(result.edges[0].points).toBeUndefined();
+    expect(byId(result.nodes, 'a')).toMatchObject({ x: 100, y: 50 });
+    expect(byId(result.nodes, 'b')).toMatchObject({ x: 400, y: 200 });
+    // Sous le bas du dessin (240), alignées sur sa gauche, l'une après l'autre.
+    expect(byId(result.nodes, 'c')).toMatchObject({ x: 100, y: 280 });
+    expect(byId(result.nodes, 'd').y).toBe(280);
+    expect(byId(result.nodes, 'd').x).toBeGreaterThan(
+      byId(result.nodes, 'c').x + byId(result.nodes, 'c').width,
+    );
+    expect(result.edges[0].points).toEqual([{ x: 300, y: 80 }]);
+    expect(validateDiagram(result)).toEqual([]);
   });
 
-  it('rend un schéma vide tel quel', async () => {
-    expect(await layoutDiagram(draft([]))).toEqual(draft([]));
+  it('rend un schéma vide tel quel', () => {
+    expect(layoutDiagram(draft([]))).toEqual(draft([]));
   });
 });

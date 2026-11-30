@@ -1,3 +1,5 @@
+import { Diagram } from '../../diagrams/diagram.js';
+import { diagramToMarkdown } from '../../diagrams/diagram-markdown.js';
 import { ContentNode } from './content-node.js';
 import {
   escapeText,
@@ -105,8 +107,7 @@ class BlockWriter {
       case 'figure':
         return [this.figure(block)];
       case 'diagram':
-        this.report('schéma (il ne s’écrit pas en Markdown)');
-        return [];
+        return this.diagram(block);
       case 'slideshow':
         return this.slideshow(block);
       case 'quiz':
@@ -117,6 +118,18 @@ class BlockWriter {
         this.report(`bloc « ${block.type} » inconnu`);
         return this.blocks(block.content);
     }
+  }
+
+  // Schéma : un bloc de code « schema », sa légende sur la ligne d'ouverture.
+  private diagram(block: ContentNode): string[] {
+    const inline = block.content ?? [];
+    if (inline.some((node) => (node.marks ?? []).length > 0)) {
+      this.report('mise en forme dans la légende d’un schéma');
+    }
+    return diagramToMarkdown(
+      block.attrs?.['diagram'] as Diagram,
+      plainText(block),
+    );
   }
 
   private inline(node: ContentNode, allowBreaks = true): string {

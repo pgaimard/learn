@@ -16,6 +16,7 @@ import {
 } from '../courses/content/content-schema.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { blockPlaceOf } from './block-place.js';
+import { diagramOperationOf } from './diagram-operation-input.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { UeService } from '../ue/ue.service.js';
 import {
@@ -291,6 +292,94 @@ const SEARCHED_TYPES = [
   ...BLOCK_TYPES.filter((type) => type !== 'heading'),
 ] as const;
 
+// Opération de edit_diagram : un objet à plat, dont les champs utiles dépendent de « op ».
+const diagramOperation = z.strictObject({
+  op: z
+    .enum([
+      'add_node',
+      'update_node',
+      'remove_node',
+      'add_edge',
+      'update_edge',
+      'remove_edge',
+    ])
+    .describe(
+      'Ajouter, changer ou retirer une forme (node) ou un lien (edge). « update » ne change que les champs donnés.',
+    ),
+  id: z
+    .string()
+    .optional()
+    .describe(
+      'Identifiant de la forme ou du lien visé (update, remove). Pour add : identifiant à donner, attribué s’il est absent.',
+    ),
+  shape: z
+    .string()
+    .optional()
+    .describe(
+      'Forme : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Requis pour add_node.',
+    ),
+  text: z.string().optional().describe('Texte de la forme.'),
+  x: z
+    .number()
+    .optional()
+    .describe('Abscisse du coin haut gauche, avec « y ».'),
+  y: z
+    .number()
+    .optional()
+    .describe('Ordonnée du coin haut gauche, avec « x ».'),
+  width: z
+    .number()
+    .optional()
+    .describe('Largeur ; estimée d’après le texte si absente.'),
+  height: z
+    .number()
+    .optional()
+    .describe('Hauteur ; estimée d’après le texte si absente.'),
+  parent: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Conteneur ou groupe qui porte la forme ; null pour l’en détacher.',
+    ),
+  source: z
+    .string()
+    .optional()
+    .describe('Forme de départ du lien. Requis pour add_edge.'),
+  target: z
+    .string()
+    .optional()
+    .describe('Forme d’arrivée du lien. Requis pour add_edge.'),
+  routing: z
+    .string()
+    .optional()
+    .describe('Tracé du lien : straight ou orthogonal.'),
+  startArrow: z
+    .string()
+    .optional()
+    .describe(
+      'Pointe au départ : none, arrow, open, triangle, diamond ou diamond-filled.',
+    ),
+  endArrow: z
+    .string()
+    .optional()
+    .describe('Pointe à l’arrivée, mêmes valeurs.'),
+  dashed: z.boolean().optional().describe('Trait pointillé.'),
+  label: z.string().optional().describe('Étiquette du lien.'),
+  color: z
+    .string()
+    .optional()
+    .describe('Couleur : neutral, teal, blue, amber, purple, pink ou green.'),
+  strokeWidth: z
+    .number()
+    .optional()
+    .describe('Épaisseur du trait : 1, 2 ou 3.'),
+  textSize: z
+    .string()
+    .optional()
+    .describe('Taille du texte : small, medium ou large.'),
+});
+
 const IMAGE_RULE =
   'Une image existante s’écrit avec l’adresse que la lecture a donnée.';
 
@@ -515,7 +604,7 @@ export class McpToolsService {
       {
         title: 'Format du contenu',
         description:
-          'Rend la référence du format : le Markdown d’un cours, d’une fiche et des exercices (encadrés, diaporamas, QCM, exercices, grilles à cocher, images), et les formats termes.json et commandes.json. À lire avant de rédiger ou de corriger un contenu.',
+          'Rend la référence du format : le Markdown d’un cours, d’une fiche et des exercices (encadrés, diaporamas, QCM, exercices, grilles à cocher, images, schémas), et les formats termes.json et commandes.json. À lire avant de rédiger ou de corriger un contenu.',
         annotations: READ_ONLY,
       },
       () =>
@@ -731,7 +820,7 @@ export class McpToolsService {
       'replace_block',
       {
         title: 'Remplacer un bloc',
-        description: `Remplace un seul bloc (paragraphe, liste, tableau, code, image, encadré) d’une section, ou de l’énoncé ou du corrigé d’un exercice, par le Markdown donné : pour corriger une coquille ou reprendre un passage sans réécrire le reste. Un titre, un QCM ou un exercice ne se remplacent pas ainsi. Ce que read_blocks signale comme perte pour ce bloc sera perdu. ${IMAGE_RULE} ${rules}`,
+        description: `Remplace un seul bloc (paragraphe, liste, tableau, code, image, schéma, encadré) d’une section, ou de l’énoncé ou du corrigé d’un exercice, par le Markdown donné : pour corriger une coquille ou reprendre un passage sans réécrire le reste. Un titre, un QCM ou un exercice ne se remplacent pas ainsi. Ce que read_blocks signale comme perte pour ce bloc sera perdu. ${IMAGE_RULE} ${rules}`,
         inputSchema: {
           ...place,
           block: rank.describe('Rang du bloc à remplacer.'),
@@ -816,6 +905,37 @@ export class McpToolsService {
             this.courseWriter.deleteBlock(
               { course, revision, ...blockPlaceOf(where) },
               { rank: block, fingerprint: read },
+            ),
+          asBlockPreview,
+        ),
+    );
+    server.registerTool(
+      'edit_diagram',
+      {
+        title: 'Retoucher un schéma',
+        description: `Retouche un schéma (bloc de type « diagram ») par opérations, sans le réécrire : ajouter, changer ou retirer une forme ou un lien. Sa légende et le reste du schéma ne sont pas touchés. Les opérations s’appliquent dans l’ordre, toutes ou aucune. Une forme ajoutée sans « x » ni « y » est posée sous le dessin, sans déplacer les autres ; une forme retirée emporte celles qu’elle porte et leurs liens. Le format des formes et des liens est décrit par read_content_format. Pour créer un schéma, écrire un bloc « schema » en Markdown avec insert_block ; pour le refaire en entier, replace_block. ${rules}`,
+        inputSchema: {
+          ...place,
+          block: rank.describe('Rang du schéma à retoucher.'),
+          fingerprint,
+          operations: z
+            .array(diagramOperation)
+            .min(1)
+            .max(200)
+            .describe('Opérations à appliquer, dans l’ordre.'),
+        },
+        annotations: REPLACING,
+      },
+      ({ course, revision, block, fingerprint: read, operations, ...where }) =>
+        this.run(
+          'edit_diagram',
+          () =>
+            this.courseWriter.editDiagram(
+              { course, revision, ...blockPlaceOf(where) },
+              { rank: block, fingerprint: read },
+              operations.map((operation, index) =>
+                diagramOperationOf(operation, index + 1),
+              ),
             ),
           asBlockPreview,
         ),
