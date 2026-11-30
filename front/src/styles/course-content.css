@@ -1262,3 +1262,20 @@
   padding-top: 0.75rem;
   border-top: 1px dashed var(--color-border);
 }
+
+/* Schéma en édition : le dessin se modifie dans l'éditeur de schémas, ouvert par ce bouton
+   ou par un double-clic. */
+.course-content .diagram-edit {
+  display: block;
+  margin: 0.375rem auto 0;
+}
+
+.course-content.is-editable .diagram-drawing {
+  cursor: pointer;
+}
+
+.course-content.is-editable
+  figure.diagram
+  figcaption:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: 'Légende du schéma';
+}

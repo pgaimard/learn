@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { Editor } from '@tiptap/core';
 import {
+  DIAGRAM_COMMAND,
   filterSlashCommands,
   IMAGE_COMMAND,
   SLIDESHOW_COMMAND,
@@ -25,6 +26,8 @@ export class SlashMenuState {
     private readonly pickImage: () => void,
     // Ouvre le choix des images d'un diaporama.
     private readonly pickSlideshow: () => void,
+    // Insère un schéma vide et ouvre l'éditeur de schémas.
+    private readonly insertDiagram: () => void,
     // Ouvre le choix d'un tableau à l'endroit du menu.
     private readonly pickTable: (place: { top: number; left: number }) => void,
     // Vrai dans l'éditeur des exercices d'un cours : le QCM et l'exercice y sont proposés.
@@ -69,6 +72,9 @@ export class SlashMenuState {
     }
     if (command === SLIDESHOW_COMMAND) {
       this.pickSlideshow();
+    }
+    if (command === DIAGRAM_COMMAND) {
+      this.insertDiagram();
     }
     if (command === TABLE_COMMAND) {
       this.pickTable({ top: trigger.top, left: trigger.left });

@@ -4,7 +4,11 @@ import { Diagram } from '../../schemas/diagram';
 // Schéma dessiné dans l'application, avec sa légende. La légende est le contenu modifiable
 // du bloc ; le dessin est porté par l'attribut « diagram », au format des schémas.
 
-const EMPTY_DIAGRAM: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
+export const EMPTY_DIAGRAM: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
+
+// Demande d'ouverture de l'éditeur de schémas, émise par le bloc en édition : elle porte
+// la position du bloc dans le document.
+export const DIAGRAM_EDIT_EVENT = 'diagramedit';
 
 function parseDiagram(text: string | null): Diagram {
   try {
@@ -17,6 +21,11 @@ function parseDiagram(text: string | null): Diagram {
 // Remplit la zone du dessin. La bibliothèque de dessin n'est chargée qu'ici, quand un
 // contenu porte un schéma ; le dessin rendu est du SVG construit par elle, jamais du HTML reçu.
 async function showDrawing(holder: HTMLElement, diagram: Diagram): Promise<void> {
+  if (diagram.nodes.length === 0) {
+    holder.textContent = 'Schéma vide';
+    holder.dataset['state'] = 'empty';
+    return;
+  }
   holder.dataset['state'] = 'loading';
   try {
     const { renderDiagram } = await import('../../schemas/diagram-renderer');
@@ -54,7 +63,7 @@ export const DiagramBlock = Node.create({
   },
 
   addNodeView() {
-    return ({ node, editor }) => {
+    return ({ node, editor, getPos }) => {
       const dom = document.createElement('figure');
       dom.className = 'diagram';
       const holder = document.createElement('div');
@@ -67,6 +76,21 @@ export const DiagramBlock = Node.create({
       }
       const contentDOM = document.createElement('figcaption');
       dom.append(holder, contentDOM);
+      if (editor.isEditable) {
+        const requestEdit = (): void => {
+          dom.dispatchEvent(
+            new CustomEvent(DIAGRAM_EDIT_EVENT, { bubbles: true, detail: getPos() }),
+          );
+        };
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button diagram-edit';
+        button.contentEditable = 'false';
+        button.textContent = 'Modifier le schéma';
+        button.addEventListener('click', requestEdit);
+        holder.addEventListener('dblclick', requestEdit);
+        dom.insertBefore(button, contentDOM);
+      }
       let shown: unknown = node.attrs['diagram'];
       void showDrawing(holder, shown as Diagram);
 

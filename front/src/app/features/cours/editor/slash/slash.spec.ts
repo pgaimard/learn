@@ -8,16 +8,19 @@ describe('menu « / »', () => {
   let state: SlashMenuState;
   let imagePicks: number;
   let slideshowPicks: number;
+  let diagramInserts: number;
   let tablePicks: { top: number; left: number }[];
 
   beforeEach(() => {
     imagePicks = 0;
     slideshowPicks = 0;
+    diagramInserts = 0;
     tablePicks = [];
     state = new SlashMenuState(
       () => editor,
       () => imagePicks++,
       () => slideshowPicks++,
+      () => diagramInserts++,
       (place) => tablePicks.push(place),
     );
     editor = new Editor({
@@ -302,6 +305,15 @@ describe('menu « / »', () => {
       state.pick(labels().indexOf('Séparateur'));
 
       expect(blocks()).toContain('horizontalRule:');
+    });
+
+    it('retire le « /mot » et demande un schéma neuf', () => {
+      type('/schéma');
+
+      press('Enter');
+
+      expect(diagramInserts).toBe(1);
+      expect(imagePicks).toBe(0);
     });
 
     it('ouvre le choix d’un fichier pour une image', () => {

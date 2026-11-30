@@ -14,6 +14,7 @@ import { ContentNode } from '../content/content-node';
 import { GridShape, insertCheckGrid } from '../content/check-grid';
 import { CourseContent } from '../content/course-content';
 import { CourseOutline } from '../content/course-outline';
+import { DiagramEditor } from '../../schemas/diagram-editor';
 import { BlockMenu } from './blocks/block-menu';
 import { CodeBlockBar } from './code/code-block-bar';
 import { EditorToolbar } from './editor-toolbar';
@@ -33,6 +34,7 @@ import { TablePicker } from './tables/table-picker';
     CodeBlockBar,
     CourseContent,
     CourseOutline,
+    DiagramEditor,
     EditorToolbar,
     SelectionBar,
     SlashMenu,

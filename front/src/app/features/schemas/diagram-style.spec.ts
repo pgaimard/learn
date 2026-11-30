@@ -1,5 +1,5 @@
 import { DiagramEdge, DiagramNode } from './diagram';
-import { edgeStyle, nodeStyle } from './diagram-style';
+import { edgeFields, edgeStyle, nodeFields, nodeStyle } from './diagram-style';
 
 function node(extra: Partial<DiagramNode> = {}): DiagramNode {
   return { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 100, height: 50, ...extra };
@@ -64,5 +64,50 @@ describe('edgeStyle', () => {
       startArrow: 'classic',
       endArrow: 'none',
     });
+  });
+});
+
+describe('nodeFields et edgeFields', () => {
+  it('relisent ce que nodeStyle a écrit, sans les valeurs par défaut', () => {
+    expect(nodeFields(nodeStyle(node()))).toEqual({ shape: 'rectangle' });
+    expect(
+      nodeFields(
+        nodeStyle(node({ shape: 'note', color: 'green', strokeWidth: 2, textSize: 'small' })),
+      ),
+    ).toEqual({ shape: 'note', color: 'green', strokeWidth: 2, textSize: 'small' });
+  });
+
+  it('relisent la couleur d’un texte libre, portée par ses lettres', () => {
+    expect(nodeFields(nodeStyle(node({ shape: 'text', color: 'pink' })))).toEqual({
+      shape: 'text',
+      color: 'pink',
+    });
+  });
+
+  it('relisent ce que edgeStyle a écrit, sans les valeurs par défaut', () => {
+    expect(edgeFields(edgeStyle(edge()))).toEqual({});
+    expect(
+      edgeFields(
+        edgeStyle(
+          edge({
+            routing: 'orthogonal',
+            dashed: true,
+            startArrow: true,
+            endArrow: false,
+            color: 'teal',
+          }),
+        ),
+      ),
+    ).toEqual({
+      routing: 'orthogonal',
+      dashed: true,
+      startArrow: true,
+      endArrow: false,
+      color: 'teal',
+    });
+  });
+
+  it('lisent comme un lien par défaut un lien tracé sans style', () => {
+    expect(edgeFields({})).toEqual({});
   });
 });

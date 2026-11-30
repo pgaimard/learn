@@ -1,0 +1,97 @@
+<!-- (cancel) : fermeture par Échap, qui garde le schéma comme le bouton « Terminer ». -->
+<dialog #dialog class="workspace" aria-labelledby="diagram-editor-title" (cancel)="finish($event)">
+  <header class="workspace-header">
+    <span class="kind">Schéma</span>
+    <h2 id="diagram-editor-title">{{ heading() || 'Sans légende' }}</h2>
+    <div class="tools" role="toolbar" aria-label="Outils du schéma">
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        title="Annuler (Ctrl+Z)"
+        aria-label="Annuler"
+        [disabled]="!canUndo()"
+        (click)="undo()"
+      >
+        <app-icon name="undo" [size]="15" />
+      </button>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        title="Rétablir (Ctrl+Maj+Z)"
+        aria-label="Rétablir"
+        [disabled]="!canRedo()"
+        (click)="redo()"
+      >
+        <app-icon name="redo" [size]="15" />
+      </button>
+      <span class="separator" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        title="Réduire"
+        aria-label="Réduire"
+        (click)="zoomOut()"
+      >
+        <app-icon name="zoom-out" [size]="15" />
+      </button>
+      <span class="zoom" aria-live="polite">{{ zoomPercent() }} %</span>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        title="Agrandir"
+        aria-label="Agrandir"
+        (click)="zoomIn()"
+      >
+        <app-icon name="zoom-in" [size]="15" />
+      </button>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        title="Ajuster à l’écran"
+        aria-label="Ajuster à l’écran"
+        (click)="fit()"
+      >
+        <app-icon name="fit" [size]="15" />
+      </button>
+    </div>
+    <button type="button" class="button button-primary" (click)="finish()">Terminer</button>
+  </header>
+  <div class="work">
+    <div class="palette" role="toolbar" aria-label="Formes" aria-orientation="vertical">
+      @for (entry of palette; track entry.shape) {
+        <button
+          type="button"
+          class="button button-icon button-ghost"
+          [title]="entry.label"
+          [attr.aria-label]="'Ajouter : ' + entry.label"
+          (click)="add(entry)"
+        >
+          <app-icon [name]="entry.icon" [size]="18" />
+        </button>
+      }
+      <span class="palette-separator" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        [class.is-active]="isLinking()"
+        title="Lien : glisser d’une forme à une autre (Échap pour quitter)"
+        aria-label="Outil Lien"
+        [attr.aria-pressed]="isLinking()"
+        (click)="toggleLinking()"
+      >
+        <app-icon name="connector" [size]="18" />
+      </button>
+    </div>
+    <div
+      #canvas
+      class="canvas"
+      [class.is-linking]="isLinking()"
+      tabindex="0"
+      aria-label="Zone de dessin"
+    ></div>
+  </div>
+  <p class="hint">
+    Double-clic : écrire dans une forme ou sur un lien. Outil Lien : glisser d’une forme à une
+    autre. Suppr : supprimer la sélection. Clic droit maintenu : déplacer la zone.
+  </p>
+</dialog>

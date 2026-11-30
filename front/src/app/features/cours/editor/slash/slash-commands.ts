@@ -19,7 +19,8 @@ export interface SlashCommand {
   // Bloc réservé aux exercices d'un cours : proposé seulement dans leur éditeur.
   exercisesOnly?: true;
   // Transforme le paragraphe courant ou insère le bloc ; absent pour l'image, qui passe
-  // par le choix d'un fichier, et pour le tableau, qui passe par le choix de sa taille.
+  // par le choix d'un fichier, pour le tableau, qui passe par le choix de sa taille, et
+  // pour le schéma, qui s'ouvre dans son éditeur.
   apply?: (chain: Chain) => Chain;
 }
 
@@ -46,6 +47,14 @@ export const SLIDESHOW_COMMAND: SlashCommand = {
   group: 'Blocs',
   icon: 'slides',
   keywords: ['etapes', 'images', 'deroulement', 'animation'],
+};
+
+// Schéma : il s'insère vide et s'ouvre aussitôt dans l'éditeur de schémas.
+export const DIAGRAM_COMMAND: SlashCommand = {
+  label: 'Schéma',
+  group: 'Blocs',
+  icon: 'diagram',
+  keywords: ['schema', 'diagramme', 'dessin', 'figure'],
 };
 
 // Tableau : il passe par le choix de sa taille et de ses en-têtes.
@@ -130,6 +139,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     apply: (chain) => chain.setHorizontalRule(),
   },
   IMAGE_COMMAND,
+  DIAGRAM_COMMAND,
   SLIDESHOW_COMMAND,
   {
     label: 'QCM',
