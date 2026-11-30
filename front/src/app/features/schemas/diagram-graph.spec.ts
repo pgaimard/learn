@@ -35,13 +35,14 @@ describe('readDiagram', () => {
             }
           : node,
       ),
-      // Tracé droit et flèche à l'arrivée sont les valeurs par défaut : ils ne s'écrivent pas.
+      // Tracé droit, flèche pleine à l'arrivée et aucune pointe au départ sont les valeurs
+      // par défaut : ils ne s'écrivent pas.
       edges: diagram.edges.map((edge) => {
         const { routing, endArrow, ...rest } = edge;
         return {
           ...rest,
           ...(routing === 'orthogonal' ? { routing } : {}),
-          ...(endArrow === false ? { endArrow } : {}),
+          ...(endArrow && endArrow !== 'arrow' ? { endArrow } : {}),
         };
       }),
     };

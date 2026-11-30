@@ -1,5 +1,5 @@
 import { Cell, Graph } from '@maxgraph/core';
-import { DiagramColor, DiagramEdge, TextSize } from './diagram';
+import { ArrowKind, DiagramColor, DiagramEdge, TextSize } from './diagram';
 import { edgeFields, edgeStyle, GROUP_SHAPE, nodeFields, nodeStyle } from './diagram-style';
 
 // Style de la sélection dans l'éditeur de schémas : ce que la barre de styles montre, et ce
@@ -11,8 +11,8 @@ export interface StyleChange {
   strokeWidth?: 1 | 2 | 3;
   textSize?: TextSize;
   routing?: 'straight' | 'orthogonal';
-  startArrow?: boolean;
-  endArrow?: boolean;
+  startArrow?: ArrowKind;
+  endArrow?: ArrowKind;
   dashed?: boolean;
 }
 
@@ -38,8 +38,8 @@ function linkStyle(edge: Cell): NonNullable<SelectionStyle['link']> {
   const fields = edgeFields(edge.getStyle());
   return {
     routing: fields.routing ?? 'straight',
-    startArrow: fields.startArrow ?? false,
-    endArrow: fields.endArrow ?? true,
+    startArrow: fields.startArrow ?? 'none',
+    endArrow: fields.endArrow ?? 'arrow',
     dashed: fields.dashed ?? false,
   };
 }

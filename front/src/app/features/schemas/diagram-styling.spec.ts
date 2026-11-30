@@ -68,8 +68,8 @@ describe('styles de la sélection', () => {
 
     expect(selectionStyle(graph)?.link).toEqual({
       routing: 'orthogonal',
-      startArrow: false,
-      endArrow: true,
+      startArrow: 'none',
+      endArrow: 'arrow',
       dashed: false,
     });
   });
@@ -109,14 +109,18 @@ describe('styles de la sélection', () => {
     expect(selectionStyle(graph)?.color).toBe('amber');
   });
 
-  it('règle les flèches et le pointillé d’un lien', () => {
+  it('règle les pointes et le pointillé d’un lien', () => {
     select('lien');
 
-    applyStyle(graph, { startArrow: true });
-    applyStyle(graph, { endArrow: false });
+    applyStyle(graph, { startArrow: 'diamond-filled' });
+    applyStyle(graph, { endArrow: 'triangle' });
     applyStyle(graph, { dashed: true });
 
-    expect(edge()).toMatchObject({ startArrow: true, endArrow: false, dashed: true });
+    expect(edge()).toMatchObject({
+      startArrow: 'diamond-filled',
+      endArrow: 'triangle',
+      dashed: true,
+    });
     expect(edge().points).toEqual([{ x: 150, y: 60 }]);
   });
 

@@ -1,5 +1,5 @@
 import type { CellStyle } from '@maxgraph/core';
-import { DiagramColor, DiagramEdge, DiagramNode, NodeShape, TextSize } from './diagram';
+import { ArrowKind, DiagramColor, DiagramEdge, DiagramNode, NodeShape, TextSize } from './diagram';
 
 // Traduit le style d'une forme ou d'un lien entre le format des schémas et celui de la
 // bibliothèque de dessin, dans les deux sens. Les couleurs sont des variables de la feuille
@@ -15,10 +15,9 @@ export const CONTAINER_TITLE_HEIGHT = 26;
 const FONT_FAMILY = 'IBM Plex Sans, system-ui, sans-serif';
 const TEXT_COLOR = 'var(--color-text)';
 const SURFACE = 'var(--color-surface)';
-// Tracé coudé dont chaque segment se déplace à la souris.
-const ORTHOGONAL = 'segmentEdgeStyle';
-// Tracé coudé calculé seul, sans segment à déplacer : celui des premiers schémas.
-const ROUTED = 'orthogonalEdgeStyle';
+// Tracé coudé : la bibliothèque part du milieu des côtés et fait le moins de coudes
+// possible ; dès qu'un segment est déplacé à la souris, elle suit les coudes posés.
+export const ORTHOGONAL = 'orthogonalEdgeStyle';
 const FONT_SIZES: Record<TextSize, number> = { small: 11, medium: 13, large: 16 };
 
 interface Tones {
@@ -77,6 +76,50 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [GROUP_SHAPE]: 'group',
 };
 
+// Pointe de la bibliothèque pour chaque pointe du format : son nom, si elle est pleine, sa taille.
+interface Marker {
+  name: string;
+  filled: boolean;
+  size: number;
+}
+
+const MARKERS: Record<Exclude<ArrowKind, 'none'>, Marker> = {
+  arrow: { name: 'classic', filled: true, size: 6 },
+  open: { name: 'open', filled: false, size: 8 },
+  triangle: { name: 'block', filled: false, size: 10 },
+  diamond: { name: 'diamond', filled: false, size: 10 },
+  'diamond-filled': { name: 'diamond', filled: true, size: 10 },
+};
+
+export const ARROW_KINDS: ArrowKind[] = ['none', ...(Object.keys(MARKERS) as ArrowKind[])];
+
+function markerStyle(end: 'start' | 'end', kind: ArrowKind): CellStyle {
+  if (kind === 'none') {
+    return { [`${end}Arrow`]: 'none' };
+  }
+  const marker = MARKERS[kind];
+  return {
+    [`${end}Arrow`]: marker.name,
+    [`${end}Fill`]: marker.filled,
+    [`${end}Size`]: marker.size,
+  };
+}
+
+// Pointe du format pour une pointe de la bibliothèque ; null quand le style n'en dit rien.
+function arrowKind(name: unknown, filled: unknown): ArrowKind | null {
+  if (name === 'none') {
+    return 'none';
+  }
+  const kinds = Object.keys(MARKERS) as Exclude<ArrowKind, 'none'>[];
+  return (
+    kinds.find(
+      (kind) => MARKERS[kind].name === name && MARKERS[kind].filled === (filled !== false),
+    ) ??
+    kinds.find((kind) => MARKERS[kind].name === name) ??
+    null
+  );
+}
+
 function textStyle(size: TextSize | undefined, color = TEXT_COLOR): CellStyle {
   return { fontFamily: FONT_FAMILY, fontColor: color, fontSize: FONT_SIZES[size ?? 'medium'] };
 }
@@ -100,8 +143,8 @@ export function edgeStyle(edge: Partial<DiagramEdge>): CellStyle {
     strokeColor: TONES[edge.color ?? 'neutral'].stroke,
     strokeWidth: edge.strokeWidth ?? 1,
     labelBackgroundColor: SURFACE,
-    startArrow: edge.startArrow === true ? 'classic' : 'none',
-    endArrow: edge.endArrow === false ? 'none' : 'classic',
+    ...markerStyle('start', edge.startArrow ?? 'none'),
+    ...markerStyle('end', edge.endArrow ?? 'arrow'),
     dashed: edge.dashed === true,
     ...(edge.routing === 'orthogonal' ? { edgeStyle: ORTHOGONAL } : {}),
   };
@@ -137,12 +180,13 @@ type EdgeFields = Pick<DiagramEdge, 'routing' | 'startArrow' | 'endArrow' | 'das
 
 // Tracé et style d'un lien, relus dans le style que lui a donné edgeStyle.
 export function edgeFields(style: CellStyle): EdgeFields {
+  const start = arrowKind(style.startArrow, style.startFill) ?? 'none';
+  // Un lien tracé sans style prend la flèche par défaut de la bibliothèque.
+  const end = arrowKind(style.endArrow, style.endFill) ?? 'arrow';
   return {
-    ...(style.edgeStyle === ORTHOGONAL || style.edgeStyle === ROUTED
-      ? { routing: 'orthogonal' as const }
-      : {}),
-    ...(style.startArrow === 'classic' ? { startArrow: true } : {}),
-    ...(style.endArrow === 'none' ? { endArrow: false } : {}),
+    ...(style.edgeStyle === ORTHOGONAL ? { routing: 'orthogonal' as const } : {}),
+    ...(start === 'none' ? {} : { startArrow: start }),
+    ...(end === 'arrow' ? {} : { endArrow: end }),
     ...(style.dashed === true ? { dashed: true } : {}),
     ...styleFields(style, style.strokeColor),
   };

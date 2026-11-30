@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { Dropdown, DropdownOption } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
-import { DiagramColor, TextSize } from './diagram';
-import { colorTones, DIAGRAM_COLORS } from './diagram-style';
+import { ArrowKind, DiagramColor, TextSize } from './diagram';
+import { ARROW_KINDS, colorTones, DIAGRAM_COLORS } from './diagram-style';
 import { SelectionStyle, StyleChange } from './diagram-styling';
 
 const COLOR_LABELS: Record<DiagramColor, string> = {
@@ -14,6 +15,20 @@ const COLOR_LABELS: Record<DiagramColor, string> = {
   green: 'Vert',
 };
 
+const ARROW_LABELS: Record<ArrowKind, string> = {
+  none: 'Sans pointe',
+  arrow: 'Flèche pleine',
+  open: 'Flèche ouverte',
+  triangle: 'Triangle vide',
+  diamond: 'Losange vide',
+  'diamond-filled': 'Losange plein',
+};
+
+const ARROWS: DropdownOption[] = ARROW_KINDS.map((kind) => ({
+  value: kind,
+  label: ARROW_LABELS[kind],
+}));
+
 const TEXT_SIZES: { size: TextSize; label: string }[] = [
   { size: 'small', label: 'Petit texte' },
   { size: 'medium', label: 'Texte moyen' },
@@ -24,7 +39,7 @@ const TEXT_SIZES: { size: TextSize; label: string }[] = [
 // chaque réglage. Sans sélection, ses réglages sont inactifs.
 @Component({
   selector: 'app-diagram-style-bar',
-  imports: [Icon],
+  imports: [Dropdown, Icon],
   templateUrl: './diagram-style-bar.html',
   styleUrl: './diagram-style-bar.css',
   host: { role: 'toolbar', 'aria-label': 'Style de la sélection' },
@@ -42,4 +57,10 @@ export class DiagramStyleBar {
   }));
   protected readonly widths = [1, 2, 3] as const;
   protected readonly textSizes = TEXT_SIZES;
+  protected readonly arrows = ARROWS;
+
+  // La liste ne propose que des pointes du format.
+  protected arrow(value: string): ArrowKind {
+    return value as ArrowKind;
+  }
 }

@@ -1,0 +1,95 @@
+import { Graph } from '@maxgraph/core';
+import { Diagram } from './diagram';
+import { anchorPoint, facingSide } from './diagram-anchors';
+import { createGraph, drawDiagram } from './diagram-graph';
+
+const SHAPE = { x: 100, y: 100, width: 120, height: 60 };
+
+function box(x: number, y: number): typeof SHAPE {
+  return { x, y, width: 120, height: 60 };
+}
+
+describe('facingSide', () => {
+  it('donne le côté tourné vers la cible', () => {
+    expect(facingSide(SHAPE, box(400, 100))).toBe('right');
+    expect(facingSide(SHAPE, box(-300, 120))).toBe('left');
+    expect(facingSide(SHAPE, box(100, 400))).toBe('bottom');
+    expect(facingSide(SHAPE, box(120, -200))).toBe('top');
+  });
+
+  it('part du bas d’une forme large vers une cible placée dessous, même décalée', () => {
+    const wide = { x: 0, y: 0, width: 600, height: 60 };
+
+    expect(facingSide(wide, box(400, 200))).toBe('bottom');
+  });
+});
+
+describe('anchorPoint', () => {
+  it('centre un lien seul sur son côté', () => {
+    expect(anchorPoint('right', 0, 1)).toEqual({ x: 1, y: 0.5 });
+    expect(anchorPoint('top', 0, 1)).toEqual({ x: 0.5, y: 0 });
+  });
+
+  it('répartit plusieurs liens à intervalles égaux sur le côté', () => {
+    expect([0, 1, 2].map((rank) => anchorPoint('left', rank, 3).y)).toEqual([0.25, 0.5, 0.75]);
+    expect([0, 1].map((rank) => anchorPoint('bottom', rank, 2).x)).toEqual([1 / 3, 2 / 3]);
+  });
+});
+
+describe('points d’attache des liens coudés', () => {
+  let container: HTMLElement;
+  let graph: Graph;
+
+  const diagram: Diagram = {
+    version: 1,
+    mode: 'free',
+    nodes: [
+      { id: 'a', shape: 'rectangle', x: 0, y: 150, width: 120, height: 60 },
+      { id: 'haut', shape: 'rectangle', x: 320, y: 0, width: 120, height: 60 },
+      { id: 'bas', shape: 'rectangle', x: 320, y: 300, width: 120, height: 60 },
+      { id: 'dessous', shape: 'rectangle', x: 0, y: 400, width: 120, height: 60 },
+    ],
+    edges: [
+      // Déclaré avant le lien vers le haut : l'ordre du schéma ne décide pas du rang.
+      { id: 'vers-bas', source: 'a', target: 'bas', routing: 'orthogonal' },
+      { id: 'vers-haut', source: 'a', target: 'haut', routing: 'orthogonal' },
+      { id: 'vers-dessous', source: 'a', target: 'dessous', routing: 'orthogonal' },
+      { id: 'droit', source: 'a', target: 'haut' },
+    ],
+  };
+
+  function start(id: string): { x: number; y: number } {
+    const cell = graph.getDataModel().getCell(id);
+    const point = cell ? graph.getView().getState(cell)?.absolutePoints.at(0) : null;
+    if (!point) {
+      throw new Error(`Lien non tracé : ${id}`);
+    }
+    return { x: Math.round(point.x), y: Math.round(point.y) };
+  }
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+    graph = createGraph(container);
+    drawDiagram(graph, diagram);
+  });
+
+  afterEach(() => {
+    graph.destroy();
+    container.remove();
+  });
+
+  it('partage le côté entre deux liens, rangés selon leur destination', () => {
+    expect(start('vers-haut')).toEqual({ x: 120, y: 170 });
+    expect(start('vers-bas')).toEqual({ x: 120, y: 190 });
+  });
+
+  it('laisse au milieu du côté le lien qui y est seul', () => {
+    expect(start('vers-dessous')).toEqual({ x: 60, y: 210 });
+  });
+
+  it('ne compte pas un lien droit parmi les liens coudés du côté', () => {
+    expect(start('droit')).not.toEqual({ x: 120, y: 180 });
+    expect(start('vers-haut').y + start('vers-bas').y).toBe(360);
+  });
+});

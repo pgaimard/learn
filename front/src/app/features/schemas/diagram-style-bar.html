@@ -72,26 +72,22 @@
       <app-icon name="link-elbow" [size]="15" />
     </button>
     <span class="separator" aria-hidden="true"></span>
-    <button
-      type="button"
-      class="button button-icon button-ghost"
-      title="Flèche au départ"
-      aria-label="Flèche au départ"
-      [attr.aria-pressed]="link.startArrow"
-      (click)="changed.emit({ startArrow: !link.startArrow })"
-    >
-      <app-icon name="arrow-left" [size]="15" />
-    </button>
-    <button
-      type="button"
-      class="button button-icon button-ghost"
-      title="Flèche à l’arrivée"
-      aria-label="Flèche à l’arrivée"
-      [attr.aria-pressed]="link.endArrow"
-      (click)="changed.emit({ endArrow: !link.endArrow })"
-    >
-      <app-icon name="arrow-right" [size]="15" />
-    </button>
+    <app-dropdown
+      compact
+      label="Pointe au départ"
+      title="Pointe au départ"
+      [options]="arrows"
+      [value]="link.startArrow"
+      (valueChange)="changed.emit({ startArrow: arrow($event) })"
+    />
+    <app-dropdown
+      compact
+      label="Pointe à l’arrivée"
+      title="Pointe à l’arrivée"
+      [options]="arrows"
+      [value]="link.endArrow"
+      (valueChange)="changed.emit({ endArrow: arrow($event) })"
+    />
     <button
       type="button"
       class="button button-icon button-ghost"

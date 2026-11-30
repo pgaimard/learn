@@ -1,4 +1,5 @@
 import {
+  ARROW_KINDS,
   Diagram,
   DIAGRAM_COLORS,
   DIAGRAM_MODES,
@@ -95,8 +96,8 @@ const EDGE_FIELDS: Record<string, Field> = {
   source: { check: isId, required: true },
   target: { check: isId, required: true },
   routing: { check: isOneOf(EDGE_ROUTINGS) },
-  startArrow: { check: isBoolean },
-  endArrow: { check: isBoolean },
+  startArrow: { check: isOneOf(ARROW_KINDS) },
+  endArrow: { check: isOneOf(ARROW_KINDS) },
   dashed: { check: isBoolean },
   label: { check: isTextUpTo(MAX_EDGE_LABEL) },
   points: { check: isPoints },

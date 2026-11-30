@@ -9,6 +9,7 @@ import {
   ShapeRegistry,
 } from '@maxgraph/core';
 import { Diagram, DiagramEdge, DiagramNode, DiagramPoint } from './diagram';
+import { spreadAnchors } from './diagram-anchors';
 import {
   edgeFields,
   edgeStyle,
@@ -63,6 +64,7 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   const stylesheet = graph.getStylesheet();
   Object.assign(stylesheet.getDefaultVertexStyle(), nodeStyle({ shape: 'rectangle' }));
   Object.assign(stylesheet.getDefaultEdgeStyle(), edgeStyle({}));
+  spreadAnchors(graph);
   return graph;
 }
 
