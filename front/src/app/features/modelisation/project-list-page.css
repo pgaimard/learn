@@ -1,0 +1,53 @@
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18.75rem, 1fr));
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.project-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.project-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.project h2 {
+  /* Aligne le nom sur les boutons de la carte. */
+  padding-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.project-description {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.archived {
+  margin-top: 1.75rem;
+}
+
+.archived-title {
+  margin-bottom: 0.625rem;
+}
