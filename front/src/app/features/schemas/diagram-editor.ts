@@ -218,6 +218,15 @@ export class DiagramEditor {
     // Maj + clic ajoute une forme à la sélection ou l'en retire, comme Ctrl ou Cmd + clic.
     const isToggle = graph.isToggleEvent.bind(graph);
     graph.isToggleEvent = (event: MouseEvent) => event.shiftKey || isToggle(event);
+    // Option (Alt) tenue pendant un glisser, avec ou sans Cmd : la sélection est dupliquée
+    // et c'est la copie qui se déplace. La touche ne coupe plus l'aimantation à la grille.
+    graph.isCloneEvent = (event: MouseEvent) => event.altKey;
+    graph.isGridEnabledEvent = () => true;
+    // Sans cela, Option lancerait une sélection au lasso même au-dessus d'une forme.
+    const lasso = graph.getPlugin<RubberBandHandler>('RubberBandHandler');
+    if (lasso) {
+      lasso.isForceRubberbandEvent = () => false;
+    }
     graph.setAllowDanglingEdges(false);
     graph.setDisconnectOnMove(false);
     // Une forme déposée sur un conteneur y entre.
