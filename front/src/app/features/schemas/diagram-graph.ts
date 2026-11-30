@@ -1,9 +1,11 @@
 import {
   AbstractCanvas2D,
   Cell,
+  CylinderShape,
   Graph,
   GraphPluginConstructor,
   Point,
+  Rectangle,
   RectangleShape,
   Shape,
   ShapeRegistry,
@@ -46,6 +48,21 @@ class NoteShape extends Shape {
   }
 }
 
+// Part de la hauteur du couvercle sous laquelle commence le tube, là où passe son bord avant.
+const CYLINDER_LID = 1.75;
+
+// Cylindre dont le texte est centré dans le tube, sous le couvercle, et non dans toute la
+// hauteur de la forme, où il toucherait l'ovale du haut.
+class TubeShape extends CylinderShape {
+  override getLabelMargins(rect: Rectangle | null): Rectangle | null {
+    if (!rect) {
+      return null;
+    }
+    const lid = this.getCylinderSize(rect.x, rect.y, rect.width, rect.height);
+    return new Rectangle(0, CYLINDER_LID * lid, 0, 0);
+  }
+}
+
 // Texte libre et groupe : des rectangles sans fond ni bord, inscrits sous leur propre nom
 // pour être reconnus à la relecture.
 class TextShape extends RectangleShape {}
@@ -56,6 +73,9 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   ShapeRegistry.add(TEXT_SHAPE, TextShape);
   ShapeRegistry.add(GROUP_SHAPE, GroupShape);
   const graph = new Graph(container, undefined, plugins);
+  // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
+  // remplace son cylindre.
+  ShapeRegistry.add('cylinder', TubeShape);
   // Pas d'icône de repli sur les conteneurs et les groupes.
   graph.options.foldingEnabled = false;
   // Une forme ou un lien créés sans style prennent celui du format par défaut.
