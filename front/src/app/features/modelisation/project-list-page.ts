@@ -6,6 +6,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
@@ -15,7 +16,7 @@ import { Project, ProjectInput, ProjectService } from './project.service';
 
 @Component({
   selector: 'app-project-list-page',
-  imports: [Icon, Modal, ProjectForm],
+  imports: [Icon, Modal, ProjectForm, RouterLink],
   templateUrl: './project-list-page.html',
   styleUrl: './project-list-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

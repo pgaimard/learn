@@ -1,0 +1,83 @@
+@if (note(); as note) {
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/modelisation">Modélisation</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/modelisation', note.project.id]">{{ note.project.name }}</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/modelisation', note.project.id, 'documents', note.id]">{{ note.title }}</a>
+    <span aria-hidden="true">/</span>
+    <span>Édition</span>
+  </nav>
+
+  <div class="edit">
+    <div class="field">
+      <label for="note-title">Titre</label>
+      <input
+        id="note-title"
+        type="text"
+        [formControl]="noteTitle"
+        (input)="markDirty()"
+        [attr.aria-invalid]="isTitleInvalid()"
+        [attr.aria-describedby]="isTitleInvalid() ? 'note-title-error' : null"
+      />
+      @if (isTitleInvalid()) {
+        <p id="note-title-error" class="field-error">
+          Le titre est requis (200 caractères au plus).
+        </p>
+      }
+    </div>
+
+    <app-content-editor
+      [content]="note.content"
+      label="Document"
+      (edited)="markDirty()"
+      (imageAdded)="refuseImage()"
+    >
+      <ng-container editorDocument>
+        <span class="document-title">{{ noteTitle.value }}</span>
+      </ng-container>
+      <div editorActions class="actions">
+        <p class="status" aria-live="polite">
+          @if (isSaving()) {
+            Enregistrement…
+          }
+        </p>
+        <a class="button" [routerLink]="['/modelisation', note.project.id, 'documents', note.id]"
+          >Terminer</a
+        >
+        <button
+          type="button"
+          class="button button-primary"
+          [disabled]="isSaving() || !isDirty()"
+          (click)="save()"
+        >
+          Enregistrer <span class="kbd save-key" aria-hidden="true">{{ saveKey }}</span>
+        </button>
+        <button
+          type="button"
+          class="button button-icon button-ghost"
+          aria-label="Supprimer le document"
+          title="Supprimer le document"
+          (click)="remove()"
+        >
+          <app-icon name="trash" [size]="15" />
+        </button>
+      </div>
+
+      <div role="alert">
+        @for (error of errors(); track error) {
+          <p class="form-error">{{ error }}</p>
+        }
+      </div>
+    </app-content-editor>
+  </div>
+} @else {
+  <div role="alert">
+    @for (error of errors(); track error) {
+      <p class="form-error">{{ error }}</p>
+    }
+  </div>
+  @if (errors().length === 0) {
+    <p>Chargement…</p>
+  }
+}

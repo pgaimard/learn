@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
@@ -35,6 +36,7 @@ describe('ProjectListPage', () => {
     service.list.mockReturnValue(of(projects));
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: DialogService, useValue: dialog },
         { provide: ProjectService, useValue: service },
       ],
