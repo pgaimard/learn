@@ -1,0 +1,90 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Diagram } from './diagram';
+import { DiagramEditor } from './diagram-editor';
+
+const DIAGRAM: Diagram = {
+  version: 1,
+  mode: 'free',
+  nodes: [
+    { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 100, height: 50, text: 'Client' },
+    { id: 'b', shape: 'ellipse', x: 200, y: 0, width: 100, height: 50, color: 'blue' },
+  ],
+  edges: [{ id: 'lien', source: 'a', target: 'b', label: 'appelle' }],
+};
+
+describe('DiagramEditor', () => {
+  let fixture: ComponentFixture<DiagramEditor>;
+  let closed: Diagram[];
+
+  function button(label: string): HTMLButtonElement {
+    const found = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      `button[aria-label="${label}"]`,
+    );
+    if (!found) {
+      throw new Error(`Bouton introuvable : ${label}`);
+    }
+    return found;
+  }
+
+  function finish(): Diagram {
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('button');
+    [...buttons].find((entry) => entry.textContent.trim() === 'Terminer')?.click();
+    return closed[closed.length - 1];
+  }
+
+  beforeEach(async () => {
+    closed = [];
+    fixture = TestBed.createComponent(DiagramEditor);
+    fixture.componentRef.setInput('diagram', DIAGRAM);
+    fixture.componentInstance.closed.subscribe((diagram) => closed.push(diagram));
+    await fixture.whenStable();
+  });
+
+  it('rend le schéma reçu tel quel quand rien n’a été touché', () => {
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
+  it('ajoute la forme choisie dans la palette', () => {
+    button('Ajouter : Losange').click();
+
+    const diagram = finish();
+
+    expect(diagram.nodes).toHaveLength(3);
+    expect(diagram.nodes[2]).toMatchObject({ shape: 'diamond', width: 120, height: 80 });
+    expect(diagram.nodes[2].id).toMatch(/^[A-Za-z0-9_-]{1,40}$/);
+  });
+
+  it('annule puis rétablit un ajout', async () => {
+    button('Ajouter : Note').click();
+    await fixture.whenStable();
+    expect(button('Annuler').disabled).toBe(false);
+
+    button('Annuler').click();
+    await fixture.whenStable();
+    expect(finish().nodes).toHaveLength(2);
+
+    button('Rétablir').click();
+    expect(finish().nodes).toHaveLength(3);
+  });
+
+  it('supprime la sélection avec Suppr, et ses liens avec elle', () => {
+    button('Ajouter : Rectangle').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
+  it('s’ouvre sur l’outil Sélection, passe à l’outil Lien et en revient', async () => {
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
+
+    button('Outil Lien').click();
+    await fixture.whenStable();
+    expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('false');
+
+    button('Outil Sélection').click();
+    await fixture.whenStable();
+    expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
+  });
+});

@@ -1,0 +1,159 @@
+:host {
+  display: contents;
+}
+
+/* La fenêtre occupe presque tout l'écran : la zone de dessin prend la place restante. */
+.workspace {
+  flex-direction: column;
+  width: min(96vw, 100rem);
+  max-width: none;
+  height: 94vh;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-background);
+  color: var(--color-text);
+  overflow: hidden;
+}
+
+.workspace[open] {
+  display: flex;
+}
+
+.workspace::backdrop {
+  background: var(--color-backdrop);
+}
+
+.workspace-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.kind {
+  color: var(--color-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.separator {
+  width: 1px;
+  height: 1.25rem;
+  margin: 0 0.375rem;
+  background: var(--color-border);
+}
+
+.zoom {
+  min-width: 3.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.work {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.palette {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.5rem 0.375rem;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* Fond pointé : il donne l'échelle sans gêner la lecture du dessin. */
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--color-surface);
+  background-image: radial-gradient(var(--color-border) 1px, transparent 1px);
+  background-size: 20px 20px;
+  outline: none;
+  cursor: default;
+}
+
+.hint {
+  flex: none;
+  margin: 0;
+  padding: 0.375rem 0.75rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 0.78125rem;
+}
+
+.palette-separator {
+  height: 1px;
+  margin: 0.25rem 0.125rem;
+  background: var(--color-border);
+}
+
+.palette .is-active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* Outil « Lien » : le curseur annonce qu'un glisser trace un lien. Les formes sont dessinées
+   par la bibliothèque, hors de la portée des styles du composant. */
+.canvas.is-linking ::ng-deep * {
+  cursor: crosshair !important;
+}
+
+/* Éléments que la bibliothèque dessine pendant un geste. Sa feuille de style n'est pas
+   chargée : ses couleurs fixes ne conviennent pas aux deux thèmes. */
+
+/* Rectangle de sélection au lasso. */
+.canvas ::ng-deep .mxRubberband {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+}
+
+/* Zone de saisie du texte d'une forme ou d'un lien. */
+.canvas ::ng-deep .mxCellEditor {
+  position: absolute;
+  display: inline-block;
+  min-width: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  outline: 1px solid var(--color-accent);
+  overflow: visible;
+  resize: none;
+}
+
+/* Contour du conteneur survolé pendant un déplacement : bleu vif par défaut, sans réglage. */
+.canvas ::ng-deep [stroke='#0000FF'] {
+  stroke: var(--color-accent);
+}

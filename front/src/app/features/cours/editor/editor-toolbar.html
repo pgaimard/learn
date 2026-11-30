@@ -193,6 +193,15 @@
   <button
     type="button"
     class="tool"
+    title="Insérer un schéma et le dessiner"
+    aria-label="Schéma"
+    (click)="diagramRequested.emit()"
+  >
+    <app-icon name="diagram" [size]="15" />
+  </button>
+  <button
+    type="button"
+    class="tool"
     title="Insérer un diaporama : choisir ses images, une par étape"
     aria-label="Diaporama"
     (click)="slideshowRequested.emit()"
