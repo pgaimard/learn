@@ -1,6 +1,7 @@
 import {
   ARROW_KINDS,
   Diagram,
+  DiagramDraft,
   DIAGRAM_COLORS,
   DIAGRAM_MODES,
   DIAGRAM_VERSION,
@@ -111,6 +112,15 @@ const DIAGRAM_FIELDS: Record<string, Field> = {
   edges: { check: Array.isArray, required: true },
 };
 
+// Formes d'une ébauche : la position et la taille deviennent facultatives.
+const DRAFT_NODE_FIELDS: Record<string, Field> = {
+  ...NODE_FIELDS,
+  x: { check: isCoordinate },
+  y: { check: isCoordinate },
+  width: { check: isSize },
+  height: { check: isSize },
+};
+
 // Façon de nommer une forme ou un lien dans un message d'erreur.
 interface Kind {
   the: string;
@@ -125,6 +135,9 @@ class DiagramValidator {
   // Formes bien formées, par identifiant.
   private readonly nodes = new Map<string, Element>();
   private readonly ids = new Set<string>();
+
+  // draft : ébauche de schéma, dont les formes peuvent ne pas être placées.
+  constructor(private readonly draft = false) {}
 
   check(value: unknown): void {
     if (
@@ -141,7 +154,11 @@ class DiagramValidator {
       return;
     }
     for (const node of nodes) {
-      this.checkElement(node, NODE_FIELDS, NODE_KIND, this.nodes);
+      const fields = this.draft ? DRAFT_NODE_FIELDS : NODE_FIELDS;
+      this.checkElement(node, fields, NODE_KIND, this.nodes);
+    }
+    for (const [id, node] of this.nodes) {
+      this.checkPlacement(id, node);
     }
     for (const [id, node] of this.nodes) {
       this.checkParent(id, node);
@@ -231,6 +248,15 @@ class DiagramValidator {
     }
   }
 
+  // Une forme est placée ou ne l'est pas : une abscisse sans ordonnée ne dit rien.
+  private checkPlacement(id: string, node: Element): void {
+    if ((node['x'] === undefined) !== (node['y'] === undefined)) {
+      this.errors.add(
+        `La forme « ${id} » a une seule de ses deux coordonnées : donnez « x » et « y », ou aucune.`,
+      );
+    }
+  }
+
   private checkEdge(value: unknown): void {
     const edge = this.checkElement(value, EDGE_FIELDS, EDGE_KIND);
     if (edge === null) {
@@ -251,6 +277,18 @@ export function validateDiagram(value: unknown): string[] {
   const validator = new DiagramValidator();
   validator.check(value);
   return [...validator.errors].slice(0, MAX_ERRORS);
+}
+
+// Même vérification pour une ébauche : un schéma dont les formes peuvent n'avoir ni
+// position ni taille, que la mise en page complète avant l'enregistrement.
+export function validateDiagramDraft(value: unknown): string[] {
+  const validator = new DiagramValidator(true);
+  validator.check(value);
+  return [...validator.errors].slice(0, MAX_ERRORS);
+}
+
+export function isDiagramDraft(value: unknown): value is DiagramDraft {
+  return validateDiagramDraft(value).length === 0;
 }
 
 export function isDiagram(value: unknown): value is Diagram {

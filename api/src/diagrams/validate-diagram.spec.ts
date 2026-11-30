@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { validateDiagram } from './validate-diagram.js';
+import { validateDiagram, validateDiagramDraft } from './validate-diagram.js';
 
 type Element = Record<string, unknown>;
 
@@ -160,5 +160,42 @@ describe('validateDiagram', () => {
     );
 
     expect(validateDiagram(diagram(nodes))).toHaveLength(10);
+  });
+});
+
+describe('validateDiagramDraft', () => {
+  it('accepte des formes sans position ni taille', () => {
+    const errors = validateDiagramDraft(
+      diagram([{ id: 'a', shape: 'rectangle', text: 'Client' }]),
+    );
+
+    expect(errors).toEqual([]);
+  });
+
+  it('accepte aussi un schéma complet', () => {
+    expect(validateDiagramDraft(diagram([node('a')]))).toEqual([]);
+  });
+
+  it('refuse une forme qui n’a qu’une de ses deux coordonnées', () => {
+    const errors = validateDiagramDraft(
+      diagram([{ id: 'a', shape: 'rectangle', x: 10 }]),
+    );
+
+    expect(errors).toEqual([
+      'La forme « a » a une seule de ses deux coordonnées : donnez « x » et « y », ou aucune.',
+    ]);
+  });
+
+  it('garde les autres règles : formes connues, liens vers des formes du schéma', () => {
+    expect(
+      validateDiagramDraft(diagram([{ id: 'a', shape: 'étoile' }])),
+    ).toHaveLength(1);
+    expect(
+      validateDiagramDraft(
+        diagram([{ id: 'a', shape: 'rectangle' }], [edge('l', 'a', 'b')]),
+      ),
+    ).toEqual([
+      'Le lien « l » est relié à une forme absente du schéma : « b ».',
+    ]);
   });
 });
