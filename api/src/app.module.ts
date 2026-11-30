@@ -10,6 +10,7 @@ import { EventsModule } from './events/events.module.js';
 import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
 import { McpModule } from './mcp/mcp.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 import { SearchModule } from './search/search.module.js';
 import { ExercisesModule } from './exercises/exercises.module.js';
 import { ExportsModule } from './exports/exports.module.js';
@@ -35,6 +36,7 @@ import { UsersModule } from './users/users.module.js';
     CoursesModule,
     TermsModule,
     ToolsModule,
+    ProjectsModule,
     SearchModule,
     FilesModule,
     TasksModule,

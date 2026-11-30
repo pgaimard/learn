@@ -85,6 +85,7 @@ const ICONS = {
   fold: 'M7 10l5 5 5-5M5 5h14',
   indent: 'M4 6h16M10 12h10M10 18h10M4 10l3 2-3 2',
   outdent: 'M4 6h16M10 12h10M10 18h10M7 10l-3 2 3 2',
+  archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -62,6 +62,7 @@ describe('Migrations', () => {
       'folders',
       'migrations',
       'object_snapshots',
+      'projects',
       'sessions',
       'tasks',
       'term_images',

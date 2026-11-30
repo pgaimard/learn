@@ -80,6 +80,17 @@ Les rappels par e-mail ne sont pas à développer avant demande.
 
 Un schéma de cours n'est pas une entité : son dessin est porté par le bloc « schéma » du contenu du cours, comme le texte. Il n'a ni table ni fichier à lui.
 
+### Modélisation (tranche 11)
+
+| Entité | Champs principaux | Notes |
+|---|---|---|
+| Projet | nom, description, date d'archivage (optionnelle) | Indépendant des UE. Un projet archivé reste consultable ; il sort de la liste courante |
+| Note de projet | projet, titre, ordre, contenu (format structuré de l'éditeur), texte brut dérivé pour la recherche, numéro de révision | Images comme pour les définitions |
+| Schéma de projet | projet, nom, schéma (format des schémas), numéro de révision | Schémas libres du projet |
+| Modèle de données | projet, document JSON versionné, numéro de révision | Un seul par projet : dictionnaire, MCD, vues, ajustements du MPD, disposition du MLD |
+
+Les dossiers et les fichiers appartiennent soit à une UE, soit à un projet, jamais aux deux.
+
 ## 5. Décisions fonctionnelles
 
 - **Cours — édition** : éditeur riche de type WYSIWYG, construit sur une bibliothèque d'édition existante (ne pas écrire d'éditeur maison). On édite directement la page telle qu'elle s'affiche, sans syntaxe à connaître.
@@ -100,6 +111,11 @@ Un schéma de cours n'est pas une entité : son dessin est porté par le bloc «
 - **Schémas — dans un cours** : un bloc « schéma » s'insère comme les autres blocs. Son dessin fait partie du contenu du cours : il est enregistré avec lui et suit sa révision, ses instantanés et son verrou d'édition ; ses textes alimentent la recherche. Il se crée et se modifie sur place, avec un affichage agrandi. En lecture, il s'affiche comme une figure, avec sa légende, dans les deux thèmes. Les images déjà présentes ne changent pas.
 - **Schémas — export** : tout schéma s'exporte en SVG et en PDF, sur fond clair. L'export est produit dans le navigateur.
 - **Schémas — accès de l'IA** : dans le Markdown du contrat, un schéma est un bloc de code de langage « schema » : sa légende sur la ligne d'ouverture, son format JSON dans le corps. L'IA le lit et l'écrit donc par les mêmes opérations que les autres blocs. Elle peut l'écrire sans positions ni tailles : l'API estime les tailles et place les formes, en rangeant tout le schéma si aucune forme n'est placée, ou en posant les nouvelles sous le dessin si certaines le sont. Elle peut aussi le retoucher sans le réécrire, par opérations (ajouter, changer, retirer une forme ou un lien), appliquées toutes ou pas du tout. La description du format lui est fournie avec celle du contenu des cours.
+- **Modélisation — projets** : le module Modélisation range le travail d'analyse par projet. Un projet a des rubriques fixes : notes, documents, schémas, données (dictionnaire, MCD, MLD, MPD, script SQL). Il se crée, se renomme, se décrit, s'archive et se supprime ; le supprimer supprime tout ce qu'il contient.
+- **Modélisation — modèle de données** : un projet a un seul modèle de données, enregistré comme un document JSON versionné et validé par liste blanche, comme un schéma. Une donnée du dictionnaire et un attribut du MCD sont le même objet : l'entité ou l'association ne garde que l'identifiant de ses données. Les types du dictionnaire forment une liste fermée : texte, texte long, entier, décimal, date, heure, date et heure, booléen.
+- **Modélisation — vues** : pour rester lisible sur un gros projet, le MCD se dessine en plusieurs vues nommées, une par domaine ou par fonctionnalité. Une vue ne montre que les entités et les associations qu'on y pose ; un même élément peut figurer dans plusieurs vues, et le modifier dans l'une le modifie partout. Les vérifications, le MLD, le MPD et le script SQL portent sur le modèle entier.
+- **Modélisation — dérivations** : le MLD, le MPD, le script SQL et les vérifications sont calculés à partir du MCD à chaque lecture, jamais enregistrés. Seuls le sont les ajustements du MPD, accrochés à l'identifiant de leur élément du MCD, et la disposition du diagramme du MLD. Un ajustement dont l'élément a disparu est signalé, pas supprimé. Le script SQL vise PostgreSQL ou MySQL, au choix du projet ; les tests l'exécutent sur les deux.
+- **Modélisation — accès de l'IA** : l'IA lit, crée et modifie les projets, les notes, le dictionnaire et le MCD ; elle lit le MLD, le MPD, le script SQL et les alertes, et ajuste le MPD. Elle liste les documents d'un projet et en lit le texte, y compris celui des PDF et des fichiers bureautiques. Un instantané est pris avant chacune de ses écritures sur une note ou sur le modèle.
 - **Cours — stockage** : contenu dans le format structuré natif de l'éditeur ; une version texte brut est dérivée à chaque enregistrement pour alimenter la recherche.
 - **Données — source de vérité** : ce qui est enregistré en base fait foi. Un cours, ses termes et ses commandes se créent et se retouchent dans l'application, par l'éditeur ou par l'IA, sans régénérer ni réimporter le chapitre.
 - **Accès de l'IA** : Claude, guidé par le skill de réécriture et par les consignes de la conversation, lit et modifie les données par un serveur MCP, point d'entrée de l'API. Il peut lire les UE, les cours, les termes, les outils, les commandes et la recherche. Il peut créer un cours avec sa fiche de révision et ses exercices, modifier un cours, et créer ou modifier termes, outils et commandes. Il ne peut pas supprimer un cours, une UE, un fichier ni une tentative d'exercice, ni supprimer un exercice qui a des tentatives. Il n'a accès ni au compte, ni à la configuration, ni à l'export.
