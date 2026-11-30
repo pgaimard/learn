@@ -189,9 +189,10 @@ export class DiagramEditor {
     this.isLinking.set(active);
   }
 
-  protected toggleLinking(): void {
+  // Passe à l'outil « Lien » (true) ou revient à l'outil « Sélection ».
+  protected useTool(linking: boolean): void {
     if (this.graph) {
-      this.setLinking(this.graph, !this.isLinking());
+      this.setLinking(this.graph, linking);
     }
   }
 

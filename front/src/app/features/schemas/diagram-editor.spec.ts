@@ -74,13 +74,17 @@ describe('DiagramEditor', () => {
     expect(finish()).toEqual(DIAGRAM);
   });
 
-  it('active et quitte l’outil Lien', async () => {
-    button('Outil Lien').click();
-    await fixture.whenStable();
-    expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('true');
+  it('s’ouvre sur l’outil Sélection, passe à l’outil Lien et en revient', async () => {
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
 
     button('Outil Lien').click();
     await fixture.whenStable();
+    expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('false');
+
+    button('Outil Sélection').click();
+    await fixture.whenStable();
     expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
   });
 });

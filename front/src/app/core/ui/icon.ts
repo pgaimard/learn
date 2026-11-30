@@ -71,6 +71,7 @@ const ICONS = {
   'zoom-out': 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6',
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   connector: 'M5 19L19 5M10 5h9v9',
+  pointer: 'M6 3l12 9.5-6 .8L9.5 19z',
   fold: 'M7 10l5 5 5-5M5 5h14',
   indent: 'M4 6h16M10 12h10M10 18h10M4 10l3 2-3 2',
   outdent: 'M4 6h16M10 12h10M10 18h10M7 10l-3 2 3 2',
