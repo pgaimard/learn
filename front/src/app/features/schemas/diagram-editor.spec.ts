@@ -136,6 +136,20 @@ describe('DiagramEditor', () => {
     expect(finish()).toEqual(DIAGRAM);
   });
 
+  it('laisse la barre de styles inactive sans sélection, puis colore la forme sélectionnée', async () => {
+    expect(button('Couleur : Bleu').disabled).toBe(true);
+
+    button('Ajouter : Rectangle').click();
+    await fixture.whenStable();
+    expect(button('Couleur : Bleu').disabled).toBe(false);
+
+    button('Couleur : Bleu').click();
+    await fixture.whenStable();
+
+    expect(button('Couleur : Bleu').getAttribute('aria-pressed')).toBe('true');
+    expect(finish().nodes[2]).toMatchObject({ shape: 'rectangle', color: 'blue' });
+  });
+
   it('s’ouvre sur l’outil Sélection, passe à l’outil Lien et en revient', async () => {
     expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
 

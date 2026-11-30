@@ -17,6 +17,10 @@ export type DiagramColor = 'neutral' | 'teal' | 'blue' | 'amber' | 'purple' | 'p
 
 export type TextSize = 'small' | 'medium' | 'large';
 
+// Pointe d'un bout de lien : flèche pleine, flèche ouverte (deux traits), triangle vide,
+// losange vide ou plein.
+export type ArrowKind = 'none' | 'arrow' | 'open' | 'triangle' | 'diamond' | 'diamond-filled';
+
 export interface DiagramPoint {
   x: number;
   y: number;
@@ -46,10 +50,11 @@ export interface DiagramEdge extends DiagramStyle {
   id: string;
   source: string;
   target: string;
-  // Absents : tracé droit, flèche à l'arrivée seulement, trait plein.
+  // Absents : tracé droit, pas de pointe au départ (« none »), une flèche pleine à
+  // l'arrivée (« arrow »), trait plein.
   routing?: 'straight' | 'orthogonal';
-  startArrow?: boolean;
-  endArrow?: boolean;
+  startArrow?: ArrowKind;
+  endArrow?: ArrowKind;
   dashed?: boolean;
   label?: string;
   // Points de passage posés à la main, de la source vers la cible.

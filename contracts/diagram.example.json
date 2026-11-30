@@ -120,6 +120,7 @@
       "id": "demande",
       "source": "poste",
       "target": "filtre",
+      "endArrow": "none",
       "label": "demande"
     },
     {
@@ -144,15 +145,16 @@
       "id": "lecture",
       "source": "serveur",
       "target": "base",
-      "startArrow": true,
-      "endArrow": true
+      "startArrow": "diamond-filled",
+      "endArrow": "open"
     },
     {
       "id": "replication",
       "source": "serveur",
       "target": "copie-2",
       "routing": "orthogonal",
-      "endArrow": false,
+      "startArrow": "diamond",
+      "endArrow": "triangle",
       "points": [
         { "x": 600, "y": 95 },
         { "x": 600, "y": 175 }

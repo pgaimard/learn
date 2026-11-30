@@ -523,8 +523,10 @@ Le format ne dépend pas de la bibliothèque de dessin :
 - `text` est le texte de la forme ; `parent` désigne le conteneur (`container`, zone titrée) ou le
   groupe (`group`, qui ne dessine rien) qui la porte ;
 - `edges` : les liens. Chacun a un `id`, une `source` et une `target`, qui sont des formes du
-  schéma. `routing` vaut `straight` (par défaut) ou `orthogonal` (coudé) ; `startArrow` (faux par
-  défaut) et `endArrow` (vrai par défaut) posent les flèches ; `dashed` donne un trait pointillé ;
+  schéma. `routing` vaut `straight` (par défaut) ou `orthogonal` (coudé) ; `startArrow` et
+  `endArrow` donnent la pointe de chaque bout : `none` (aucune, par défaut au départ), `arrow`
+  (flèche pleine, par défaut à l'arrivée), `open` (flèche ouverte), `triangle` (triangle vide),
+  `diamond` (losange vide) ou `diamond-filled` (losange plein) ; `dashed` donne un trait pointillé ;
   `label` est l'étiquette ; `points` liste les points de passage posés à la main ;
 - formes et liens acceptent `color` (`neutral` par défaut, `teal`, `blue`, `amber`, `purple`,
   `pink`, `green`), `strokeWidth` (1 par défaut, 2 ou 3) et `textSize` (`small`, `medium` par

@@ -66,6 +66,7 @@
     </button>
     <button type="button" class="button button-primary" (click)="finish()">Terminer</button>
   </header>
+  <app-diagram-style-bar [selection]="style()" (changed)="restyle($event)" />
   <div #work class="work">
     <div class="palette" role="toolbar" aria-label="Outils et formes" aria-orientation="vertical">
       <!-- Les deux outils : l'un des deux est toujours actif. -->

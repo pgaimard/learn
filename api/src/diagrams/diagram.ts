@@ -37,6 +37,17 @@ export const STROKE_WIDTHS = [1, 2, 3] as const;
 export const TEXT_SIZES = ['small', 'medium', 'large'] as const;
 export const EDGE_ROUTINGS = ['straight', 'orthogonal'] as const;
 
+// Pointe d'un bout de lien : flèche pleine, flèche ouverte (deux traits), triangle vide,
+// losange vide ou plein.
+export const ARROW_KINDS = [
+  'none',
+  'arrow',
+  'open',
+  'triangle',
+  'diamond',
+  'diamond-filled',
+] as const;
+
 export const MAX_DIAGRAM_NODES = 500;
 export const MAX_DIAGRAM_EDGES = 1000;
 export const MAX_EDGE_POINTS = 20;
@@ -74,10 +85,11 @@ export interface DiagramEdge extends DiagramStyle {
   id: string;
   source: string;
   target: string;
-  // Absents : tracé droit, flèche à l'arrivée seulement, trait plein.
+  // Absents : tracé droit, pas de pointe au départ (« none »), une flèche pleine à
+  // l'arrivée (« arrow »), trait plein.
   routing?: (typeof EDGE_ROUTINGS)[number];
-  startArrow?: boolean;
-  endArrow?: boolean;
+  startArrow?: (typeof ARROW_KINDS)[number];
+  endArrow?: (typeof ARROW_KINDS)[number];
   dashed?: boolean;
   label?: string;
   // Points de passage posés à la main, de la source vers la cible.

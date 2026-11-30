@@ -9,6 +9,7 @@ import {
   ShapeRegistry,
 } from '@maxgraph/core';
 import { Diagram, DiagramEdge, DiagramNode, DiagramPoint } from './diagram';
+import { spreadAnchors } from './diagram-anchors';
 import {
   edgeFields,
   edgeStyle,
@@ -63,6 +64,11 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   const stylesheet = graph.getStylesheet();
   Object.assign(stylesheet.getDefaultVertexStyle(), nodeStyle({ shape: 'rectangle' }));
   Object.assign(stylesheet.getDefaultEdgeStyle(), edgeStyle({}));
+  spreadAnchors(graph);
+  // Une forme déplacée ou redimensionnée fait recalculer ses liens : les coudes posés à
+  // la main ne correspondent plus à sa place.
+  graph.resetEdgesOnMove = true;
+  graph.resetEdgesOnResize = true;
   return graph;
 }
 

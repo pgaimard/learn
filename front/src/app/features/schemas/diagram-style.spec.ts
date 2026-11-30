@@ -55,13 +55,14 @@ describe('edgeStyle', () => {
 
   it('applique le tracé coudé, le pointillé et les flèches demandés', () => {
     const style = edgeStyle(
-      edge({ routing: 'orthogonal', dashed: true, startArrow: true, endArrow: false }),
+      edge({ routing: 'orthogonal', dashed: true, startArrow: 'diamond', endArrow: 'none' }),
     );
 
     expect(style).toMatchObject({
-      edgeStyle: 'orthogonalEdgeStyle',
+      edgeStyle: 'diagramOrthogonal',
       dashed: true,
-      startArrow: 'classic',
+      startArrow: 'diamond',
+      startFill: false,
       endArrow: 'none',
     });
   });
@@ -92,8 +93,8 @@ describe('nodeFields et edgeFields', () => {
           edge({
             routing: 'orthogonal',
             dashed: true,
-            startArrow: true,
-            endArrow: false,
+            startArrow: 'triangle',
+            endArrow: 'none',
             color: 'teal',
           }),
         ),
@@ -101,13 +102,36 @@ describe('nodeFields et edgeFields', () => {
     ).toEqual({
       routing: 'orthogonal',
       dashed: true,
-      startArrow: true,
-      endArrow: false,
+      startArrow: 'triangle',
+      endArrow: 'none',
       color: 'teal',
     });
   });
 
   it('lisent comme un lien par défaut un lien tracé sans style', () => {
     expect(edgeFields({})).toEqual({});
+  });
+});
+
+describe('pointes des liens', () => {
+  it.each(['none', 'arrow', 'open', 'triangle', 'diamond', 'diamond-filled'] as const)(
+    'relit la pointe « %s » à chaque bout',
+    (kind) => {
+      const fields = edgeFields(edgeStyle(edge({ startArrow: kind, endArrow: kind })));
+
+      expect(fields.startArrow ?? 'none').toBe(kind);
+      expect(fields.endArrow ?? 'arrow').toBe(kind);
+    },
+  );
+
+  it('distingue le losange vide du losange plein par son remplissage', () => {
+    expect(edgeStyle(edge({ endArrow: 'diamond' }))).toMatchObject({
+      endArrow: 'diamond',
+      endFill: false,
+    });
+    expect(edgeStyle(edge({ endArrow: 'diamond-filled' }))).toMatchObject({
+      endArrow: 'diamond',
+      endFill: true,
+    });
   });
 });

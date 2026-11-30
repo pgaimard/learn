@@ -31,6 +31,8 @@ import { DiagramAction, nudge, runAction, selectionState, SelectionState } from 
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
 import { DiagramMenu } from './diagram-menu';
 import { nodeStyle } from './diagram-style';
+import { DiagramStyleBar } from './diagram-style-bar';
+import { applyStyle, selectionStyle, SelectionStyle, StyleChange } from './diagram-styling';
 
 // Forme proposée par la palette : sa taille et son texte à la création.
 interface PaletteShape {
@@ -127,6 +129,8 @@ const MENU_MARGIN = 6;
 
 const ACCENT = 'var(--color-accent)';
 const GRID = 10;
+// Écart minimal entre deux points du fond, en pixels à l'écran.
+const MIN_DOT_SPACING = 8;
 const ZOOM_STEP = 1.2;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 4;
@@ -137,7 +141,7 @@ const INSERT_SHIFT = 20;
 // et rend, à sa fermeture, le schéma tel qu'il a été laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [DiagramMenu, Icon],
+  imports: [DiagramMenu, DiagramStyleBar, Icon],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -165,6 +169,8 @@ export class DiagramEditor {
   // de la déplacer.
   protected readonly isLinking = signal(false);
 
+  // Style de la sélection, montré par la barre de styles ; null sans sélection.
+  protected readonly style = signal<SelectionStyle | null>(null);
   // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
   protected readonly isPanning = signal(false);
   // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
@@ -246,9 +252,20 @@ export class DiagramEditor {
     };
     graph.getDataModel().addListener(InternalEvent.UNDO, record);
     graph.getView().addListener(InternalEvent.UNDO, record);
+    graph.getSelectionModel().addListener(InternalEvent.CHANGE, () => this.refresh());
     const zoomed = (): void => this.zoomPercent.set(Math.round(graph.getView().getScale() * 100));
     graph.getView().addListener(InternalEvent.SCALE, zoomed);
     graph.getView().addListener(InternalEvent.SCALE_AND_TRANSLATE, zoomed);
+    // Le fond pointé suit la zone de dessin : les formes restent posées sur ses points.
+    const moved = (): void => this.placeGrid(graph, container);
+    for (const event of [
+      InternalEvent.TRANSLATE,
+      InternalEvent.SCALE,
+      InternalEvent.SCALE_AND_TRANSLATE,
+    ]) {
+      graph.getView().addListener(event, moved);
+    }
+    moved();
     container.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
     container.addEventListener('contextmenu', (event) => this.openMenuAt(graph, event));
     // En phase de capture : le geste est pris avant que la bibliothèque ne le voie.
@@ -276,9 +293,31 @@ export class DiagramEditor {
     }
   }
 
+  // Cale le fond pointé sur le schéma : un point par pas de grille, à la même échelle et au
+  // même décalage que le dessin. En vue réduite, un point sur deux, puis sur quatre, pour
+  // que le fond reste lisible.
+  private placeGrid(graph: Graph, container: HTMLElement): void {
+    const view = graph.getView();
+    let tile = GRID * view.getScale();
+    // Une échelle nulle (zone sans taille) ne donne aucun fond à caler.
+    if (!(tile > 0)) {
+      return;
+    }
+    while (tile < MIN_DOT_SPACING) {
+      tile *= 2;
+    }
+    const origin = view.getTranslate();
+    // Le point est au centre de sa tuile : la tuile est reculée d'une demi-largeur.
+    const x = origin.x * view.getScale() - tile / 2;
+    const y = origin.y * view.getScale() - tile / 2;
+    container.style.backgroundSize = `${tile}px ${tile}px`;
+    container.style.backgroundPosition = `${x}px ${y}px`;
+  }
+
   private refresh(): void {
     this.canUndo.set(this.history.canUndo());
     this.canRedo.set(this.history.canRedo());
+    this.style.set(this.graph ? selectionStyle(this.graph) : null);
   }
 
   // Montre tout le schéma, sans jamais l'agrandir au-delà de sa taille réelle.
@@ -416,6 +455,13 @@ export class DiagramEditor {
     if (this.graph) {
       runAction(this.graph, action);
       this.canvas().nativeElement.focus();
+    }
+  }
+
+  protected restyle(change: StyleChange): void {
+    if (this.graph) {
+      applyStyle(this.graph, change);
+      this.refresh();
     }
   }
 
