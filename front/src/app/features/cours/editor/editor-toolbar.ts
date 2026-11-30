@@ -61,6 +61,7 @@ export class EditorToolbar {
   readonly imagePicked = output<File>();
   // Bouton « Diaporama » : la feuille ouvre le choix de ses images, une par étape.
   readonly slideshowRequested = output();
+  readonly diagramRequested = output();
 
   protected readonly alignments: AlignmentOption<TextAlignment>[] = [
     { value: 'left', label: 'À gauche', icon: 'align-left' },

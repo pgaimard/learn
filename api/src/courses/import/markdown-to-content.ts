@@ -1,3 +1,8 @@
+import {
+  captionOf,
+  diagramFromMarkdown,
+  isDiagramFence,
+} from '../../diagrams/diagram-markdown.js';
 import MarkdownIt from 'markdown-it';
 import type { Token } from 'markdown-it';
 import { ContentMark, ContentNode } from '../content/content-node.js';
@@ -114,6 +119,9 @@ class Converter {
       case 'blockquote_open':
         return this.parseBlockquote(token);
       case 'fence':
+        return isDiagramFence(token.info)
+          ? this.parseDiagram(token)
+          : codeBlock(token);
       case 'code_block':
         return codeBlock(token);
       case 'hr':
@@ -365,6 +373,23 @@ class Converter {
         title: readAttribute(link, 'title') || null,
       },
     };
+  }
+
+  // Schéma noté dans un bloc de code « schema » : sa légende est sur la ligne d'ouverture.
+  // Une ébauche sans positions est placée ici.
+  private parseDiagram(token: Token): ContentNode | null {
+    const parsed = diagramFromMarkdown(token.content);
+    if (parsed.errors) {
+      for (const error of parsed.errors) {
+        this.fail(token, `schéma : ${error}`);
+      }
+      return null;
+    }
+    const caption = captionOf(token.info);
+    return withContent(
+      { type: 'diagram', attrs: { diagram: parsed.diagram } },
+      caption === '' ? [] : [{ type: 'text', text: caption }],
+    );
   }
 
   private fail(token: Token, message: string): void {

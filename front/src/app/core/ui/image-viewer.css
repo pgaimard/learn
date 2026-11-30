@@ -26,3 +26,28 @@ img {
   /* Les schémas sont dessinés pour un fond clair, quel que soit le thème. */
   background: #ffffff;
 }
+
+/* Schéma dessiné dans l'application : il suit le thème et garde ses proportions. */
+.drawing {
+  display: block;
+  width: min(48rem, calc(100vw - 4rem));
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+/* Le dessin est posé tel quel dans la page : il échappe à la portée des styles du composant. */
+.drawing ::ng-deep svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 12rem);
+}
+
+/* Actions sur ce qui est montré, sous l'image. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

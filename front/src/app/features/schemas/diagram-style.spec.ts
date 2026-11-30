@@ -1,0 +1,137 @@
+import { DiagramEdge, DiagramNode } from './diagram';
+import { edgeFields, edgeStyle, nodeFields, nodeStyle } from './diagram-style';
+
+function node(extra: Partial<DiagramNode> = {}): DiagramNode {
+  return { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 100, height: 50, ...extra };
+}
+
+function edge(extra: Partial<DiagramEdge> = {}): DiagramEdge {
+  return { id: 'e', source: 'a', target: 'b', ...extra };
+}
+
+describe('nodeStyle', () => {
+  it('donne à une forme sans style le trait fin, le texte moyen et la teinte neutre', () => {
+    expect(nodeStyle(node())).toMatchObject({
+      strokeWidth: 1,
+      fontSize: 13,
+      strokeColor: 'var(--color-text-muted)',
+      fillColor: 'var(--color-surface)',
+    });
+  });
+
+  it('prend les couleurs dans les variables du thème, jamais en dur', () => {
+    const style = nodeStyle(node({ color: 'blue', strokeWidth: 3, textSize: 'large' }));
+
+    expect(style).toMatchObject({
+      strokeColor: 'var(--color-callout-change)',
+      fillColor: 'var(--color-callout-change-soft)',
+      strokeWidth: 3,
+      fontSize: 16,
+    });
+  });
+
+  it('ne dessine ni le fond ni le bord d’un texte libre ou d’un groupe, même colorés', () => {
+    for (const shape of ['text', 'group'] as const) {
+      expect(nodeStyle(node({ shape, color: 'pink' }))).toMatchObject({
+        fillColor: 'none',
+        strokeColor: 'none',
+      });
+    }
+  });
+
+  it('accroche les liens au contour d’une ellipse et d’un losange', () => {
+    expect(nodeStyle(node({ shape: 'ellipse' })).perimeter).toBe('ellipsePerimeter');
+    expect(nodeStyle(node({ shape: 'diamond' })).perimeter).toBe('rhombusPerimeter');
+  });
+});
+
+describe('edgeStyle', () => {
+  it('trace par défaut un lien droit, plein, fléché à l’arrivée seulement', () => {
+    const style = edgeStyle(edge());
+
+    expect(style).toMatchObject({ startArrow: 'none', endArrow: 'classic', dashed: false });
+    expect(style.edgeStyle).toBeUndefined();
+  });
+
+  it('applique le tracé coudé, le pointillé et les flèches demandés', () => {
+    const style = edgeStyle(
+      edge({ routing: 'orthogonal', dashed: true, startArrow: 'diamond', endArrow: 'none' }),
+    );
+
+    expect(style).toMatchObject({
+      edgeStyle: 'diagramOrthogonal',
+      dashed: true,
+      startArrow: 'diamond',
+      startFill: false,
+      endArrow: 'none',
+    });
+  });
+});
+
+describe('nodeFields et edgeFields', () => {
+  it('relisent ce que nodeStyle a écrit, sans les valeurs par défaut', () => {
+    expect(nodeFields(nodeStyle(node()))).toEqual({ shape: 'rectangle' });
+    expect(
+      nodeFields(
+        nodeStyle(node({ shape: 'note', color: 'green', strokeWidth: 2, textSize: 'small' })),
+      ),
+    ).toEqual({ shape: 'note', color: 'green', strokeWidth: 2, textSize: 'small' });
+  });
+
+  it('relisent la couleur d’un texte libre, portée par ses lettres', () => {
+    expect(nodeFields(nodeStyle(node({ shape: 'text', color: 'pink' })))).toEqual({
+      shape: 'text',
+      color: 'pink',
+    });
+  });
+
+  it('relisent ce que edgeStyle a écrit, sans les valeurs par défaut', () => {
+    expect(edgeFields(edgeStyle(edge()))).toEqual({});
+    expect(
+      edgeFields(
+        edgeStyle(
+          edge({
+            routing: 'orthogonal',
+            dashed: true,
+            startArrow: 'triangle',
+            endArrow: 'none',
+            color: 'teal',
+          }),
+        ),
+      ),
+    ).toEqual({
+      routing: 'orthogonal',
+      dashed: true,
+      startArrow: 'triangle',
+      endArrow: 'none',
+      color: 'teal',
+    });
+  });
+
+  it('lisent comme un lien par défaut un lien tracé sans style', () => {
+    expect(edgeFields({})).toEqual({});
+  });
+});
+
+describe('pointes des liens', () => {
+  it.each(['none', 'arrow', 'open', 'triangle', 'diamond', 'diamond-filled'] as const)(
+    'relit la pointe « %s » à chaque bout',
+    (kind) => {
+      const fields = edgeFields(edgeStyle(edge({ startArrow: kind, endArrow: kind })));
+
+      expect(fields.startArrow ?? 'none').toBe(kind);
+      expect(fields.endArrow ?? 'arrow').toBe(kind);
+    },
+  );
+
+  it('distingue le losange vide du losange plein par son remplissage', () => {
+    expect(edgeStyle(edge({ endArrow: 'diamond' }))).toMatchObject({
+      endArrow: 'diamond',
+      endFill: false,
+    });
+    expect(edgeStyle(edge({ endArrow: 'diamond-filled' }))).toMatchObject({
+      endArrow: 'diamond',
+      endFill: true,
+    });
+  });
+});

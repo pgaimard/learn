@@ -42,6 +42,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `replace_block` | Remplace un seul bloc d'une section, ou de l'énoncé ou du corrigé d'un exercice, désigné par son rang et son empreinte. |
 | `insert_block` | Insère des blocs après un bloc désigné, ou en tête. |
 | `delete_block` | Supprime un seul bloc. Titres, QCM et exercices ne se retouchent pas ainsi. |
+| `edit_diagram` | Retouche un schéma par opérations : ajouter, changer ou retirer une forme ou un lien, sans le réécrire. |
 | `edit_blocks` | Plusieurs retouches de blocs d'un même document en un appel : tout ou rien, une seule révision et une seule version gardée. |
 | `create_course` | Crée un cours dans une UE, à la suite des autres, avec son texte en Markdown. |
 | `set_course_document` | Pose en entier la fiche ou les exercices d'un cours : les crée, ou les remplace. |

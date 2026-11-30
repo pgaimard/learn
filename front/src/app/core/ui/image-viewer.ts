@@ -25,8 +25,21 @@ import { ImageViewerService } from './image-viewer.service';
     >
       @if (viewer.image(); as image) {
         <button type="button" class="image" title="Fermer" (click)="viewer.close()">
-          <img [src]="image.src" [alt]="image.alt" />
+          @if (image.drawing) {
+            <span #drawing class="drawing" role="img" [attr.aria-label]="image.alt"></span>
+          } @else {
+            <img [src]="image.src" [alt]="image.alt" />
+          }
         </button>
+        @if (image.actions; as actions) {
+          <div class="actions">
+            @for (action of actions; track action.label) {
+              <button type="button" class="button" [title]="action.title" (click)="action.run()">
+                {{ action.label }}
+              </button>
+            }
+          </div>
+        }
       }
     </dialog>
   `,
@@ -36,6 +49,7 @@ import { ImageViewerService } from './image-viewer.service';
 export class ImageViewer {
   protected readonly viewer = inject(ImageViewerService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly drawing = viewChild<ElementRef<HTMLElement>>('drawing');
 
   constructor() {
     afterRenderEffect(() => {
@@ -44,6 +58,13 @@ export class ImageViewer {
         dialog.close();
       } else if (!dialog.open) {
         dialog.showModal();
+      }
+    });
+    // Le dessin d'un schéma est un élément déjà construit : il est posé tel quel.
+    afterRenderEffect(() => {
+      const drawing = this.viewer.image()?.drawing;
+      if (drawing) {
+        this.drawing()?.nativeElement.replaceChildren(drawing);
       }
     });
   }

@@ -496,6 +496,69 @@
       ]
     },
     {
+      "type": "diagram",
+      "attrs": {
+        "diagram": {
+          "version": 1,
+          "mode": "free",
+          "nodes": [
+            {
+              "id": "pret",
+              "shape": "rounded",
+              "x": 0,
+              "y": 0,
+              "width": 110,
+              "height": 50,
+              "text": "Prêt",
+              "color": "teal"
+            },
+            {
+              "id": "elu",
+              "shape": "rounded",
+              "x": 200,
+              "y": 0,
+              "width": 110,
+              "height": 50,
+              "text": "Élu",
+              "color": "blue"
+            }
+          ],
+          "edges": [
+            {
+              "id": "election",
+              "source": "pret",
+              "target": "elu",
+              "label": "élection"
+            },
+            {
+              "id": "preemption",
+              "source": "elu",
+              "target": "pret",
+              "routing": "orthogonal",
+              "dashed": true,
+              "label": "préemption",
+              "points": [
+                {
+                  "x": 255,
+                  "y": 100
+                },
+                {
+                  "x": 55,
+                  "y": 100
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Figure 2 : élection et préemption"
+        }
+      ]
+    },
+    {
       "type": "callout",
       "attrs": {
         "kind": "retenir",

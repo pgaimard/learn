@@ -13,6 +13,7 @@
       [editor]="editor"
       (imagePicked)="enqueue($event)"
       (slideshowRequested)="view.pickSlideshow()"
+      (diagramRequested)="view.insertDiagram()"
     />
   }
 </div>
@@ -89,6 +90,16 @@
           (picked)="insertTable(editor, $event); view.tablePicker.set(null)"
           (gridPicked)="insertGrid(editor, $event); view.tablePicker.set(null)"
           (closed)="view.tablePicker.set(null); editor.commands.focus()"
+        />
+      }
+    }
+    @if (view.editedDiagram(); as target) {
+      <!-- L'éditeur de schémas et sa bibliothèque de dessin ne sont chargés qu'à la demande. -->
+      @defer {
+        <app-diagram-editor
+          [diagram]="target.diagram"
+          [heading]="target.caption"
+          (closed)="view.closeDiagramEditor($event)"
         />
       }
     }

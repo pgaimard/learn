@@ -1,3 +1,4 @@
+import { ContentNode } from './content-node.js';
 import { extractPlainText } from './extract-plain-text.js';
 
 describe('extractPlainText', () => {
@@ -75,5 +76,39 @@ describe('extractPlainText', () => {
     });
 
     expect(text).toBe('Processus\nVrai ?\noui');
+  });
+});
+
+describe('extractPlainText, schéma', () => {
+  it('donne les textes du schéma puis sa légende', () => {
+    const document: ContentNode = {
+      type: 'doc',
+      content: [
+        {
+          type: 'diagram',
+          attrs: {
+            diagram: {
+              version: 1,
+              mode: 'free',
+              nodes: [
+                {
+                  id: 'a',
+                  shape: 'rectangle',
+                  x: 0,
+                  y: 0,
+                  width: 100,
+                  height: 50,
+                  text: 'Routeur',
+                },
+              ],
+              edges: [],
+            },
+          },
+          content: [{ type: 'text', text: 'Figure 1 : le réseau' }],
+        },
+      ],
+    };
+
+    expect(extractPlainText(document)).toBe('Routeur\nFigure 1 : le réseau');
   });
 });

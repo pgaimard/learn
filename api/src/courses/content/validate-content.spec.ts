@@ -120,6 +120,26 @@ describe('validateContent', () => {
     expect(errors).toEqual(['Bloc non autorisé : « iframe ».']);
   });
 
+  it('refuse un schéma dont le dessin sort du format', () => {
+    const errors = validateContent(
+      doc({
+        type: 'diagram',
+        attrs: {
+          diagram: {
+            version: 1,
+            mode: 'free',
+            nodes: [{ id: 'a' }],
+            edges: [],
+          },
+        },
+      }),
+    );
+
+    expect(errors).toEqual([
+      'Valeur non autorisée pour « diagram » sur « diagram ».',
+    ]);
+  });
+
   it('refuse un bloc mal placé', () => {
     const errors = validateContent(
       doc({ type: 'listItem', content: [paragraph('x')] }),

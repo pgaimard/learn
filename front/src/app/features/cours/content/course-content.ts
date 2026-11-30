@@ -12,13 +12,15 @@ import {
   untracked,
 } from '@angular/core';
 import { Editor } from '@tiptap/core';
-import { ImageViewerService } from '../../../core/ui/image-viewer.service';
+import { ImageViewerService, ViewerAction } from '../../../core/ui/image-viewer.service';
 import { SlideshowViewerService, ViewedSlideshow } from '../../../core/ui/slideshow-viewer.service';
 import { OpenedExercise, openedExercise } from '../exercise/exercise';
 import { applyChecked, QuizScore } from '../quiz/quiz-answers';
 import { MAX_SLIDES, selectSlideText, slideshowAtSelection } from '../slideshow/slideshow';
 import { setBookmarkBlock } from '../bookmark/bookmark-mark';
 import { ContentNode } from './content-node';
+import { Diagram } from '../../schemas/diagram';
+import { EMPTY_DIAGRAM, SHOWN_DIAGRAMS } from './diagram-block';
 import { revealPosition } from '../editor/sections/section-folding';
 import { SlashMenuState } from '../editor/slash/slash-menu-state';
 import { CodeBlockTarget } from '../editor/selection/selection-watcher';
@@ -31,6 +33,27 @@ import { MentionTerm, setMentionTerms } from './term-mentions';
 export interface ChangedQuiz {
   key: string;
   checked: boolean[][];
+}
+
+// Exports proposés sous un schéma ouvert en grand. Le code d'export, et la bibliothèque PDF
+// avec lui, ne sont chargés qu'au clic.
+function diagramExports(diagram: Diagram, caption: string): ViewerAction[] {
+  const run = (format: 'svg' | 'pdf') => (): void => {
+    void import('../../schemas/diagram-export').then((module) =>
+      module.exportDiagram(diagram, caption, format),
+    );
+  };
+  return [
+    { label: 'SVG', title: 'Télécharger le schéma en SVG, sur fond clair', run: run('svg') },
+    { label: 'PDF', title: 'Télécharger le schéma en PDF, sur fond clair', run: run('pdf') },
+  ];
+}
+
+// Schéma ouvert dans l'éditeur de schémas : la position de son bloc, son dessin et sa légende.
+export interface EditedDiagram {
+  pos: number;
+  diagram: Diagram;
+  caption: string;
 }
 
 // QCM validé en lecture : sa clé dans le cours et son score.
@@ -49,6 +72,7 @@ export interface CheckedQuiz extends QuizScore {
     '(quizchecked)': 'onQuizChecked($event)',
     '(quizhistory)': 'onQuizHistory($event)',
     '(quizchanged)': 'onQuizChanged($event)',
+    '(diagramedit)': 'onDiagramEdit($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -103,11 +127,14 @@ export class CourseContent {
   readonly selectionBar = signal<{ top: number; left: number } | null>(null);
   // Barre du bloc de code où se trouve le curseur : le bloc et son coin haut gauche.
   readonly codeBlockBar = signal<CodeBlockTarget | null>(null);
+  // Schéma ouvert dans l'éditeur de schémas ; null quand il est fermé.
+  readonly editedDiagram = signal<EditedDiagram | null>(null);
   // Menu « / » d'insertion de bloc.
   readonly slash = new SlashMenuState(
     () => this.editor(),
     () => this.pickImages(),
     () => this.pickSlideshow(),
+    () => this.insertDiagram(),
     (place) => this.tablePicker.set(place),
     () => this.exercises(),
   );
@@ -308,6 +335,11 @@ export class CourseContent {
       this.slideshowViewer.open(readSlideshow(slideshow));
       return;
     }
+    const drawing = image.closest<HTMLElement>('.diagram-drawing');
+    if (drawing) {
+      this.openDiagram(drawing);
+      return;
+    }
     if (!(image instanceof HTMLImageElement)) {
       return;
     }
@@ -317,6 +349,23 @@ export class CourseContent {
         src: image.getAttribute('src') ?? '',
         alt: image.alt,
         caption: figure.querySelector('figcaption')?.textContent.trim() ?? '',
+      });
+    }
+  }
+
+  // Montre en grand une copie du dessin d'un schéma, avec sa légende pour nom.
+  private openDiagram(holder: HTMLElement): void {
+    const svg = holder.querySelector('svg');
+    const figure = holder.closest('figure');
+    const caption = figure?.querySelector('figcaption')?.textContent.trim() ?? '';
+    const diagram = figure ? SHOWN_DIAGRAMS.get(figure) : undefined;
+    if (svg) {
+      this.imageViewer.open({
+        src: '',
+        alt: caption || 'Schéma',
+        caption,
+        drawing: svg.cloneNode(true) as SVGElement,
+        actions: diagram ? diagramExports(diagram, caption) : undefined,
       });
     }
   }
@@ -386,6 +435,69 @@ export class CourseContent {
     const block = editor.view.nodeDOM(pos);
     if (block instanceof HTMLElement && typeof block.scrollIntoView === 'function') {
       block.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  // Insère un schéma vide après le bloc du curseur et ouvre l'éditeur de schémas dessus.
+  insertDiagram(): void {
+    const editor = this.editor();
+    if (!editor) {
+      return;
+    }
+    const { $to, to } = editor.state.selection;
+    // Dans une ligne vide, le schéma la remplace ; sinon il se place après le bloc du
+    // curseur, sans couper son texte.
+    const position = $to.parent.content.size === 0 ? to : $to.after();
+    const block = { type: 'diagram', attrs: { diagram: EMPTY_DIAGRAM } };
+    editor.chain().focus().insertContentAt(position, block).run();
+    let inserted: number | null = null;
+    editor.state.doc.nodesBetween(
+      Math.max(0, position - 1),
+      editor.state.doc.content.size,
+      (node, pos) => {
+        if (
+          inserted === null &&
+          node.type.name === 'diagram' &&
+          node.attrs['diagram'] === EMPTY_DIAGRAM
+        ) {
+          inserted = pos;
+        }
+      },
+    );
+    if (inserted !== null) {
+      this.openDiagramEditor(inserted);
+    }
+  }
+
+  // Referme l'éditeur de schémas ; le dessin rendu remplace celui du bloc s'il a changé.
+  closeDiagramEditor(diagram: Diagram): void {
+    const edited = this.editedDiagram();
+    const editor = this.editor();
+    this.editedDiagram.set(null);
+    if (!edited || !editor) {
+      return;
+    }
+    if (JSON.stringify(diagram) !== JSON.stringify(edited.diagram)) {
+      editor.view.dispatch(editor.state.tr.setNodeAttribute(edited.pos, 'diagram', diagram));
+    }
+    editor.commands.focus();
+  }
+
+  protected onDiagramEdit(event: Event): void {
+    const pos: unknown = (event as CustomEvent).detail;
+    if (typeof pos === 'number') {
+      this.openDiagramEditor(pos);
+    }
+  }
+
+  private openDiagramEditor(pos: number): void {
+    const node = this.editor()?.state.doc.nodeAt(pos);
+    if (node?.type.name === 'diagram') {
+      this.editedDiagram.set({
+        pos,
+        diagram: node.attrs['diagram'] as Diagram,
+        caption: node.textContent.trim(),
+      });
     }
   }
 

@@ -1,0 +1,556 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  Cell,
+  ConnectionHandler,
+  EdgeHandlerConfig,
+  FitPlugin,
+  getDefaultPlugins,
+  Graph,
+  HandleConfig,
+  InternalEvent,
+  PopupMenuHandler,
+  RubberBandHandler,
+  SelectionHandler,
+  UndoManager,
+  VertexHandlerConfig,
+} from '@maxgraph/core';
+import { Icon, IconName } from '../../core/ui/icon';
+import { Diagram, NodeShape } from './diagram';
+import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
+import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { exportDiagram, ExportFormat } from './diagram-export';
+import { DiagramMenu } from './diagram-menu';
+import { nodeStyle } from './diagram-style';
+import { DiagramStyleBar } from './diagram-style-bar';
+import { applyStyle, selectionStyle, SelectionStyle, StyleChange } from './diagram-styling';
+
+// Forme proposée par la palette : sa taille et son texte à la création.
+interface PaletteShape {
+  shape: NodeShape;
+  label: string;
+  icon: IconName;
+  width: number;
+  height: number;
+  text: string;
+}
+
+const PALETTE: PaletteShape[] = [
+  {
+    shape: 'rectangle',
+    label: 'Rectangle',
+    icon: 'shape-rectangle',
+    width: 120,
+    height: 60,
+    text: '',
+  },
+  {
+    shape: 'rounded',
+    label: 'Rectangle arrondi',
+    icon: 'shape-rounded',
+    width: 120,
+    height: 60,
+    text: '',
+  },
+  { shape: 'ellipse', label: 'Ellipse', icon: 'shape-ellipse', width: 120, height: 70, text: '' },
+  { shape: 'diamond', label: 'Losange', icon: 'shape-diamond', width: 120, height: 80, text: '' },
+  { shape: 'cylinder', label: 'Cylindre', icon: 'shape-cylinder', width: 80, height: 90, text: '' },
+  { shape: 'note', label: 'Note', icon: 'shape-note', width: 140, height: 70, text: '' },
+  {
+    shape: 'text',
+    label: 'Texte libre',
+    icon: 'shape-text',
+    width: 120,
+    height: 30,
+    text: 'Texte',
+  },
+  {
+    shape: 'container',
+    label: 'Conteneur',
+    icon: 'shape-container',
+    width: 260,
+    height: 180,
+    text: 'Zone',
+  },
+];
+
+// Raccourcis avec Ctrl ou Cmd, puis touches seules.
+const COMMAND_KEYS: Partial<Record<string, DiagramAction>> = {
+  x: 'cut',
+  c: 'copy',
+  v: 'paste',
+  d: 'duplicate',
+  g: 'group',
+  'shift+g': 'ungroup',
+};
+const PLAIN_KEYS: Partial<Record<string, DiagramAction>> = {
+  delete: 'delete',
+  backspace: 'delete',
+};
+// Sens du déplacement de la sélection pour chaque flèche.
+const ARROW_STEPS: Partial<Record<string, [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+// Ce qu'un clic sur la cellule sélectionne : la forme elle-même, ou le groupe le plus large
+// qui la porte, comme le fait le clic gauche.
+function selectable(graph: Graph, cell: Cell): Cell {
+  let target = cell;
+  for (let parent = cell.getParent(); parent?.isVertex(); parent = parent.getParent()) {
+    if (!graph.isSwimlane(parent)) {
+      target = parent;
+    }
+  }
+  return target;
+}
+
+interface OpenMenu {
+  top: number;
+  left: number;
+  selection: SelectionState;
+}
+
+// Place réservée au menu des actions, pour qu'il ne sorte pas de la zone de travail.
+const MENU_WIDTH = 264;
+const MENU_HEIGHT = 340;
+const MENU_MARGIN = 6;
+
+const ACCENT = 'var(--color-accent)';
+const GRID = 10;
+// Écart minimal entre deux points du fond, en pixels à l'écran.
+const MIN_DOT_SPACING = 8;
+const ZOOM_STEP = 1.2;
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 4;
+// Décalage entre deux formes ajoutées à la suite, pour qu'elles ne se recouvrent pas.
+const INSERT_SHIFT = 20;
+
+// Éditeur de schémas, dans une fenêtre qui occupe presque tout l'écran. Il reçoit un schéma
+// et rend, à sa fermeture, le schéma tel qu'il a été laissé.
+@Component({
+  selector: 'app-diagram-editor',
+  imports: [DiagramMenu, DiagramStyleBar, Icon],
+  templateUrl: './diagram-editor.html',
+  styleUrl: './diagram-editor.css',
+  host: {
+    // La bibliothèque de dessin garde le curseur hors de la fenêtre : les raccourcis
+    // s'écoutent sur tout le document.
+    '(document:keydown)': 'onKey($event)',
+    '(document:keyup)': 'onKeyUp($event)',
+    '(window:blur)': 'isPanning.set(false)',
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DiagramEditor {
+  readonly diagram = input.required<Diagram>();
+  // Ce qui nomme le schéma dans l'en-tête : sa légende.
+  readonly heading = input('');
+
+  // Émis à la fermeture, par « Terminer » ou par Échap.
+  readonly closed = output<Diagram>();
+
+  protected readonly palette = PALETTE;
+  protected readonly canUndo = signal(false);
+  protected readonly canRedo = signal(false);
+  protected readonly zoomPercent = signal(100);
+  // Outil « Lien » : tant qu'il est actif, glisser depuis une forme trace un lien au lieu
+  // de la déplacer.
+  protected readonly isLinking = signal(false);
+
+  protected readonly isExporting = signal(false);
+  protected readonly exportError = signal(false);
+  // Style de la sélection, montré par la barre de styles ; null sans sélection.
+  protected readonly style = signal<SelectionStyle | null>(null);
+  // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
+  protected readonly isPanning = signal(false);
+  // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
+  // dans la zone de travail et ce que la sélection permet.
+  protected readonly menu = signal<OpenMenu | null>(null);
+
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly work = viewChild.required<ElementRef<HTMLElement>>('work');
+  private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
+  private readonly history = new UndoManager();
+  private graph: Graph | null = null;
+  private inserted = 0;
+
+  constructor() {
+    afterNextRender(() => {
+      const dialog = this.dialog().nativeElement;
+      // showModal manque à l'environnement de test : la fenêtre y est simplement ouverte.
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+      this.graph = this.open(this.canvas().nativeElement);
+    });
+    inject(DestroyRef).onDestroy(() => this.graph?.destroy());
+  }
+
+  private open(container: HTMLElement): Graph {
+    // Poignées et cadres de sélection dans la couleur d'accent de l'application.
+    VertexHandlerConfig.selectionColor = ACCENT;
+    EdgeHandlerConfig.selectionColor = ACCENT;
+    HandleConfig.strokeColor = ACCENT;
+    HandleConfig.fillColor = 'var(--color-surface)';
+    InternalEvent.disableContextMenu(container);
+    const graph = createGraph(container, [...getDefaultPlugins(), RubberBandHandler]);
+    this.setLinking(graph, false);
+    // Cadre qui suit une forme pendant son déplacement : noir par défaut, invisible en sombre.
+    const mover = graph.getPlugin<SelectionHandler>('SelectionHandler');
+    if (mover) {
+      mover.previewColor = ACCENT;
+      // Traits d'alignement sur les formes voisines pendant un déplacement.
+      mover.guidesEnabled = true;
+    }
+    // Le clic droit ouvre le menu de l'application, qui règle lui-même la sélection : celui
+    // de la bibliothèque ne doit pas la refaire au relâchement du bouton.
+    const popup = graph.getPlugin<PopupMenuHandler>('PopupMenuHandler');
+    if (popup) {
+      popup.selectOnPopup = false;
+      popup.clearSelectionOnBackground = false;
+    }
+    // Maj + clic ajoute une forme à la sélection ou l'en retire, comme Ctrl ou Cmd + clic.
+    const isToggle = graph.isToggleEvent.bind(graph);
+    graph.isToggleEvent = (event: MouseEvent) => event.shiftKey || isToggle(event);
+    // Option (Alt) tenue pendant un glisser, avec ou sans Cmd : la sélection est dupliquée
+    // et c'est la copie qui se déplace. La touche ne coupe plus l'aimantation à la grille.
+    graph.isCloneEvent = (event: MouseEvent) => event.altKey;
+    graph.isGridEnabledEvent = () => true;
+    // Sans cela, Option lancerait une sélection au lasso même au-dessus d'une forme.
+    const lasso = graph.getPlugin<RubberBandHandler>('RubberBandHandler');
+    if (lasso) {
+      lasso.isForceRubberbandEvent = () => false;
+    }
+    graph.setAllowDanglingEdges(false);
+    graph.setDisconnectOnMove(false);
+    // Une forme déposée sur un conteneur y entre.
+    graph.setDropEnabled(true);
+    graph.setGridSize(GRID);
+    drawDiagram(graph, this.diagram());
+    this.center(graph);
+    this.watch(graph, container);
+    return graph;
+  }
+
+  // Tient à jour l'historique, les boutons et le zoom affichés.
+  private watch(graph: Graph, container: HTMLElement): void {
+    const record = (_sender: unknown, event: { getProperty: (name: string) => unknown }): void => {
+      this.history.undoableEditHappened(event.getProperty('edit') as never);
+      this.refresh();
+    };
+    graph.getDataModel().addListener(InternalEvent.UNDO, record);
+    graph.getView().addListener(InternalEvent.UNDO, record);
+    graph.getSelectionModel().addListener(InternalEvent.CHANGE, () => this.refresh());
+    const zoomed = (): void => this.zoomPercent.set(Math.round(graph.getView().getScale() * 100));
+    graph.getView().addListener(InternalEvent.SCALE, zoomed);
+    graph.getView().addListener(InternalEvent.SCALE_AND_TRANSLATE, zoomed);
+    // Le fond pointé suit la zone de dessin : les formes restent posées sur ses points.
+    const moved = (): void => this.placeGrid(graph, container);
+    for (const event of [
+      InternalEvent.TRANSLATE,
+      InternalEvent.SCALE,
+      InternalEvent.SCALE_AND_TRANSLATE,
+    ]) {
+      graph.getView().addListener(event, moved);
+    }
+    moved();
+    container.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+    container.addEventListener('contextmenu', (event) => this.openMenuAt(graph, event));
+    // En phase de capture : le geste est pris avant que la bibliothèque ne le voie.
+    container.addEventListener('mousedown', (event) => this.startPan(graph, event), true);
+  }
+
+  // Hors de l'outil « Lien », aucun lien ne se trace ; avec lui, toute la surface d'une
+  // forme est un point de départ.
+  private setLinking(graph: Graph, active: boolean): void {
+    const handler = graph.getPlugin<ConnectionHandler>('ConnectionHandler');
+    if (handler) {
+      handler.setEnabled(active);
+      handler.marker.hotspotEnabled = false;
+      handler.marker.validColor = ACCENT;
+    }
+    // Un lien manqué ne doit pas déplacer la forme de départ.
+    graph.setCellsMovable(!active);
+    this.isLinking.set(active);
+  }
+
+  // Passe à l'outil « Lien » (true) ou revient à l'outil « Sélection ».
+  protected useTool(linking: boolean): void {
+    if (this.graph) {
+      this.setLinking(this.graph, linking);
+    }
+  }
+
+  // Cale le fond pointé sur le schéma : un point par pas de grille, à la même échelle et au
+  // même décalage que le dessin. En vue réduite, un point sur deux, puis sur quatre, pour
+  // que le fond reste lisible.
+  private placeGrid(graph: Graph, container: HTMLElement): void {
+    const view = graph.getView();
+    let tile = GRID * view.getScale();
+    // Une échelle nulle (zone sans taille) ne donne aucun fond à caler.
+    if (!(tile > 0)) {
+      return;
+    }
+    while (tile < MIN_DOT_SPACING) {
+      tile *= 2;
+    }
+    const origin = view.getTranslate();
+    // Le point est au centre de sa tuile : la tuile est reculée d'une demi-largeur.
+    const x = origin.x * view.getScale() - tile / 2;
+    const y = origin.y * view.getScale() - tile / 2;
+    container.style.backgroundSize = `${tile}px ${tile}px`;
+    container.style.backgroundPosition = `${x}px ${y}px`;
+  }
+
+  private refresh(): void {
+    this.canUndo.set(this.history.canUndo());
+    this.canRedo.set(this.history.canRedo());
+    this.style.set(this.graph ? selectionStyle(this.graph) : null);
+  }
+
+  // Montre tout le schéma, sans jamais l'agrandir au-delà de sa taille réelle.
+  private center(graph: Graph): void {
+    const fit = graph.getPlugin<FitPlugin>('fit');
+    if (fit && graph.getDefaultParent().getChildren().length > 0) {
+      fit.maxFitScale = 1;
+      fit.fitCenter({ margin: 40 });
+    }
+  }
+
+  // Molette : déplace la zone de dessin ; avec Ctrl ou Cmd (ou un pincement), zoome.
+  private onWheel(event: WheelEvent): void {
+    const graph = this.graph;
+    if (!graph) {
+      return;
+    }
+    event.preventDefault();
+    if (event.ctrlKey || event.metaKey) {
+      this.zoom(event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+      return;
+    }
+    const view = graph.getView();
+    const translate = view.getTranslate();
+    view.setTranslate(
+      translate.x - event.deltaX / view.getScale(),
+      translate.y - event.deltaY / view.getScale(),
+    );
+  }
+
+  protected add(entry: PaletteShape): void {
+    const graph = this.graph;
+    if (!graph) {
+      return;
+    }
+    const view = graph.getView();
+    const container = this.canvas().nativeElement;
+    const shift = (this.inserted++ % 8) * INSERT_SHIFT;
+    // Milieu de la zone visible, dans le repère du schéma.
+    const x = container.clientWidth / 2 / view.getScale() - view.getTranslate().x;
+    const y = container.clientHeight / 2 / view.getScale() - view.getTranslate().y;
+    const cell = graph.insertVertex({
+      parent: graph.getDefaultParent(),
+      value: entry.text,
+      position: [graph.snap(x - entry.width / 2 + shift), graph.snap(y - entry.height / 2 + shift)],
+      size: [entry.width, entry.height],
+      style: nodeStyle({ shape: entry.shape }),
+    });
+    graph.setSelectionCell(cell);
+    container.focus();
+  }
+
+  protected undo(): void {
+    this.history.undo();
+    this.refresh();
+  }
+
+  protected redo(): void {
+    this.history.redo();
+    this.refresh();
+  }
+
+  protected zoom(factor: number): void {
+    const graph = this.graph;
+    if (graph) {
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, graph.getView().getScale() * factor));
+      graph.zoomTo(scale, true);
+    }
+  }
+
+  protected zoomIn(): void {
+    this.zoom(ZOOM_STEP);
+  }
+
+  protected zoomOut(): void {
+    this.zoom(1 / ZOOM_STEP);
+  }
+
+  // Barre d'espace tenue : le glisser déplace la zone, sans sélectionner ni bouger de forme.
+  private startPan(graph: Graph, event: MouseEvent): void {
+    if (!this.isPanning() || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const view = graph.getView();
+    const origin = view.getTranslate().clone();
+    const move = (moved: MouseEvent): void =>
+      view.setTranslate(
+        origin.x + (moved.clientX - event.clientX) / view.getScale(),
+        origin.y + (moved.clientY - event.clientY) / view.getScale(),
+      );
+    const stop = (): void => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', stop);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', stop);
+  }
+
+  // Clic droit : la forme ou le lien visé devient la sélection, sauf s'il en fait déjà
+  // partie ; dans le vide, la sélection est levée.
+  private openMenuAt(graph: Graph, event: MouseEvent): void {
+    event.preventDefault();
+    const canvas = this.canvas().nativeElement.getBoundingClientRect();
+    const cell = graph.getCellAt(event.clientX - canvas.left, event.clientY - canvas.top);
+    if (!cell) {
+      graph.clearSelection();
+    } else if (!graph.isCellSelected(cell) && !graph.isCellSelected(selectable(graph, cell))) {
+      graph.setSelectionCell(selectable(graph, cell));
+    }
+    const work = this.work().nativeElement.getBoundingClientRect();
+    this.showMenu(graph, event.clientX - work.left, event.clientY - work.top);
+  }
+
+  // Ouvre le menu sous le bouton de l'en-tête, pour la sélection en cours.
+  protected openMenu(): void {
+    if (this.graph) {
+      this.showMenu(this.graph, Number.MAX_SAFE_INTEGER, MENU_MARGIN);
+    }
+  }
+
+  // Le menu reste dans la zone de travail, même ouvert près d'un bord.
+  private showMenu(graph: Graph, left: number, top: number): void {
+    const work = this.work().nativeElement;
+    this.menu.set({
+      left: Math.max(MENU_MARGIN, Math.min(left, work.clientWidth - MENU_WIDTH - MENU_MARGIN)),
+      top: Math.max(MENU_MARGIN, Math.min(top, work.clientHeight - MENU_HEIGHT - MENU_MARGIN)),
+      selection: selectionState(graph),
+    });
+  }
+
+  protected run(action: DiagramAction): void {
+    this.menu.set(null);
+    if (this.graph) {
+      runAction(this.graph, action);
+      this.canvas().nativeElement.focus();
+    }
+  }
+
+  // Télécharge le schéma tel qu'il est dessiné, sans fermer la fenêtre.
+  protected async exportAs(format: ExportFormat): Promise<void> {
+    const graph = this.graph;
+    if (!graph) {
+      return;
+    }
+    graph.stopEditing(false);
+    this.isExporting.set(true);
+    this.exportError.set(false);
+    try {
+      await exportDiagram(readDiagram(graph), this.heading(), format);
+    } catch {
+      this.exportError.set(true);
+    } finally {
+      this.isExporting.set(false);
+    }
+  }
+
+  protected restyle(change: StyleChange): void {
+    if (this.graph) {
+      applyStyle(this.graph, change);
+      this.refresh();
+    }
+  }
+
+  protected fit(): void {
+    if (this.graph) {
+      this.center(this.graph);
+    }
+  }
+
+  // Raccourcis de la fenêtre ; pendant la saisie d'un texte, les touches vont au texte.
+  protected onKey(event: KeyboardEvent): void {
+    const graph = this.graph;
+    // Menu ouvert : ses touches lui reviennent.
+    if (!graph || graph.isEditing() || this.menu()) {
+      return;
+    }
+    if (event.key === ' ') {
+      // Sans cela, la barre d'espace actionnerait le dernier bouton cliqué.
+      event.preventDefault();
+      this.isPanning.set(true);
+      return;
+    }
+    const command = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    const action = command ? COMMAND_KEYS[event.shiftKey ? `shift+${key}` : key] : PLAIN_KEYS[key];
+    const step = ARROW_STEPS[event.key];
+    if (action) {
+      runAction(graph, action);
+    } else if (command && key === 'z') {
+      if (event.shiftKey) {
+        this.redo();
+      } else {
+        this.undo();
+      }
+    } else if (command && key === 'y') {
+      this.redo();
+    } else if (command && key === 'a') {
+      graph.selectAll();
+    } else if (step && !command) {
+      // Maj : au pixel près, hors de la grille.
+      const distance = event.shiftKey ? 1 : GRID;
+      nudge(graph, step[0] * distance, step[1] * distance);
+    } else {
+      return;
+    }
+    event.preventDefault();
+  }
+
+  protected onKeyUp(event: KeyboardEvent): void {
+    if (event.key === ' ' && this.isPanning()) {
+      event.preventDefault();
+      this.isPanning.set(false);
+    }
+  }
+
+  // Ferme la fenêtre en gardant le texte en cours de saisie. event : fermeture par Échap.
+  protected finish(event?: Event): void {
+    event?.preventDefault();
+    const graph = this.graph;
+    if (event && this.menu()) {
+      // Échap ferme d'abord le menu.
+      this.menu.set(null);
+    } else if (graph && event && this.isLinking()) {
+      // Échap quitte d'abord l'outil « Lien » ; la fenêtre reste ouverte.
+      this.setLinking(graph, false);
+    } else if (graph) {
+      graph.stopEditing(false);
+      this.closed.emit(readDiagram(graph));
+    }
+  }
+}

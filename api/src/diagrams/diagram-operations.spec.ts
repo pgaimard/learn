@@ -1,0 +1,155 @@
+import { Diagram } from './diagram.js';
+import { DiagramEditError, editDiagram } from './diagram-operations.js';
+import { validateDiagram } from './validate-diagram.js';
+
+const DIAGRAM: Diagram = {
+  version: 1,
+  mode: 'free',
+  nodes: [
+    {
+      id: 'zone',
+      shape: 'container',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+      text: 'Zone',
+    },
+    {
+      id: 'a',
+      shape: 'rectangle',
+      x: 20,
+      y: 60,
+      width: 120,
+      height: 60,
+      parent: 'zone',
+    },
+    {
+      id: 'b',
+      shape: 'rectangle',
+      x: 240,
+      y: 60,
+      width: 120,
+      height: 60,
+      parent: 'zone',
+    },
+    { id: 'c', shape: 'ellipse', x: 500, y: 60, width: 120, height: 60 },
+  ],
+  edges: [
+    { id: 'ab', source: 'a', target: 'b' },
+    { id: 'bc', source: 'b', target: 'c', label: 'envoie' },
+  ],
+};
+
+describe('editDiagram', () => {
+  it('ne modifie pas le schéma reçu', () => {
+    const before = JSON.stringify(DIAGRAM);
+
+    editDiagram(DIAGRAM, [{ op: 'remove_node', id: 'c' }]);
+
+    expect(JSON.stringify(DIAGRAM)).toBe(before);
+  });
+
+  it('ajoute une forme sans position sous le dessin, sans déplacer les autres', () => {
+    const result = editDiagram(DIAGRAM, [
+      { op: 'add_node', node: { id: 'd', shape: 'note', text: 'À vérifier' } },
+    ]);
+    const added = result.nodes.find((node) => node.id === 'd');
+
+    expect(result.nodes.slice(0, 4)).toEqual(DIAGRAM.nodes);
+    expect(added?.y).toBeGreaterThanOrEqual(200);
+    expect(validateDiagram(result)).toEqual([]);
+  });
+
+  it('donne un identifiant libre à une forme ou à un lien ajouté sans en donner', () => {
+    const result = editDiagram(DIAGRAM, [
+      { op: 'add_node', node: { shape: 'rectangle', x: 0, y: 300 } },
+      { op: 'add_node', node: { shape: 'rectangle', x: 200, y: 300 } },
+      { op: 'add_edge', edge: { source: 'node-1', target: 'node-2' } },
+    ]);
+
+    expect(result.nodes.slice(4).map((node) => node.id)).toEqual([
+      'node-1',
+      'node-2',
+    ]);
+    expect(result.edges.at(-1)).toEqual({
+      id: 'edge-1',
+      source: 'node-1',
+      target: 'node-2',
+    });
+  });
+
+  it('ne change que les champs donnés d’une forme ou d’un lien', () => {
+    const result = editDiagram(DIAGRAM, [
+      {
+        op: 'update_node',
+        id: 'c',
+        changes: { text: 'Client', color: 'blue' },
+      },
+      {
+        op: 'update_edge',
+        id: 'bc',
+        changes: { endArrow: 'triangle', dashed: true },
+      },
+    ]);
+
+    expect(result.nodes[3]).toEqual({
+      ...DIAGRAM.nodes[3],
+      text: 'Client',
+      color: 'blue',
+    });
+    expect(result.edges[1]).toEqual({
+      ...DIAGRAM.edges[1],
+      endArrow: 'triangle',
+      dashed: true,
+    });
+  });
+
+  it('détache une forme de son conteneur avec « parent » à null', () => {
+    const result = editDiagram(DIAGRAM, [
+      { op: 'update_node', id: 'b', changes: { parent: null } },
+    ]);
+
+    expect(result.nodes[2].parent).toBeUndefined();
+  });
+
+  it('retire avec une forme celles qu’elle porte et tous leurs liens', () => {
+    const result = editDiagram(DIAGRAM, [{ op: 'remove_node', id: 'zone' }]);
+
+    expect(result.nodes.map((node) => node.id)).toEqual(['c']);
+    expect(result.edges).toEqual([]);
+  });
+
+  it('retire un lien sans toucher aux formes', () => {
+    const result = editDiagram(DIAGRAM, [{ op: 'remove_edge', id: 'ab' }]);
+
+    expect(result.nodes).toEqual(DIAGRAM.nodes);
+    expect(result.edges.map((edge) => edge.id)).toEqual(['bc']);
+  });
+
+  it('refuse une forme ou un lien absent, en nommant l’opération', () => {
+    expect(() =>
+      editDiagram(DIAGRAM, [
+        { op: 'remove_edge', id: 'ab' },
+        { op: 'update_node', id: 'z', changes: { text: 'x' } },
+      ]),
+    ).toThrow(
+      new DiagramEditError(
+        'Opération 2 : Il n’y a pas de forme « z » dans le schéma.',
+      ),
+    );
+  });
+
+  it('refuse un résultat qui sort du format : lien vers une forme absente, identifiant pris', () => {
+    expect(() =>
+      editDiagram(DIAGRAM, [
+        { op: 'add_edge', edge: { source: 'a', target: 'nulle-part' } },
+      ]),
+    ).toThrow('est relié à une forme absente du schéma');
+    expect(() =>
+      editDiagram(DIAGRAM, [
+        { op: 'add_node', node: { id: 'a', shape: 'rectangle' } },
+      ]),
+    ).toThrow('Identifiant en double');
+  });
+});

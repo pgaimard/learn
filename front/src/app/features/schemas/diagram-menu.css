@@ -1,0 +1,38 @@
+:host {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  width: 16.5rem;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.kbd {
+  margin-left: auto;
+}
+
+hr {
+  margin: 5px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.title {
+  margin: 5px 0 0;
+  padding: 0.375rem 0.5rem 0.1875rem;
+  border-top: 1px solid var(--color-border-soft);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.row {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0 0.25rem;
+}

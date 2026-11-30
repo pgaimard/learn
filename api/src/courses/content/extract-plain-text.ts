@@ -1,3 +1,5 @@
+import { diagramText } from '../../diagrams/diagram-text.js';
+import { isDiagram } from '../../diagrams/validate-diagram.js';
 import { ContentNode } from './content-node.js';
 
 const INLINE_CONTAINERS = new Set([
@@ -5,6 +7,7 @@ const INLINE_CONTAINERS = new Set([
   'heading',
   'codeBlock',
   'figure',
+  'diagram',
   'quizChoice',
 ]);
 // Blocs dont le titre est un attribut : il se cherche comme le reste.
@@ -20,6 +23,11 @@ function collect(node: ContentNode, lines: string[]): void {
   const title: unknown = TITLED.has(node.type) ? node.attrs?.['title'] : '';
   if (typeof title === 'string' && title.trim().length > 0) {
     lines.push(title.trim());
+  }
+  const diagram: unknown =
+    node.type === 'diagram' ? node.attrs?.['diagram'] : null;
+  if (isDiagram(diagram) && diagramText(diagram).length > 0) {
+    lines.push(diagramText(diagram));
   }
   if (INLINE_CONTAINERS.has(node.type)) {
     const text = inlineText(node).trim();

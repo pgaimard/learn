@@ -1,0 +1,166 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Diagram } from './diagram';
+import { DiagramEditor } from './diagram-editor';
+
+const DIAGRAM: Diagram = {
+  version: 1,
+  mode: 'free',
+  nodes: [
+    { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 100, height: 50, text: 'Client' },
+    { id: 'b', shape: 'ellipse', x: 200, y: 0, width: 100, height: 50, color: 'blue' },
+  ],
+  edges: [{ id: 'lien', source: 'a', target: 'b', label: 'appelle' }],
+};
+
+describe('DiagramEditor', () => {
+  let fixture: ComponentFixture<DiagramEditor>;
+  let closed: Diagram[];
+
+  function button(label: string): HTMLButtonElement {
+    const found = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      `button[aria-label="${label}"]`,
+    );
+    if (!found) {
+      throw new Error(`Bouton introuvable : ${label}`);
+    }
+    return found;
+  }
+
+  function finish(): Diagram {
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('button');
+    [...buttons].find((entry) => entry.textContent.trim() === 'Terminer')?.click();
+    return closed[closed.length - 1];
+  }
+
+  beforeEach(async () => {
+    closed = [];
+    fixture = TestBed.createComponent(DiagramEditor);
+    fixture.componentRef.setInput('diagram', DIAGRAM);
+    fixture.componentInstance.closed.subscribe((diagram) => closed.push(diagram));
+    await fixture.whenStable();
+  });
+
+  it('rend le schéma reçu tel quel quand rien n’a été touché', () => {
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
+  it('ajoute la forme choisie dans la palette', () => {
+    button('Ajouter : Losange').click();
+
+    const diagram = finish();
+
+    expect(diagram.nodes).toHaveLength(3);
+    expect(diagram.nodes[2]).toMatchObject({ shape: 'diamond', width: 120, height: 80 });
+    expect(diagram.nodes[2].id).toMatch(/^[A-Za-z0-9_-]{1,40}$/);
+  });
+
+  it('annule puis rétablit un ajout', async () => {
+    button('Ajouter : Note').click();
+    await fixture.whenStable();
+    expect(button('Annuler').disabled).toBe(false);
+
+    button('Annuler').click();
+    await fixture.whenStable();
+    expect(finish().nodes).toHaveLength(2);
+
+    button('Rétablir').click();
+    expect(finish().nodes).toHaveLength(3);
+  });
+
+  it('supprime la sélection avec Suppr, et ses liens avec elle', () => {
+    button('Ajouter : Rectangle').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
+  it('duplique la sélection avec Ctrl+D', () => {
+    button('Ajouter : Rectangle').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true }));
+
+    expect(finish().nodes).toHaveLength(4);
+  });
+
+  it('déplace la sélection aux flèches, d’un pas de grille', () => {
+    button('Ajouter : Rectangle').click();
+    const before = finish().nodes[2];
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+
+    expect(finish().nodes[2]).toMatchObject({ x: before.x + 10, y: before.y });
+  });
+
+  it('ouvre le menu des actions, grisé selon la sélection, et le referme après une action', async () => {
+    button('Ajouter : Rectangle').click();
+    button('Actions sur la sélection').click();
+    await fixture.whenStable();
+    const menu = (fixture.nativeElement as HTMLElement).querySelector('app-diagram-menu');
+    const items = [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const item = (label: string): HTMLButtonElement | undefined =>
+      items.find((entry) => entry.textContent.includes(label));
+
+    expect(item('Dupliquer')?.disabled).toBe(false);
+    expect(item('Grouper')?.disabled).toBe(true);
+
+    item('Supprimer')?.click();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-diagram-menu')).toBeNull();
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
+  it('passe en déplacement de la zone tant que la barre d’espace est tenue', async () => {
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('.canvas');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    await fixture.whenStable();
+    expect(canvas?.classList.contains('is-panning')).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+    await fixture.whenStable();
+    expect(canvas?.classList.contains('is-panning')).toBe(false);
+  });
+
+  it('déplace la zone, et aucune forme, par un glisser fait barre d’espace tenue', () => {
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('.canvas');
+    const target = canvas?.querySelector('svg') ?? canvas;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+
+    target?.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }),
+    );
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 160, clientY: 130 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 160, clientY: 130 }));
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+
+    expect(finish()).toEqual(DIAGRAM);
+  });
+
+  it('laisse la barre de styles inactive sans sélection, puis colore la forme sélectionnée', async () => {
+    expect(button('Couleur : Bleu').disabled).toBe(true);
+
+    button('Ajouter : Rectangle').click();
+    await fixture.whenStable();
+    expect(button('Couleur : Bleu').disabled).toBe(false);
+
+    button('Couleur : Bleu').click();
+    await fixture.whenStable();
+
+    expect(button('Couleur : Bleu').getAttribute('aria-pressed')).toBe('true');
+    expect(finish().nodes[2]).toMatchObject({ shape: 'rectangle', color: 'blue' });
+  });
+
+  it('s’ouvre sur l’outil Sélection, passe à l’outil Lien et en revient', async () => {
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
+
+    button('Outil Lien').click();
+    await fixture.whenStable();
+    expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('false');
+
+    button('Outil Sélection').click();
+    await fixture.whenStable();
+    expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
+  });
+});

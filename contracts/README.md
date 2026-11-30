@@ -52,6 +52,7 @@ Règles de `cours.md` :
 - un encadré est une citation dont la première ligne est son marqueur : `[!retenir]`, `[!change]`,
   `[!attention]`, `[!definition]`, `[!savoir]`, `[!noter]` ou `[!astuce]` (voir « Encadrés ») ;
 - une image est seule dans son paragraphe : `![texte alternatif](images/fig-01.svg "Légende")` ;
+- un schéma dessiné dans l'application est un bloc de code de langage `schema` (voir « Schéma ») ;
 - le HTML n'est pas interprété : il reste du texte.
 
 ### Encadrés
@@ -500,3 +501,81 @@ Ce que fait l'import :
 
 `commandes.example.json` est lu par les tests de l'API (`parse-commands.spec.ts`,
 `command-imports.e2e-spec.ts`).
+
+## Schéma
+
+`diagram.example.json` est un schéma d'exemple, en mode libre, qui utilise toutes les formes et
+toutes les propriétés du format. L'API vérifie que sa liste blanche l'accepte
+(`validate-diagram.spec.ts`).
+
+Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
+format et son contenu est la légende, comme pour une image. `course-content.example.json` en
+contient un.
+
+### Schéma en Markdown
+
+Un schéma s'écrit comme un bloc de code de langage `schema`. Sa légende suit le mot `schema` sur
+la ligne d'ouverture ; le corps est le schéma en JSON :
+
+````markdown
+```schema Figure 2 : élection et préemption
+{
+  "version": 1,
+  "mode": "free",
+  "nodes": [
+    {"id":"pret","shape":"rounded","text":"Prêt","color":"teal"},
+    {"id":"elu","shape":"rounded","text":"Élu","color":"blue"}
+  ],
+  "edges": [
+    {"id":"election","source":"pret","target":"elu","label":"élection"},
+    {"id":"preemption","source":"elu","target":"pret","routing":"orthogonal","dashed":true,"label":"préemption"}
+  ]
+}
+```
+````
+
+Règles :
+
+- **positions et tailles facultatives à l'écriture** : une forme peut être donnée sans `x`, `y`,
+  `width` ni `height`. L'application estime la taille d'après le texte et place les formes. Si
+  aucune forme n'a de position, toutes sont rangées de gauche à droite en suivant les liens. Si
+  certaines en ont une, elles ne bougent pas et les autres sont posées sous le dessin. `x` et `y`
+  se donnent ensemble ;
+- le plus simple est donc de ne placer aucune forme et de laisser l'application faire : elle rend
+  ensuite le schéma complet, avec ses positions, que l'on peut retoucher ;
+- un lien n'a pas à donner son tracé : `routing: "orthogonal"` suffit pour un lien coudé, dont
+  l'application calcule les coudes et les points d'attache à l'affichage. `points` ne sert qu'à
+  garder des coudes posés à la main dans l'éditeur ;
+- le texte d'une forme ne revient pas à la ligne tout seul : écrire `\n` là où il doit être coupé ;
+- la légende tient sur la ligne d'ouverture, sans mise en forme ni accent grave ;
+- un bloc `schema` dont le JSON est mal formé, ou sort du format décrit plus bas, fait refuser
+  l'écriture, avec un message qui dit ce qui ne va pas ;
+- à préférer à une image SVG pour tout schéma fait de boîtes et de flèches : il suit le thème de
+  l'application et se retouche ensuite à la main.
+
+Par le connecteur, un schéma se crée en insérant ce bloc (`insert_block`, ou dans le Markdown
+d'une section ou d'un cours), se lit avec `read_blocks`, et se retouche sans le réécrire avec
+`edit_diagram` : ajouter, changer ou retirer une forme ou un lien.
+
+Le format ne dépend pas de la bibliothèque de dessin :
+
+- `version` vaut 1 ; `mode` vaut `free` (schéma libre) ;
+- `nodes` : les formes, dans leur ordre d'empilement (la dernière est au-dessus). Chacune a un
+  `id` unique dans le schéma (lettres, chiffres, `-` et `_`, 40 caractères au plus), une `shape`
+  (`rectangle`, `rounded`, `ellipse`, `diamond`, `cylinder`, `note`, `text`, `container`, `group`),
+  une position `x`, `y` et une taille `width`, `height`. La position est celle du coin haut
+  gauche, toujours absolue, même pour une forme placée dans une autre ;
+- `text` est le texte de la forme ; `parent` désigne le conteneur (`container`, zone titrée) ou le
+  groupe (`group`, qui ne dessine rien) qui la porte ;
+- `edges` : les liens. Chacun a un `id`, une `source` et une `target`, qui sont des formes du
+  schéma. `routing` vaut `straight` (par défaut) ou `orthogonal` (coudé) ; `startArrow` et
+  `endArrow` donnent la pointe de chaque bout : `none` (aucune, par défaut au départ), `arrow`
+  (flèche pleine, par défaut à l'arrivée), `open` (flèche ouverte), `triangle` (triangle vide),
+  `diamond` (losange vide) ou `diamond-filled` (losange plein) ; `dashed` donne un trait pointillé ;
+  `label` est l'étiquette ; `points` liste les points de passage posés à la main ;
+- formes et liens acceptent `color` (`neutral` par défaut, `teal`, `blue`, `amber`, `purple`,
+  `pink`, `green`), `strokeWidth` (1 par défaut, 2 ou 3) et `textSize` (`small`, `medium` par
+  défaut, `large`). Une couleur est un nom : sa teinte dépend du thème.
+
+Toute autre propriété fait refuser le schéma. Limites : 500 formes, 1000 liens, 1000 caractères
+par texte, 200 par étiquette, 20 points de passage par lien.
