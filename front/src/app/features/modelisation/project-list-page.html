@@ -36,7 +36,9 @@
       @for (project of current(); track project.id) {
         <li class="card project">
           <div class="project-top">
-            <h2>{{ project.name }}</h2>
+            <h2>
+              <a [routerLink]="['/modelisation', project.id]">{{ project.name }}</a>
+            </h2>
             <span class="project-actions">
               <button
                 type="button"
@@ -81,7 +83,9 @@
       <ul class="list">
         @for (project of archived(); track project.id) {
           <li class="list-row">
-            <span class="list-row-title">{{ project.name }}</span>
+            <a class="list-row-title" [routerLink]="['/modelisation', project.id]">{{
+              project.name
+            }}</a>
             <button
               type="button"
               class="button"

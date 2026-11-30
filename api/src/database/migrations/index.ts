@@ -34,6 +34,7 @@ import { AllowCourseCreationSnapshots1796700000000 } from './1796700000000-allow
 import { CreateUploadTickets1796800000000 } from './1796800000000-create-upload-tickets.js';
 import { AddUploadTicketAltText1796900000000 } from './1796900000000-add-upload-ticket-alt-text.js';
 import { CreateProjects1797000000000 } from './1797000000000-create-projects.js';
+import { CreateProjectNotes1797100000000 } from './1797100000000-create-project-notes.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -72,4 +73,5 @@ export const migrations = [
   CreateUploadTickets1796800000000,
   AddUploadTicketAltText1796900000000,
   CreateProjects1797000000000,
+  CreateProjectNotes1797100000000,
 ];

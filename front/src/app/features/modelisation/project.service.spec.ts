@@ -24,6 +24,12 @@ describe('ProjectService', () => {
     expect(http.expectOne('/api/projects').request.method).toBe('GET');
   });
 
+  it('lit un projet', () => {
+    service.get(3).subscribe();
+
+    expect(http.expectOne('/api/projects/3').request.method).toBe('GET');
+  });
+
   it('crée un projet', () => {
     service.create(input).subscribe();
 
