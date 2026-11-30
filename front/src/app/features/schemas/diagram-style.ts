@@ -15,7 +15,10 @@ export const CONTAINER_TITLE_HEIGHT = 26;
 const FONT_FAMILY = 'IBM Plex Sans, system-ui, sans-serif';
 const TEXT_COLOR = 'var(--color-text)';
 const SURFACE = 'var(--color-surface)';
-const ORTHOGONAL = 'orthogonalEdgeStyle';
+// Tracé coudé dont chaque segment se déplace à la souris.
+const ORTHOGONAL = 'segmentEdgeStyle';
+// Tracé coudé calculé seul, sans segment à déplacer : celui des premiers schémas.
+const ROUTED = 'orthogonalEdgeStyle';
 const FONT_SIZES: Record<TextSize, number> = { small: 11, medium: 13, large: 16 };
 
 interface Tones {
@@ -37,6 +40,13 @@ const TONES: Record<DiagramColor, Tones> = {
   pink: callout('savoir'),
   green: callout('astuce'),
 };
+
+export const DIAGRAM_COLORS = Object.keys(TONES) as DiagramColor[];
+
+// Trait et fond d'une couleur, pour la montrer dans la barre de styles.
+export function colorTones(color: DiagramColor): Tones {
+  return TONES[color];
+}
 
 const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
   rectangle: {},
@@ -128,7 +138,9 @@ type EdgeFields = Pick<DiagramEdge, 'routing' | 'startArrow' | 'endArrow' | 'das
 // Tracé et style d'un lien, relus dans le style que lui a donné edgeStyle.
 export function edgeFields(style: CellStyle): EdgeFields {
   return {
-    ...(style.edgeStyle === ORTHOGONAL ? { routing: 'orthogonal' as const } : {}),
+    ...(style.edgeStyle === ORTHOGONAL || style.edgeStyle === ROUTED
+      ? { routing: 'orthogonal' as const }
+      : {}),
     ...(style.startArrow === 'classic' ? { startArrow: true } : {}),
     ...(style.endArrow === 'none' ? { endArrow: false } : {}),
     ...(style.dashed === true ? { dashed: true } : {}),

@@ -1,0 +1,106 @@
+@let style = selection();
+
+<div class="group" role="group" aria-label="Couleur">
+  @for (entry of colors; track entry.color) {
+    <button
+      type="button"
+      class="swatch"
+      [title]="entry.label"
+      [attr.aria-label]="'Couleur : ' + entry.label"
+      [attr.aria-pressed]="style?.color === entry.color"
+      [disabled]="!style"
+      [style.background]="entry.fill"
+      [style.border-color]="entry.stroke"
+      (click)="changed.emit({ color: entry.color })"
+    ></button>
+  }
+</div>
+
+<div class="group" role="group" aria-label="Épaisseur du trait">
+  @for (width of widths; track width) {
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      [title]="'Trait de ' + width + ' px'"
+      [attr.aria-label]="'Trait de ' + width + ' px'"
+      [attr.aria-pressed]="style?.strokeWidth === width"
+      [disabled]="!style"
+      (click)="changed.emit({ strokeWidth: width })"
+    >
+      <span class="stroke" [style.height.px]="width"></span>
+    </button>
+  }
+</div>
+
+<div class="group" role="group" aria-label="Taille du texte">
+  @for (entry of textSizes; track entry.size) {
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      [class]="'letter-' + entry.size"
+      [title]="entry.label"
+      [attr.aria-label]="entry.label"
+      [attr.aria-pressed]="style?.textSize === entry.size"
+      [disabled]="!style"
+      (click)="changed.emit({ textSize: entry.size })"
+    >
+      A
+    </button>
+  }
+</div>
+
+@if (style?.link; as link) {
+  <div class="group" role="group" aria-label="Lien">
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      title="Lien droit"
+      aria-label="Lien droit"
+      [attr.aria-pressed]="link.routing === 'straight'"
+      (click)="changed.emit({ routing: 'straight' })"
+    >
+      <app-icon name="link-straight" [size]="15" />
+    </button>
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      title="Lien coudé, dont les segments se déplacent"
+      aria-label="Lien coudé"
+      [attr.aria-pressed]="link.routing === 'orthogonal'"
+      (click)="changed.emit({ routing: 'orthogonal' })"
+    >
+      <app-icon name="link-elbow" [size]="15" />
+    </button>
+    <span class="separator" aria-hidden="true"></span>
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      title="Flèche au départ"
+      aria-label="Flèche au départ"
+      [attr.aria-pressed]="link.startArrow"
+      (click)="changed.emit({ startArrow: !link.startArrow })"
+    >
+      <app-icon name="arrow-left" [size]="15" />
+    </button>
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      title="Flèche à l’arrivée"
+      aria-label="Flèche à l’arrivée"
+      [attr.aria-pressed]="link.endArrow"
+      (click)="changed.emit({ endArrow: !link.endArrow })"
+    >
+      <app-icon name="arrow-right" [size]="15" />
+    </button>
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      title="Trait pointillé"
+      aria-label="Trait pointillé"
+      [attr.aria-pressed]="link.dashed"
+      (click)="changed.emit({ dashed: !link.dashed })"
+    >
+      <app-icon name="link-dashed" [size]="15" />
+    </button>
+  </div>
+}

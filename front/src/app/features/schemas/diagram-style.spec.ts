@@ -59,7 +59,7 @@ describe('edgeStyle', () => {
     );
 
     expect(style).toMatchObject({
-      edgeStyle: 'orthogonalEdgeStyle',
+      edgeStyle: 'segmentEdgeStyle',
       dashed: true,
       startArrow: 'classic',
       endArrow: 'none',
@@ -109,5 +109,11 @@ describe('nodeFields et edgeFields', () => {
 
   it('lisent comme un lien par défaut un lien tracé sans style', () => {
     expect(edgeFields({})).toEqual({});
+  });
+});
+
+describe('edgeFields, anciens schémas', () => {
+  it('lit comme coudé le tracé calculé des premiers schémas', () => {
+    expect(edgeFields({ edgeStyle: 'orthogonalEdgeStyle' })).toEqual({ routing: 'orthogonal' });
   });
 });

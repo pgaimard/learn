@@ -31,6 +31,8 @@ import { DiagramAction, nudge, runAction, selectionState, SelectionState } from 
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
 import { DiagramMenu } from './diagram-menu';
 import { nodeStyle } from './diagram-style';
+import { DiagramStyleBar } from './diagram-style-bar';
+import { applyStyle, selectionStyle, SelectionStyle, StyleChange } from './diagram-styling';
 
 // Forme proposée par la palette : sa taille et son texte à la création.
 interface PaletteShape {
@@ -137,7 +139,7 @@ const INSERT_SHIFT = 20;
 // et rend, à sa fermeture, le schéma tel qu'il a été laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [DiagramMenu, Icon],
+  imports: [DiagramMenu, DiagramStyleBar, Icon],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -165,6 +167,8 @@ export class DiagramEditor {
   // de la déplacer.
   protected readonly isLinking = signal(false);
 
+  // Style de la sélection, montré par la barre de styles ; null sans sélection.
+  protected readonly style = signal<SelectionStyle | null>(null);
   // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
   protected readonly isPanning = signal(false);
   // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
@@ -246,6 +250,7 @@ export class DiagramEditor {
     };
     graph.getDataModel().addListener(InternalEvent.UNDO, record);
     graph.getView().addListener(InternalEvent.UNDO, record);
+    graph.getSelectionModel().addListener(InternalEvent.CHANGE, () => this.refresh());
     const zoomed = (): void => this.zoomPercent.set(Math.round(graph.getView().getScale() * 100));
     graph.getView().addListener(InternalEvent.SCALE, zoomed);
     graph.getView().addListener(InternalEvent.SCALE_AND_TRANSLATE, zoomed);
@@ -279,6 +284,7 @@ export class DiagramEditor {
   private refresh(): void {
     this.canUndo.set(this.history.canUndo());
     this.canRedo.set(this.history.canRedo());
+    this.style.set(this.graph ? selectionStyle(this.graph) : null);
   }
 
   // Montre tout le schéma, sans jamais l'agrandir au-delà de sa taille réelle.
@@ -416,6 +422,13 @@ export class DiagramEditor {
     if (this.graph) {
       runAction(this.graph, action);
       this.canvas().nativeElement.focus();
+    }
+  }
+
+  protected restyle(change: StyleChange): void {
+    if (this.graph) {
+      applyStyle(this.graph, change);
+      this.refresh();
     }
   }
 
