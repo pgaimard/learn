@@ -1,3 +1,4 @@
+import { isDiagram } from '../../diagrams/validate-diagram.js';
 import { isImageSource } from './collect-figures.js';
 import { isHeadingId } from './heading-ids.js';
 
@@ -61,6 +62,7 @@ export const BLOCK_TYPES = [
   'table',
   'horizontalRule',
   'figure',
+  'diagram',
   'callout',
 ] as const;
 
@@ -104,6 +106,7 @@ export const QUIZ_EXPLANATION = [
   'codeBlock',
   'table',
   'figure',
+  'diagram',
   'callout',
 ];
 
@@ -182,6 +185,8 @@ export const NODE_RULES: Record<string, NodeRule> = {
       alt: (value) => typeof value === 'string' && value.length <= 500,
     },
   },
+  // Schéma dessiné dans l'application, avec sa légende ; son dessin est porté par le bloc.
+  diagram: { children: 'inline', attrs: { diagram: isDiagram } },
   // Encadré typé : « À retenir », « Ce qui a changé », « Attention », « Définition »,
   // « À savoir », « À noter », « Astuce ».
   callout: {

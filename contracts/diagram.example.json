@@ -72,7 +72,7 @@
       "y": 250,
       "width": 140,
       "height": 70,
-      "text": "Le filtrage se fait à la sortie du réseau.",
+      "text": "Le filtrage se fait\nà la sortie du réseau.",
       "color": "green",
       "textSize": "small"
     },

@@ -236,6 +236,34 @@
   background: #ffffff;
 }
 
+/* Schéma dessiné dans l'application : ses couleurs suivent le thème. */
+.course-content .diagram-drawing {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: calc(0.78125rem * var(--reading-scale));
+}
+
+.course-content .diagram-drawing svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.course-content:not(.is-editable) .diagram-drawing {
+  cursor: zoom-in;
+}
+
+.course-content:not(.is-editable) .diagram-drawing:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 /* En lecture, l'image s'ouvre en grand. */
 .course-content:not(.is-editable) figure img {
   cursor: zoom-in;
@@ -426,6 +454,7 @@
   cursor: text;
 }
 
+.course-content.is-editable figure.ProseMirror-selectednode .diagram-drawing,
 .course-content.is-editable figure.ProseMirror-selectednode img {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

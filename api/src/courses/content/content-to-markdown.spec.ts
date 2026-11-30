@@ -229,6 +229,7 @@ describe('contentToMarkdown', () => {
       'alignement d’un paragraphe ou d’un titre',
       'soulignement',
       'alignement vertical dans un tableau',
+      'schéma (il ne s’écrit pas en Markdown)',
     ]);
   });
 

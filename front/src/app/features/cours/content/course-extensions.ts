@@ -12,6 +12,7 @@ import { BookmarkMark } from '../bookmark/bookmark-mark';
 import { RevisionPin } from '../revision/revision-pin';
 import { Callout } from './callout';
 import { CheckGrid } from './check-grid';
+import { DiagramBlock } from './diagram-block';
 import { Figure } from './figure';
 import { HeadingIds } from './heading-ids';
 import { CourseDocument, Slide, Slideshow } from '../slideshow/slideshow';
@@ -51,6 +52,7 @@ export function createCourseExtensions(tools?: EditingTools): Extensions {
     CodeBlockLowlight.configure({ lowlight }),
     TableKit.configure({ table: { resizable: false } }),
     Figure,
+    DiagramBlock,
     Callout,
     TextAlign,
     HeadingIds,

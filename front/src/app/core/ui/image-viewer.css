@@ -26,3 +26,19 @@ img {
   /* Les schémas sont dessinés pour un fond clair, quel que soit le thème. */
   background: #ffffff;
 }
+
+/* Schéma dessiné dans l'application : il suit le thème et garde ses proportions. */
+.drawing {
+  display: block;
+  width: min(48rem, calc(100vw - 4rem));
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.drawing :is(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 12rem);
+}
