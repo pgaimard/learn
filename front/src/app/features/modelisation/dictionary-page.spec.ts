@@ -20,7 +20,17 @@ const QUANTITY: DataItem = {
 
 function state(data: DataItem[], revision = 3): ProjectModelState {
   return {
-    model: { version: 1, data, entities: [], associations: [], links: [], views: [] },
+    model: {
+      version: 1,
+      data,
+      // « quantité » est portée par une entité, quand elle est au dictionnaire.
+      entities: data.some((item) => item.id === 'data-2')
+        ? [{ id: 'article', name: 'Article', attributes: [{ data: 'data-2' }] }]
+        : [],
+      associations: [],
+      links: [],
+      views: [],
+    },
     revision,
   };
 }
@@ -97,6 +107,23 @@ describe('DictionaryPage', () => {
     expect(names()).toEqual(['quantité', 'référence']);
     expect(element().textContent).toContain('Texte (20)');
     expect(element().textContent).toContain('2 sur 2');
+  });
+
+  it('dit quelle entité porte une donnée, et le rappelle avant de la supprimer', async () => {
+    setup();
+    dialog.confirmDeletion.mockResolvedValue(false);
+
+    expect(
+      [...element().querySelectorAll('tbody .owner')].map((cell) => cell.textContent.trim()),
+    ).toEqual(['Article (entité)', '']);
+
+    click('Supprimer la donnée quantité');
+    await settle();
+
+    expect(dialog.confirmDeletion).toHaveBeenCalledWith(
+      'Supprimer la donnée',
+      'La donnée « quantité » sera retirée du dictionnaire, et de « Article (entité) » qui la porte.',
+    );
   });
 
   it('inverse le tri au second clic sur l’en-tête, et trie par type', () => {
