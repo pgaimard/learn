@@ -1,5 +1,12 @@
+import type {
+  ModelAssociation,
+  ModelEntity,
+  ModelLink,
+  ModelView,
+} from './conceptual-model.js';
+
 // Modèle de données d'un projet, tel qu'il est stocké : un document JSON versionné. Il
-// porte le dictionnaire de données ; le MCD, ses vues et les ajustements du MPD s'y
+// porte le dictionnaire de données et le MCD avec ses vues ; les ajustements du MPD s'y
 // ajouteront.
 
 export const DATA_MODEL_VERSION = 1;
@@ -53,9 +60,32 @@ export interface DataItem {
 export interface DataModel {
   version: typeof DATA_MODEL_VERSION;
   data: DataItem[];
+  entities: ModelEntity[];
+  associations: ModelAssociation[];
+  links: ModelLink[];
+  views: ModelView[];
 }
 
 export const EMPTY_DATA_MODEL: DataModel = {
   version: DATA_MODEL_VERSION,
   data: [],
+  entities: [],
+  associations: [],
+  links: [],
+  views: [],
 };
+
+// Parties du modèle qui sont des listes d'éléments.
+export const MODEL_LISTS = [
+  'data',
+  'entities',
+  'associations',
+  'links',
+  'views',
+] as const;
+
+// Un modèle enregistré avant l'arrivée du MCD n'a que son dictionnaire : les listes
+// absentes sont lues comme vides.
+export function completeDataModel(stored: Partial<DataModel>): DataModel {
+  return { ...EMPTY_DATA_MODEL, ...stored };
+}

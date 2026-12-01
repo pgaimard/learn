@@ -6,8 +6,10 @@ import {
   MAX_DATA_NAME,
   MAX_DATA_SCALE,
   MAX_DATA_TEXT,
+  MODEL_LISTS,
   SIZED_TYPES,
 } from './data-model.js';
+import { checkConceptualModel } from './validate-conceptual-model.js';
 
 // Liste blanche du modèle de données. Tout ce qui n'y figure pas est refusé : le document
 // reçu est traité comme hostile, même s'il vient de notre interface.
@@ -65,16 +67,19 @@ class DataModelValidator {
   private readonly names = new Set<string>();
 
   check(value: unknown): void {
+    const lists: readonly string[] = MODEL_LISTS;
     if (
       !isRecord(value) ||
       value['version'] !== DATA_MODEL_VERSION ||
-      !Array.isArray(value['data']) ||
-      Object.keys(value).some((key) => key !== 'version' && key !== 'data')
+      lists.some((list) => !Array.isArray(value[list])) ||
+      Object.keys(value).some(
+        (key) => key !== 'version' && !lists.includes(key),
+      )
     ) {
       this.errors.add('Le modèle de données est mal formé.');
       return;
     }
-    if (value['data'].length > MAX_DATA_ITEMS) {
+    if ((value['data'] as unknown[]).length > MAX_DATA_ITEMS) {
       this.errors.add('Le dictionnaire contient trop de données.');
       return;
     }
@@ -83,6 +88,14 @@ class DataModelValidator {
         return;
       }
       this.checkItem(item);
+    }
+    // Le MCD désigne les données par leur identifiant : il se vérifie après elles.
+    if (this.errors.size === 0) {
+      checkConceptualModel(value, {
+        errors: this.errors,
+        ids: this.ids,
+        dataIds: new Set(this.ids),
+      });
     }
   }
 

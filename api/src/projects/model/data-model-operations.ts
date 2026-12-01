@@ -1,3 +1,8 @@
+import {
+  applyConceptual,
+  ConceptualEditError,
+  detachData,
+} from './conceptual-operations.js';
 import { DataItem, DataModel } from './data-model.js';
 import { validateDataModel } from './validate-data-model.js';
 
@@ -87,13 +92,17 @@ function apply(model: DataModel, operation: unknown): void {
       model.data[index] = updated(model.data[index], operation['changes']);
       break;
     }
-    case 'remove_data':
-      model.data.splice(indexOf(model, operation['id']), 1);
+    case 'remove_data': {
+      const [removed] = model.data.splice(indexOf(model, operation['id']), 1);
+      detachData(model, removed.id);
       break;
+    }
     default:
-      throw new DataModelEditError(
-        `Opération inconnue : « ${String(operation['op'])} ».`,
-      );
+      if (!applyConceptual(model, operation)) {
+        throw new DataModelEditError(
+          `Opération inconnue : « ${String(operation['op'])} ».`,
+        );
+      }
   }
 }
 
@@ -102,12 +111,22 @@ export function editDataModel(
   model: DataModel,
   operations: unknown[],
 ): DataModel {
-  const edited: DataModel = { ...model, data: [...model.data] };
+  const edited: DataModel = {
+    ...model,
+    data: [...model.data],
+    entities: [...model.entities],
+    associations: [...model.associations],
+    links: [...model.links],
+    views: [...model.views],
+  };
   for (const [index, operation] of operations.entries()) {
     try {
       apply(edited, operation);
     } catch (error) {
-      if (error instanceof DataModelEditError) {
+      if (
+        error instanceof DataModelEditError ||
+        error instanceof ConceptualEditError
+      ) {
         throw new DataModelEditError(
           `Opération ${index + 1} : ${error.message}`,
         );

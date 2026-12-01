@@ -7,7 +7,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProjectsService } from '../projects.service.js';
 import { DataModelEditError, editDataModel } from './data-model-operations.js';
-import { DataModel, EMPTY_DATA_MODEL } from './data-model.js';
+import {
+  completeDataModel,
+  DataModel,
+  EMPTY_DATA_MODEL,
+} from './data-model.js';
 import { ProjectModel } from './project-model.entity.js';
 
 const STALE =
@@ -32,7 +36,7 @@ export class ProjectModelsService {
     await this.projects.findOne(projectId);
     const stored = await this.models.findOneBy({ projectId });
     return stored
-      ? { model: stored.model, revision: stored.revision }
+      ? { model: completeDataModel(stored.model), revision: stored.revision }
       : { model: EMPTY_DATA_MODEL, revision: 0 };
   }
 
