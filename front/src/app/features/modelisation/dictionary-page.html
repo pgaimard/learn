@@ -1,0 +1,134 @@
+@if (project(); as project) {
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/modelisation">Modélisation</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/modelisation', project.id]">{{ project.name }}</a>
+    <span aria-hidden="true">/</span>
+    <span>Dictionnaire de données</span>
+  </nav>
+}
+
+<div class="page-header">
+  <h1>Dictionnaire de données</h1>
+  <button type="button" class="button button-primary" (click)="open('new')">
+    <app-icon name="plus" />Nouvelle donnée
+  </button>
+</div>
+
+<div role="alert">
+  @for (error of pageErrors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (editing(); as target) {
+  <app-modal
+    [heading]="target === 'new' ? 'Nouvelle donnée' : 'Modifier la donnée'"
+    (closed)="close()"
+  >
+    <app-data-item-form
+      [item]="target === 'new' ? null : target"
+      [errors]="formErrors()"
+      [isSaving]="isSaving()"
+      (saved)="save($event)"
+      (cancelled)="close()"
+    />
+  </app-modal>
+}
+
+@if (isLoading()) {
+  <p>Chargement…</p>
+} @else if (data().length === 0) {
+  <p class="empty">Le dictionnaire est vide. Commencez par ajouter une donnée.</p>
+} @else {
+  <div class="filters">
+    <label class="visually-hidden" for="dictionary-search">Rechercher</label>
+    <input
+      #searchField
+      id="dictionary-search"
+      class="search"
+      type="search"
+      autocomplete="off"
+      placeholder="Rechercher une donnée"
+      [value]="search()"
+      (input)="search.set(searchField.value)"
+    />
+    <label class="visually-hidden" for="dictionary-type">Type</label>
+    <app-dropdown
+      fieldId="dictionary-type"
+      [options]="typeFilters"
+      [value]="typeFilter()"
+      (valueChange)="typeFilter.set($event)"
+    />
+    <span class="meta" aria-live="polite">{{ visible().length }} sur {{ data().length }}</span>
+  </div>
+
+  <div class="table-frame">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" [attr.aria-sort]="ariaSort('name')">
+            <button type="button" class="sort" (click)="sortBy('name')">
+              Nom
+              @if (sort() === 'name') {
+                <app-icon [name]="descending() ? 'arrow-down' : 'arrow-up'" [size]="12" />
+              }
+            </button>
+          </th>
+          <th scope="col" [attr.aria-sort]="ariaSort('type')">
+            <button type="button" class="sort" (click)="sortBy('type')">
+              Type
+              @if (sort() === 'type') {
+                <app-icon [name]="descending() ? 'arrow-down' : 'arrow-up'" [size]="12" />
+              }
+            </button>
+          </th>
+          <th scope="col">Obligatoire</th>
+          <th scope="col">Calculée</th>
+          <th scope="col">Description</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of visible(); track item.id) {
+          <tr>
+            <th scope="row">{{ item.name }}</th>
+            <td class="type">{{ describeType(item) }}</td>
+            <td>{{ item.required ? 'Oui' : '' }}</td>
+            <td [title]="item.formula ?? ''">{{ item.computed ? 'Oui' : '' }}</td>
+            <td class="description">
+              {{ item.description }}
+              @if (item.rule) {
+                <span class="meta rule">{{ item.rule }}</span>
+              }
+            </td>
+            <td class="actions">
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Modifier la donnée ' + item.name"
+                title="Modifier"
+                (click)="open(item)"
+              >
+                <app-icon name="pencil" />
+              </button>
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Supprimer la donnée ' + item.name"
+                title="Supprimer"
+                (click)="remove(item)"
+              >
+                <app-icon name="trash" />
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty">Aucune donnée ne correspond.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

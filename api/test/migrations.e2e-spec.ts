@@ -63,6 +63,7 @@ describe('Migrations', () => {
       'migrations',
       'object_snapshots',
       'project_diagrams',
+      'project_models',
       'project_note_images',
       'project_notes',
       'projects',

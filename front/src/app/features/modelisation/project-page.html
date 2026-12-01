@@ -93,6 +93,22 @@
     <app-project-diagrams [projectId]="project.id" />
   </section>
 
+  <section class="rubric" aria-labelledby="models-title">
+    <div class="page-header rubric-header">
+      <h2 id="models-title">Modélisation</h2>
+    </div>
+    <ul class="data-grid">
+      <li class="card data-card">
+        <h3>
+          <a [routerLink]="['/modelisation', project.id, 'dictionnaire']"
+            >Dictionnaire de données</a
+          >
+        </h3>
+        <p class="meta">Les données du projet : nom, type, longueur, règles.</p>
+      </li>
+    </ul>
+  </section>
+
   <section class="rubric" aria-labelledby="attachments-title">
     <div class="page-header rubric-header">
       <h2 id="attachments-title">Pièces jointes</h2>
