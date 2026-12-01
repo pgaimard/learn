@@ -1,4 +1,4 @@
-import { DATA_TYPE_LABELS, DataItem, DataType } from './data-model';
+import { DATA_TYPE_LABELS, DataType, QualifiedDataItem } from './data-model';
 
 // Ce que le tableau du dictionnaire montre : les données qui passent le filtre, triées.
 
@@ -20,7 +20,7 @@ function normalize(text: string): string {
 }
 
 // La recherche porte sur le nom, la description, la règle et la remarque.
-function matches(item: DataItem, search: string): boolean {
+function matches(item: QualifiedDataItem, search: string): boolean {
   const words = normalize(search).split(/\s+/).filter(Boolean);
   const text = normalize(
     [item.name, item.description, item.rule, item.formula, item.note].filter(Boolean).join(' '),
@@ -28,8 +28,11 @@ function matches(item: DataItem, search: string): boolean {
   return words.every((word) => text.includes(word));
 }
 
-export function viewDictionary(data: DataItem[], view: DictionaryView): DataItem[] {
-  const key = (item: DataItem): string =>
+export function viewDictionary(
+  data: QualifiedDataItem[],
+  view: DictionaryView,
+): QualifiedDataItem[] {
+  const key = (item: QualifiedDataItem): string =>
     view.sort === 'type' ? DATA_TYPE_LABELS[item.type] : item.name;
   const compare = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' }).compare;
   const sorted = data

@@ -25,7 +25,9 @@ export function takesLength(type: DataType): boolean {
 export interface DataItem {
   id: string;
   name: string;
-  type: DataType;
+  // Absent : la donnée est « à qualifier ». Elle a été nommée, dans le MCD par exemple,
+  // mais pas encore décrite ; elle entre au dictionnaire quand elle reçoit son type.
+  type?: DataType;
   // Texte : nombre de caractères. Décimal : nombre de chiffres, dont « scale » après la
   // virgule.
   length?: number;
@@ -45,11 +47,19 @@ export interface DataModel {
   data: DataItem[];
 }
 
-// Ce qu'on saisit pour une donnée : tout sauf son identifiant.
-export type DataItemInput = Omit<DataItem, 'id'>;
+// Donnée décrite, qui figure au dictionnaire.
+export type QualifiedDataItem = DataItem & { type: DataType };
+
+export function isQualified(item: DataItem): item is QualifiedDataItem {
+  return item.type !== undefined;
+}
+
+// Ce qu'on saisit pour une donnée : tout sauf son identifiant. Le formulaire donne
+// toujours un type.
+export type DataItemInput = Omit<QualifiedDataItem, 'id'>;
 
 // Type tel qu'il se lit dans le tableau : « Texte (80) », « Décimal (10,2) ».
-export function describeType(item: Pick<DataItem, 'type' | 'length' | 'scale'>): string {
+export function describeType(item: Pick<QualifiedDataItem, 'type' | 'length' | 'scale'>): string {
   const label = DATA_TYPE_LABELS[item.type];
   if (item.length === undefined) {
     return label;

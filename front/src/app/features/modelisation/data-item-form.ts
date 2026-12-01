@@ -85,7 +85,8 @@ export class DataItemForm implements OnInit {
     if (item) {
       this.form.setValue({
         name: item.name,
-        type: item.type,
+        // Une donnée à qualifier s'ouvre sur le type le plus courant.
+        type: item.type ?? 'text',
         length: item.length ?? null,
         scale: item.scale ?? null,
         required: item.required === true,

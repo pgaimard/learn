@@ -48,10 +48,7 @@ const DATA_FIELDS: Record<string, { check: Check; required?: boolean }> = {
       value.length <= MAX_DATA_NAME,
     required: true,
   },
-  type: {
-    check: (value) => DATA_TYPES.some((type) => type === value),
-    required: true,
-  },
+  type: { check: (value) => DATA_TYPES.some((type) => type === value) },
   length: { check: isIntegerBetween(1, MAX_DATA_LENGTH) },
   scale: { check: isIntegerBetween(0, MAX_DATA_SCALE) },
   required: { check: isBoolean },

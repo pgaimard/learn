@@ -99,3 +99,38 @@ tbody th {
   padding-block: 0.125rem;
   white-space: nowrap;
 }
+
+.pending {
+  margin-bottom: 1.5rem;
+}
+
+h2 {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pending .meta {
+  margin: 0 0 0.625rem;
+}
+
+/* La teinte du tableau du dictionnaire, à demi transparente : ces données attendent. */
+.pending .table-frame {
+  background: color-mix(in srgb, var(--color-surface) 50%, transparent);
+}
+
+.pending thead th {
+  background: color-mix(in srgb, var(--color-raised) 50%, transparent);
+}
+
+/* Le bouton « Qualifier » et la corbeille se suivent sur la même ligne. */
+.pending .actions .button {
+  vertical-align: middle;
+}
+
+/* Plus bas que la ligne, pour ne pas toucher ses bords. */
+.pending .actions .button:not(.button-icon) {
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+}

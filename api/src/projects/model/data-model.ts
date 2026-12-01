@@ -32,7 +32,9 @@ export const MAX_DATA_SCALE = 30;
 export interface DataItem {
   id: string;
   name: string;
-  type: DataType;
+  // Absent : la donnée est « à qualifier ». Elle a été nommée, dans le MCD par exemple,
+  // mais pas encore décrite ; elle entre au dictionnaire quand elle reçoit son type.
+  type?: DataType;
   // Texte : nombre de caractères. Décimal : nombre de chiffres, dont « scale » après la
   // virgule.
   length?: number;
