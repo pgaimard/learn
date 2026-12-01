@@ -1,7 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { DataItemInput, DataModel } from './data-model';
+import {
+  DataItem,
+  DataItemInput,
+  DataModel,
+  ModelAssociation,
+  ModelEntity,
+  ModelLink,
+  ModelView,
+} from './data-model';
 
 // Modèle d'un projet et sa révision ; 0 tant que rien n'a été enregistré.
 export interface ProjectModelState {
@@ -13,10 +21,24 @@ export interface ProjectModelState {
 export type DataChanges = { [Key in keyof DataItemInput]?: DataItemInput[Key] | null };
 
 // Retouche du modèle : l'interface et l'IA passent par les mêmes opérations.
+// Propriétés à changer sur un élément du MCD ; null retire une propriété facultative.
+type Changes<Element> = { [Key in keyof Omit<Element, 'id'>]?: Element[Key] | null };
+
+// Opérations sur une liste du MCD : « entity », « association », « link » ou « view ».
+type ElementOperations<Name extends string, Element> =
+  | ({ op: `add_${Name}` } & Record<Name, Element>)
+  | { op: `update_${Name}`; id: string; changes: Changes<Element> }
+  | { op: `remove_${Name}`; id: string };
+
 export type DataModelOperation =
-  | { op: 'add_data'; data: DataItemInput }
+  // Une donnée nommée dans le MCD s'ajoute sans type, avec l'identifiant de son attribut.
+  | { op: 'add_data'; data: DataItemInput | Pick<DataItem, 'id' | 'name'> }
   | { op: 'update_data'; id: string; changes: DataChanges }
-  | { op: 'remove_data'; id: string };
+  | { op: 'remove_data'; id: string }
+  | ElementOperations<'entity', ModelEntity>
+  | ElementOperations<'association', ModelAssociation>
+  | ElementOperations<'link', ModelLink>
+  | ElementOperations<'view', ModelView>;
 
 @Injectable({ providedIn: 'root' })
 export class ProjectModelService {

@@ -5,6 +5,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { Icon } from '../../core/ui/icon';
 import { Cardinality, DiagramAttribute } from './diagram';
@@ -24,6 +25,18 @@ const CARDINALITIES: Cardinality[] = ['0,1', '1,1', '0,n', '1,n'];
 })
 export class MerisePanel {
   readonly selection = input.required<MeriseSelection>();
+  // Données existantes qu'un attribut peut reprendre : taper leur nom les désigne, au lieu
+  // d'en créer une nouvelle.
+  readonly suggestions = input<Pick<DiagramAttribute, 'id' | 'name'>[]>([]);
+
+  // Noms d'attribut déjà pris ailleurs, avec l'élément qui les porte : dans un modèle, une
+  // donnée n'a qu'un porteur. Vide pour un simple dessin.
+  readonly taken = input<{ name: string; owner: string }[]>([]);
+  // Vrai dans un modèle : deux attributs de la forme ne peuvent pas avoir le même nom.
+  readonly uniqueNames = input(false);
+
+  // Refus de la dernière saisie, dit sous la liste.
+  protected readonly refusal = signal('');
 
   // Nouvelle liste des attributs de la forme sélectionnée.
   readonly attributesChanged = output<DiagramAttribute[]>();
@@ -42,13 +55,43 @@ export class MerisePanel {
   }
 
   protected rename(attributes: DiagramAttribute[], index: number, event: Event): void {
-    const name = (event.target as HTMLInputElement).value.trim();
+    const field = event.target as HTMLInputElement;
+    const name = field.value.trim();
+    this.refusal.set('');
     if (name === attributes[index].name) {
       return;
     }
-    this.attributesChanged.emit(
-      attributes.map((attribute, rank) => (rank === index ? { ...attribute, name } : attribute)),
+    const owner = this.ownerOf(name, attributes, index);
+    if (name !== '' && owner !== null) {
+      // Le champ reprend son ancien nom : rien n'est changé.
+      field.value = attributes[index].name;
+      this.refusal.set(`« ${name} » est déjà un attribut de « ${owner} ».`);
+      return;
+    }
+    const known = this.suggestions().find(
+      (suggestion) => suggestion.name.toLowerCase() === name.toLowerCase(),
     );
+    // Le nom d'une donnée existante la désigne : l'attribut prend son identifiant.
+    const renamed = known ? { id: known.id, name: known.name } : { name };
+    this.attributesChanged.emit(
+      attributes.map((attribute, rank) =>
+        rank === index ? { ...attribute, ...renamed } : attribute,
+      ),
+    );
+  }
+
+  // Élément qui porte déjà un attribut de ce nom, ailleurs ou dans la forme elle-même.
+  private ownerOf(name: string, attributes: DiagramAttribute[], index: number): string | null {
+    const lower = name.toLowerCase();
+    const elsewhere = this.taken().find((entry) => entry.name.toLowerCase() === lower);
+    if (elsewhere) {
+      return elsewhere.owner;
+    }
+    const selection = this.selection();
+    const twice = attributes.some(
+      (other, rank) => rank !== index && other.name.toLowerCase() === lower,
+    );
+    return this.uniqueNames() && twice && selection.kind !== 'link' ? selection.name : null;
   }
 
   protected setIdentifier(attributes: DiagramAttribute[], index: number, event: Event): void {

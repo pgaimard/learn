@@ -1,6 +1,6 @@
 import { Cell, Graph } from '@maxgraph/core';
 import { Cardinality, DiagramAttribute } from './diagram';
-import { CARDINALITY_PLACE, cellText, fitAssociation } from './diagram-graph';
+import { CARDINALITY_PLACE, cellText, fitAssociation, reservedIds } from './diagram-graph';
 import {
   ASSOCIATION_SHAPE,
   edgeFields,
@@ -87,7 +87,7 @@ function everyCell(parent: Cell): Cell[] {
 // attributs du schéma.
 export function freshAttributeId(graph: Graph): string {
   const cells = everyCell(graph.getDefaultParent());
-  const taken = new Set<string>();
+  const taken = new Set<string>(reservedIds(graph));
   for (const cell of cells) {
     taken.add(cell.getId() ?? '');
     for (const attribute of nodeFields(cell.getStyle()).attributes ?? []) {

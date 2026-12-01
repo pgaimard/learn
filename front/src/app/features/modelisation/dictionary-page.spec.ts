@@ -19,7 +19,10 @@ const QUANTITY: DataItem = {
 };
 
 function state(data: DataItem[], revision = 3): ProjectModelState {
-  return { model: { version: 1, data }, revision };
+  return {
+    model: { version: 1, data, entities: [], associations: [], links: [], views: [] },
+    revision,
+  };
 }
 
 describe('DictionaryPage', () => {
