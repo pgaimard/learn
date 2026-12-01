@@ -83,6 +83,17 @@ describe('validateDataModel', () => {
     ]);
   });
 
+  it('accepte une donnée à qualifier, sans type, mais pas avec une longueur', () => {
+    const pending = { id: 'a', name: 'adresse' };
+
+    expect(validateDataModel({ version: 1, data: [pending] })).toEqual([]);
+    expect(
+      validateDataModel({ version: 1, data: [{ ...pending, length: 80 }] }),
+    ).toEqual([
+      'Une longueur est donnée pour la donnée « adresse », dont le type n’en prend pas.',
+    ]);
+  });
+
   it('refuse une règle de calcul sur une donnée qui n’est pas calculée', () => {
     const errors = validateDataModel({
       version: 1,
@@ -152,6 +163,24 @@ describe('editDataModel', () => {
       'montant',
       'ville',
     ]);
+  });
+
+  it('qualifie une donnée en lui donnant son type', () => {
+    const pending: DataModel = {
+      version: 1,
+      data: [{ id: 'a', name: 'adresse' }],
+    };
+
+    const edited = editDataModel(pending, [
+      { op: 'update_data', id: 'a', changes: { type: 'text', length: 120 } },
+    ]);
+
+    expect(edited.data[0]).toEqual({
+      id: 'a',
+      name: 'adresse',
+      type: 'text',
+      length: 120,
+    });
   });
 
   it('retire une donnée', () => {

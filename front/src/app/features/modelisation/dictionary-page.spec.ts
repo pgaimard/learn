@@ -69,7 +69,7 @@ describe('DictionaryPage', () => {
   }
 
   function names(): string[] {
-    return Array.from(element().querySelectorAll('tbody th')).map((cell) =>
+    return Array.from(element().querySelectorAll('tbody th:not(.pending-name)')).map((cell) =>
       (cell.textContent ?? '').trim(),
     );
   }
@@ -194,6 +194,40 @@ describe('DictionaryPage', () => {
 
     expect(service.edit).toHaveBeenCalledWith(4, 3, [{ op: 'remove_data', id: 'data-1' }]);
     expect(names()).toEqual(['quantité']);
+  });
+
+  describe('données à qualifier', () => {
+    const ADDRESS: DataItem = { id: 'data-9', name: 'adresse' };
+
+    it('les liste à part, hors du tableau et de son compte', () => {
+      setup([REFERENCE, ADDRESS]);
+
+      expect(names()).toEqual(['référence']);
+      expect(element().querySelector('.pending-name')?.textContent).toBe('adresse');
+      expect(element().textContent).toContain('1 sur 1');
+    });
+
+    it('fait entrer une donnée au dictionnaire en lui donnant un type', () => {
+      setup([REFERENCE, ADDRESS]);
+      service.edit.mockReturnValue(of(state([REFERENCE, { ...ADDRESS, type: 'text' }], 4)));
+
+      click('Qualifier la donnée adresse');
+      submit();
+
+      expect(service.edit).toHaveBeenCalledWith(4, 3, [
+        { op: 'update_data', id: 'data-9', changes: { type: 'text' } },
+      ]);
+      expect(names()).toEqual(['adresse', 'référence']);
+      expect(element().querySelector('.pending')).toBeNull();
+    });
+
+    it('n’affiche pas de tableau vide quand aucune donnée n’est qualifiée', () => {
+      setup([ADDRESS]);
+
+      // Le seul tableau est celui des données à qualifier.
+      expect(element().querySelectorAll('table')).toHaveLength(1);
+      expect(element().textContent).toContain('Aucune donnée qualifiée');
+    });
   });
 
   it('invite à ajouter une donnée quand le dictionnaire est vide', () => {

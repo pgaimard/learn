@@ -22,6 +22,7 @@ import {
   DataItemInput,
   DataType,
   describeType,
+  isQualified,
 } from './data-model';
 import { SortColumn, viewDictionary } from './dictionary-view';
 import { DataChanges, DataModelOperation, ProjectModelService } from './project-model.service';
@@ -88,8 +89,15 @@ export class DictionaryPage {
   protected readonly sort = signal<SortColumn>('name');
   protected readonly descending = signal(false);
   protected readonly typeFilters = TYPE_FILTERS;
+  // Données nommées mais pas encore décrites : elles attendent leur type hors du tableau.
+  protected readonly pending = computed(() =>
+    this.data()
+      .filter((item) => !isQualified(item))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+  );
+  protected readonly qualified = computed(() => this.data().filter(isQualified));
   protected readonly visible = computed(() =>
-    viewDictionary(this.data(), {
+    viewDictionary(this.qualified(), {
       search: this.search(),
       type: this.typeFilter() === ALL_TYPES ? null : (this.typeFilter() as DataType),
       sort: this.sort(),

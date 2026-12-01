@@ -1,7 +1,7 @@
-import { DataItem } from './data-model';
+import { QualifiedDataItem } from './data-model';
 import { DictionaryView, viewDictionary } from './dictionary-view';
 
-const DATA: DataItem[] = [
+const DATA: QualifiedDataItem[] = [
   { id: 'a', name: 'référence', type: 'text', length: 20 },
   { id: 'b', name: 'Quantité', type: 'integer', description: 'Nombre d’articles en stock' },
   { id: 'c', name: 'désignation', type: 'text', length: 80 },

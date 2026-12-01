@@ -23,7 +23,13 @@
 
 @if (editing(); as target) {
   <app-modal
-    [heading]="target === 'new' ? 'Nouvelle donnée' : 'Modifier la donnée'"
+    [heading]="
+      target === 'new'
+        ? 'Nouvelle donnée'
+        : target.type
+          ? 'Modifier la donnée'
+          : 'Qualifier la donnée'
+    "
     (closed)="close()"
   >
     <app-data-item-form
@@ -41,94 +47,148 @@
 } @else if (data().length === 0) {
   <p class="empty">Le dictionnaire est vide. Commencez par ajouter une donnée.</p>
 } @else {
-  <div class="filters">
-    <label class="visually-hidden" for="dictionary-search">Rechercher</label>
-    <input
-      #searchField
-      id="dictionary-search"
-      class="search"
-      type="search"
-      autocomplete="off"
-      placeholder="Rechercher une donnée"
-      [value]="search()"
-      (input)="search.set(searchField.value)"
-    />
-    <label class="visually-hidden" for="dictionary-type">Type</label>
-    <app-dropdown
-      fieldId="dictionary-type"
-      [options]="typeFilters"
-      [value]="typeFilter()"
-      (valueChange)="typeFilter.set($event)"
-    />
-    <span class="meta" aria-live="polite">{{ visible().length }} sur {{ data().length }}</span>
-  </div>
+  @if (pending().length > 0) {
+    <section class="pending" aria-labelledby="pending-title">
+      <h2 id="pending-title">À qualifier</h2>
+      <p class="meta">
+        Ces données ont été nommées sans être décrites. Donnez-leur un type pour les faire entrer au
+        dictionnaire.
+      </p>
+      <div class="table-frame">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of pending(); track item.id) {
+              <tr>
+                <th scope="row" class="pending-name">{{ item.name }}</th>
+                <td class="actions">
+                  <button
+                    type="button"
+                    class="button"
+                    [attr.aria-label]="'Qualifier la donnée ' + item.name"
+                    (click)="open(item)"
+                  >
+                    Qualifier
+                  </button>
+                  <button
+                    type="button"
+                    class="button button-icon button-ghost"
+                    [attr.aria-label]="'Supprimer la donnée ' + item.name"
+                    title="Supprimer"
+                    (click)="remove(item)"
+                  >
+                    <app-icon name="trash" />
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-  <div class="table-frame">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col" [attr.aria-sort]="ariaSort('name')">
-            <button type="button" class="sort" (click)="sortBy('name')">
-              Nom
-              @if (sort() === 'name') {
-                <app-icon [name]="descending() ? 'arrow-down' : 'arrow-up'" [size]="12" />
-              }
-            </button>
-          </th>
-          <th scope="col" [attr.aria-sort]="ariaSort('type')">
-            <button type="button" class="sort" (click)="sortBy('type')">
-              Type
-              @if (sort() === 'type') {
-                <app-icon [name]="descending() ? 'arrow-down' : 'arrow-up'" [size]="12" />
-              }
-            </button>
-          </th>
-          <th scope="col">Obligatoire</th>
-          <th scope="col">Calculée</th>
-          <th scope="col">Description</th>
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of visible(); track item.id) {
+    <h2 class="list-title">Dictionnaire</h2>
+  }
+
+  @if (qualified().length === 0) {
+    <p class="empty">Aucune donnée qualifiée pour l’instant.</p>
+  } @else {
+    <div class="filters">
+      <label class="visually-hidden" for="dictionary-search">Rechercher</label>
+      <input
+        #searchField
+        id="dictionary-search"
+        class="search"
+        type="search"
+        autocomplete="off"
+        placeholder="Rechercher une donnée"
+        [value]="search()"
+        (input)="search.set(searchField.value)"
+      />
+      <label class="visually-hidden" for="dictionary-type">Type</label>
+      <app-dropdown
+        fieldId="dictionary-type"
+        [options]="typeFilters"
+        [value]="typeFilter()"
+        (valueChange)="typeFilter.set($event)"
+      />
+      <span class="meta" aria-live="polite"
+        >{{ visible().length }} sur {{ qualified().length }}</span
+      >
+    </div>
+
+    <div class="table-frame">
+      <table>
+        <thead>
           <tr>
-            <th scope="row">{{ item.name }}</th>
-            <td class="type">{{ describeType(item) }}</td>
-            <td>{{ item.required ? 'Oui' : '' }}</td>
-            <td [title]="item.formula ?? ''">{{ item.computed ? 'Oui' : '' }}</td>
-            <td class="description">
-              {{ item.description }}
-              @if (item.rule) {
-                <span class="meta rule">{{ item.rule }}</span>
-              }
-            </td>
-            <td class="actions">
-              <button
-                type="button"
-                class="button button-icon button-ghost"
-                [attr.aria-label]="'Modifier la donnée ' + item.name"
-                title="Modifier"
-                (click)="open(item)"
-              >
-                <app-icon name="pencil" />
+            <th scope="col" [attr.aria-sort]="ariaSort('name')">
+              <button type="button" class="sort" (click)="sortBy('name')">
+                Nom
+                @if (sort() === 'name') {
+                  <app-icon [name]="descending() ? 'arrow-down' : 'arrow-up'" [size]="12" />
+                }
               </button>
-              <button
-                type="button"
-                class="button button-icon button-ghost"
-                [attr.aria-label]="'Supprimer la donnée ' + item.name"
-                title="Supprimer"
-                (click)="remove(item)"
-              >
-                <app-icon name="trash" />
+            </th>
+            <th scope="col" [attr.aria-sort]="ariaSort('type')">
+              <button type="button" class="sort" (click)="sortBy('type')">
+                Type
+                @if (sort() === 'type') {
+                  <app-icon [name]="descending() ? 'arrow-down' : 'arrow-up'" [size]="12" />
+                }
               </button>
-            </td>
+            </th>
+            <th scope="col">Obligatoire</th>
+            <th scope="col">Calculée</th>
+            <th scope="col">Description</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
-        } @empty {
-          <tr>
-            <td colspan="6" class="empty">Aucune donnée ne correspond.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          @for (item of visible(); track item.id) {
+            <tr>
+              <th scope="row">{{ item.name }}</th>
+              <td class="type">{{ describeType(item) }}</td>
+              <td>{{ item.required ? 'Oui' : '' }}</td>
+              <td [title]="item.formula ?? ''">{{ item.computed ? 'Oui' : '' }}</td>
+              <td class="description">
+                {{ item.description }}
+                @if (item.rule) {
+                  <span class="meta rule">{{ item.rule }}</span>
+                }
+              </td>
+              <td class="actions">
+                <button
+                  type="button"
+                  class="button button-icon button-ghost"
+                  [attr.aria-label]="'Modifier la donnée ' + item.name"
+                  title="Modifier"
+                  (click)="open(item)"
+                >
+                  <app-icon name="pencil" />
+                </button>
+                <button
+                  type="button"
+                  class="button button-icon button-ghost"
+                  [attr.aria-label]="'Supprimer la donnée ' + item.name"
+                  title="Supprimer"
+                  (click)="remove(item)"
+                >
+                  <app-icon name="trash" />
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">Aucune donnée ne correspond.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 }
