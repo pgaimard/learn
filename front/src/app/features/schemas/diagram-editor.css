@@ -174,3 +174,14 @@ h2 {
   font-size: 0.78125rem;
   white-space: nowrap;
 }
+
+.modes {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.modes .button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}

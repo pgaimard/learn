@@ -80,7 +80,7 @@ class TubeShape extends CylinderShape {
 class TextShape extends RectangleShape {}
 class GroupShape extends RectangleShape {}
 
-function text(cell: Cell | null | undefined): string {
+export function cellText(cell: Cell | null | undefined): string {
   const value: unknown = cell?.getValue();
   return typeof value === 'string' ? value : '';
 }
@@ -90,13 +90,13 @@ function isAssociation(cell: Cell): boolean {
 }
 
 // Donne à une association la taille de son nom et de ses attributs, sans déplacer son centre.
-function fitAssociation(graph: Graph, cell: Cell): void {
+export function fitAssociation(graph: Graph, cell: Cell): void {
   const geometry = cell.getGeometry();
   if (!geometry) {
     return;
   }
   const { attributes, textSize } = nodeFields(cell.getStyle());
-  const size = associationSize(text(cell), attributes, textSize);
+  const size = associationSize(cellText(cell), attributes, textSize);
   const fitted = geometry.clone();
   fitted.x = Math.round(geometry.x + (geometry.width - size.width) / 2);
   fitted.y = Math.round(geometry.y + (geometry.height - size.height) / 2);
@@ -137,7 +137,7 @@ class MeriseShape extends RectangleShape {
     // Le bandeau d'une association grandit d'une ligne quand son nom est coupé en deux.
     const title =
       style.shape === ASSOCIATION_SHAPE
-        ? associationTitleHeight(text(this.state?.cell), nodeFields(style).textSize)
+        ? associationTitleHeight(cellText(this.state?.cell), nodeFields(style).textSize)
         : MERISE_TITLE_HEIGHT;
     c.begin();
     c.moveTo(x, y + title);
@@ -181,6 +181,10 @@ class MeriseShape extends RectangleShape {
 
 // Mode du schéma dessiné dans chaque graphe : il n'est porté par aucune cellule.
 const MODES = new WeakMap<Graph, DiagramMode>();
+
+export function graphMode(graph: Graph): DiagramMode {
+  return MODES.get(graph) ?? 'free';
+}
 
 export function createGraph(container: HTMLElement, plugins?: GraphPluginConstructor[]): Graph {
   ShapeRegistry.add(NOTE_SHAPE, NoteShape);
@@ -258,7 +262,7 @@ function insertNode(graph: Graph, node: DiagramNode, cells: Map<string, Cell>): 
 
 // Place de la cardinalité le long du lien, comptée du milieu (0) vers un bout (1) : près
 // de l'entité qu'elle concerne.
-const CARDINALITY_PLACE = 0.6;
+export const CARDINALITY_PLACE = 0.6;
 
 function insertEdge(
   graph: Graph,
@@ -295,14 +299,15 @@ function parentsFirst(nodes: DiagramNode[]): DiagramNode[] {
   return [...nodes].sort((a, b) => depth(a) - depth(b));
 }
 
+// Règle le mode du schéma dessiné : un lien tracé à la main y prend la pointe du mode.
+export function setGraphMode(graph: Graph, mode: DiagramMode): void {
+  MODES.set(graph, mode);
+  Object.assign(graph.getStylesheet().getDefaultEdgeStyle(), edgeStyle({}, defaultEndArrow(mode)));
+}
+
 export function drawDiagram(graph: Graph, diagram: Diagram): void {
   const cells = new Map<string, Cell>();
-  MODES.set(graph, diagram.mode);
-  // Un lien tracé à la main prend la pointe par défaut du mode.
-  Object.assign(
-    graph.getStylesheet().getDefaultEdgeStyle(),
-    edgeStyle({}, defaultEndArrow(diagram.mode)),
-  );
+  setGraphMode(graph, diagram.mode);
   graph.batchUpdate(() => {
     for (const node of parentsFirst(diagram.nodes)) {
       insertNode(graph, node, cells);
@@ -334,6 +339,31 @@ function nameCells(cells: Cell[]): void {
   }
 }
 
+// Une forme copiée emporte les identifiants de ses attributs : le doublon en reçoit de
+// nouveaux, posés sur la cellule comme les identifiants des formes.
+function nameAttributes(cells: Cell[]): void {
+  const taken = new Set(cells.map((cell) => cell.getId()));
+  let next = 1;
+  for (const cell of cells) {
+    const style = cell.getStyle() as MeriseStyle;
+    if (!style.attributes) {
+      continue;
+    }
+    const attributes = style.attributes.map((attribute) => {
+      let id = attribute.id;
+      while (taken.has(id)) {
+        id = `attr-${next}`;
+        next += 1;
+      }
+      taken.add(id);
+      return id === attribute.id ? attribute : { ...attribute, id };
+    });
+    if (attributes.some((attribute, index) => attribute !== style.attributes?.[index])) {
+      cell.setStyle({ ...style, attributes } as MeriseStyle);
+    }
+  }
+}
+
 function readNode(cell: Cell, position: DiagramPoint, parent: string | undefined): DiagramNode {
   const geometry = cell.getGeometry();
   return {
@@ -343,7 +373,7 @@ function readNode(cell: Cell, position: DiagramPoint, parent: string | undefined
     y: Math.round(position.y),
     width: Math.max(1, Math.round(geometry?.width ?? 1)),
     height: Math.max(1, Math.round(geometry?.height ?? 1)),
-    ...(text(cell) === '' ? {} : { text: text(cell) }),
+    ...(cellText(cell) === '' ? {} : { text: cellText(cell) }),
     ...(parent === undefined ? {} : { parent }),
   };
 }
@@ -364,7 +394,7 @@ function readEdge(cell: Cell, offset: DiagramPoint, mode: DiagramMode): DiagramE
     source,
     target,
     ...edgeFields(cell.getStyle(), defaultEndArrow(mode)),
-    ...(text(cell) === '' ? {} : { label: text(cell) }),
+    ...(cellText(cell) === '' ? {} : { label: cellText(cell) }),
     ...(points.length > 0 ? { points } : {}),
   };
 }
@@ -387,8 +417,10 @@ function readCells(parent: Cell, offset: DiagramPoint, diagram: Diagram, parentI
 }
 
 export function readDiagram(graph: Graph): Diagram {
-  const diagram: Diagram = { version: 1, mode: MODES.get(graph) ?? 'free', nodes: [], edges: [] };
-  nameCells(descendants(graph.getDefaultParent()));
+  const diagram: Diagram = { version: 1, mode: graphMode(graph), nodes: [], edges: [] };
+  const cells = descendants(graph.getDefaultParent());
+  nameCells(cells);
+  nameAttributes(cells);
   readCells(graph.getDefaultParent(), { x: 0, y: 0 }, diagram);
   return diagram;
 }

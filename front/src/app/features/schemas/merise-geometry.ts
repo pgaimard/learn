@@ -46,6 +46,25 @@ export function associationTitleHeight(name: string, textSize: TextSize = 'mediu
   return MERISE_TITLE_HEIGHT + (lines - 1) * NAME_LINE_HEIGHT;
 }
 
+const MINIMUM_ENTITY_WIDTH = 140;
+
+// Taille qui montre le nom d'une entité et ses attributs ; vide, elle garde une ligne.
+export function entitySize(
+  name: string,
+  attributes: DiagramAttribute[] = [],
+  textSize: TextSize = 'medium',
+): { width: number; height: number } {
+  const font = FONT_SIZES[textSize];
+  const longest = Math.max(name.length, ...attributes.map((attribute) => attribute.name.length));
+  const rows = Math.max(attributes.length, 1);
+  return {
+    width: snapUp(
+      Math.max(longest * font * ATTRIBUTE_CHARACTER_WIDTH + TEXT_PADDING, MINIMUM_ENTITY_WIDTH),
+    ),
+    height: snapUp(MERISE_TITLE_HEIGHT + rows * MERISE_ATTRIBUTE_HEIGHT + ATTRIBUTES_PADDING),
+  };
+}
+
 // Taille qui montre le nom d'une association et ses attributs.
 export function associationSize(
   name: string,

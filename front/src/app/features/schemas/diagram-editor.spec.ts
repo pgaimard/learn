@@ -95,6 +95,64 @@ describe('DiagramEditor', () => {
     );
   });
 
+  describe('schéma vide', () => {
+    const EMPTY: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
+
+    function pressed(): string[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+          '.modes button[aria-pressed="true"]',
+        ),
+      ].map((entry) => entry.textContent.trim());
+    }
+
+    function choose(label: string): void {
+      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.modes button',
+      );
+      [...buttons].find((entry) => entry.textContent.trim() === label)?.click();
+    }
+
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(DiagramEditor);
+      fixture.componentRef.setInput('diagram', EMPTY);
+      closed = [];
+      fixture.componentInstance.closed.subscribe((diagram) => closed.push(diagram));
+      await fixture.whenStable();
+    });
+
+    it('propose de choisir entre schéma libre et MCD, puis prend la palette du mode', async () => {
+      expect(pressed()).toEqual(['Schéma libre']);
+
+      choose('MCD (Merise)');
+      await fixture.whenStable();
+
+      expect(pressed()).toEqual(['MCD (Merise)']);
+      button('Ajouter : Entité').click();
+      const diagram = finish();
+      expect(diagram.mode).toBe('merise');
+      expect(diagram.nodes[0]).toMatchObject({ shape: 'entity', text: 'Entité' });
+    });
+
+    it('ne propose plus le choix dès qu’une forme est posée', async () => {
+      button('Ajouter : Rectangle').click();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.modes')).toBeNull();
+    });
+
+    it('ne propose pas le choix à un schéma qui ne peut être que libre', async () => {
+      fixture.componentRef.setInput('modeChoice', false);
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.modes')).toBeNull();
+    });
+  });
+
+  it('ne propose pas de changer le mode d’un schéma qui a des formes', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('.modes')).toBeNull();
+  });
+
   it('ajoute la forme choisie dans la palette', () => {
     button('Ajouter : Losange').click();
 

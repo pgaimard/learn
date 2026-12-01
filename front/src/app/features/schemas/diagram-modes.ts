@@ -56,6 +56,8 @@ const FREE_PALETTE: PaletteShape[] = [
 export interface DiagramModeDefinition {
   // Nom du mode, affiché dans l'en-tête de l'éditeur.
   label: string;
+  // Nom du mode quand on le choisit, pour un schéma encore vide.
+  choice: string;
   palette: PaletteShape[];
 }
 
@@ -82,6 +84,6 @@ const MERISE_PALETTE: PaletteShape[] = [
 ];
 
 export const DIAGRAM_MODES: Record<Diagram['mode'], DiagramModeDefinition> = {
-  free: { label: 'Schéma', palette: FREE_PALETTE },
-  merise: { label: 'MCD', palette: MERISE_PALETTE },
+  free: { label: 'Schéma', choice: 'Schéma libre', palette: FREE_PALETTE },
+  merise: { label: 'MCD', choice: 'MCD (Merise)', palette: MERISE_PALETTE },
 };
