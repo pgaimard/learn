@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FilesModule } from '../files/files.module.js';
 import { ImageStorageModule } from '../courses/images/image-storage.module.js';
+import { ProjectDiagram } from './diagrams/project-diagram.entity.js';
+import { ProjectDiagramsController } from './diagrams/project-diagrams.controller.js';
+import { ProjectDiagramsService } from './diagrams/project-diagrams.service.js';
 import { ProjectNoteImage } from './notes/images/project-note-image.entity.js';
 import { ProjectNoteImagesController } from './notes/images/project-note-images.controller.js';
 import { ProjectNoteImagesService } from './notes/images/project-note-images.service.js';
@@ -14,7 +17,12 @@ import { ProjectsService } from './projects.service.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Project, ProjectNote, ProjectNoteImage]),
+    TypeOrmModule.forFeature([
+      Project,
+      ProjectNote,
+      ProjectNoteImage,
+      ProjectDiagram,
+    ]),
     ImageStorageModule,
     FilesModule,
   ],
@@ -22,7 +30,13 @@ import { ProjectsService } from './projects.service.js';
     ProjectsController,
     ProjectNotesController,
     ProjectNoteImagesController,
+    ProjectDiagramsController,
   ],
-  providers: [ProjectsService, ProjectNotesService, ProjectNoteImagesService],
+  providers: [
+    ProjectsService,
+    ProjectNotesService,
+    ProjectNoteImagesService,
+    ProjectDiagramsService,
+  ],
 })
 export class ProjectsModule {}

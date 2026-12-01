@@ -1,0 +1,71 @@
+<div class="page-header rubric-header">
+  <h2 id="diagrams-title">Schémas</h2>
+  <button type="button" class="button" (click)="add()">
+    <app-icon name="plus" />Nouveau schéma
+  </button>
+</div>
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (diagrams().length === 0) {
+  <p class="empty">Aucun schéma pour l’instant.</p>
+} @else {
+  <ul class="diagram-grid">
+    @for (diagram of diagrams(); track diagram.id) {
+      <li class="card diagram">
+        <button
+          type="button"
+          class="preview"
+          [attr.aria-label]="'Ouvrir le schéma ' + diagram.name"
+          (click)="open(diagram)"
+        >
+          @if (diagram.diagram.nodes.length === 0) {
+            <span class="meta">Schéma vide</span>
+          } @else {
+            <app-diagram-preview [diagram]="diagram.diagram" />
+          }
+        </button>
+        <div class="diagram-bottom">
+          <h3>{{ diagram.name }}</h3>
+          <span class="diagram-actions">
+            <button
+              type="button"
+              class="button button-icon button-ghost"
+              [attr.aria-label]="'Renommer le schéma ' + diagram.name"
+              title="Renommer"
+              (click)="rename(diagram)"
+            >
+              <app-icon name="pencil" />
+            </button>
+            <button
+              type="button"
+              class="button button-icon button-ghost"
+              [attr.aria-label]="'Supprimer le schéma ' + diagram.name"
+              title="Supprimer"
+              (click)="remove(diagram)"
+            >
+              <app-icon name="trash" />
+            </button>
+          </span>
+        </div>
+      </li>
+    }
+  </ul>
+}
+
+@if (edited(); as target) {
+  <!-- L'éditeur de schémas et sa bibliothèque de dessin ne sont chargés qu'à la demande. -->
+  @defer {
+    <app-diagram-editor
+      [diagram]="target.diagram"
+      [heading]="target.name"
+      [status]="status()"
+      (changed)="onChanged($event)"
+      (closed)="onClosed($event)"
+    />
+  }
+}

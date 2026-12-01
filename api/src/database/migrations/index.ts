@@ -37,6 +37,7 @@ import { CreateProjects1797000000000 } from './1797000000000-create-projects.js'
 import { CreateProjectNotes1797100000000 } from './1797100000000-create-project-notes.js';
 import { CreateProjectNoteImages1797200000000 } from './1797200000000-create-project-note-images.js';
 import { AddProjectFiles1797300000000 } from './1797300000000-add-project-files.js';
+import { CreateProjectDiagrams1797400000000 } from './1797400000000-create-project-diagrams.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -78,4 +79,5 @@ export const migrations = [
   CreateProjectNotes1797100000000,
   CreateProjectNoteImages1797200000000,
   AddProjectFiles1797300000000,
+  CreateProjectDiagrams1797400000000,
 ];
