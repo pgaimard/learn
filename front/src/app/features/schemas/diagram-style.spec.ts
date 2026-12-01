@@ -1,5 +1,5 @@
 import { DiagramEdge, DiagramNode } from './diagram';
-import { edgeFields, edgeStyle, nodeFields, nodeStyle } from './diagram-style';
+import { edgeFields, edgeStyle, linkLabel, nodeFields, nodeStyle } from './diagram-style';
 
 function node(extra: Partial<DiagramNode> = {}): DiagramNode {
   return { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 100, height: 50, ...extra };
@@ -133,5 +133,44 @@ describe('pointes des liens', () => {
       endArrow: 'diamond',
       endFill: true,
     });
+  });
+});
+
+describe('style d’un schéma Merise', () => {
+  const attributes = [
+    { id: 'numero', name: 'numéro', identifier: true },
+    { id: 'nom', name: 'nom' },
+  ];
+
+  it('garde les attributs d’une entité à travers son style', () => {
+    const fields = nodeFields(nodeStyle(node({ shape: 'entity', attributes, color: 'blue' })));
+
+    expect(fields).toEqual({ shape: 'entity', color: 'blue', attributes });
+  });
+
+  it('centre le nom d’une association sans attribut, et le monte quand elle en porte', () => {
+    expect(nodeStyle(node({ shape: 'association' })).verticalAlign).toBe('middle');
+    expect(nodeStyle(node({ shape: 'association', attributes })).verticalAlign).toBe('top');
+  });
+
+  it('garde cardinalité, rôle et identification relative à travers le style d’un lien', () => {
+    const link = { cardinality: '1,1', role: 'chef', relative: true } as const;
+
+    expect(edgeFields(edgeStyle(edge(link), 'none'), 'none')).toEqual(link);
+  });
+
+  it('ne donne pas de pointe à un lien Merise qui n’en demande pas', () => {
+    expect(edgeStyle(edge(), 'none').endArrow).toBe('none');
+    expect(edgeFields(edgeStyle(edge({ endArrow: 'arrow' }), 'none'), 'none').endArrow).toBe(
+      'arrow',
+    );
+  });
+
+  it('compose le libellé d’un lien : cardinalité, rôle, étiquette', () => {
+    expect(linkLabel({ cardinality: '0,n' }, '')).toBe('0,n');
+    expect(linkLabel({ cardinality: '1,1', relative: true, role: 'ligne' }, 'note')).toBe(
+      '(1,1)\nligne\nnote',
+    );
+    expect(linkLabel({}, 'étiquette')).toBe('étiquette');
   });
 });

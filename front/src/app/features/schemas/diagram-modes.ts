@@ -59,6 +59,29 @@ export interface DiagramModeDefinition {
   palette: PaletteShape[];
 }
 
+// Un MCD se dessine avec des entités et des associations ; la note et le texte libre du
+// schéma libre servent à l'annoter.
+const MERISE_PALETTE: PaletteShape[] = [
+  {
+    shape: 'entity',
+    label: 'Entité',
+    icon: 'shape-entity',
+    width: 160,
+    height: 70,
+    text: 'Entité',
+  },
+  {
+    shape: 'association',
+    label: 'Association',
+    icon: 'shape-association',
+    width: 130,
+    height: 40,
+    text: 'association',
+  },
+  ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
+];
+
 export const DIAGRAM_MODES: Record<Diagram['mode'], DiagramModeDefinition> = {
   free: { label: 'Schéma', palette: FREE_PALETTE },
+  merise: { label: 'MCD', palette: MERISE_PALETTE },
 };

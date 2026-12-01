@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "mode": "merise",
+  "nodes": [
+    {
+      "id": "client",
+      "shape": "entity",
+      "x": 40,
+      "y": 60,
+      "width": 160,
+      "height": 110,
+      "text": "Client",
+      "attributes": [
+        {
+          "id": "client-numero",
+          "name": "numéro",
+          "identifier": true
+        },
+        {
+          "id": "client-nom",
+          "name": "nom"
+        },
+        {
+          "id": "client-ville",
+          "name": "ville"
+        }
+      ]
+    },
+    {
+      "id": "passe",
+      "shape": "association",
+      "x": 330,
+      "y": 95,
+      "width": 80,
+      "height": 40,
+      "text": "passe"
+    },
+    {
+      "id": "commande",
+      "shape": "entity",
+      "x": 540,
+      "y": 70,
+      "width": 160,
+      "height": 90,
+      "text": "Commande",
+      "color": "blue",
+      "attributes": [
+        {
+          "id": "commande-numero",
+          "name": "numéro",
+          "identifier": true
+        },
+        {
+          "id": "commande-date",
+          "name": "date"
+        }
+      ]
+    },
+    {
+      "id": "contient",
+      "shape": "association",
+      "x": 570,
+      "y": 240,
+      "width": 100,
+      "height": 70,
+      "text": "contient",
+      "attributes": [
+        {
+          "id": "contient-quantite",
+          "name": "quantité"
+        }
+      ]
+    },
+    {
+      "id": "ligne",
+      "shape": "entity",
+      "x": 300,
+      "y": 230,
+      "width": 160,
+      "height": 90,
+      "text": "Ligne",
+      "attributes": [
+        {
+          "id": "ligne-rang",
+          "name": "rang",
+          "identifier": true
+        },
+        {
+          "id": "ligne-prix",
+          "name": "prix unitaire"
+        }
+      ]
+    },
+    {
+      "id": "parraine",
+      "shape": "association",
+      "x": 70,
+      "y": 265,
+      "width": 100,
+      "height": 40,
+      "text": "parraine"
+    },
+    {
+      "id": "remarque",
+      "shape": "note",
+      "x": 540,
+      "y": 370,
+      "width": 170,
+      "height": 60,
+      "text": "Une ligne n'existe que\ndans sa commande."
+    }
+  ],
+  "edges": [
+    {
+      "id": "client-passe",
+      "source": "client",
+      "target": "passe",
+      "cardinality": "0,n"
+    },
+    {
+      "id": "commande-passe",
+      "source": "commande",
+      "target": "passe",
+      "cardinality": "1,1"
+    },
+    {
+      "id": "commande-contient",
+      "source": "commande",
+      "target": "contient",
+      "cardinality": "1,n"
+    },
+    {
+      "id": "ligne-contient",
+      "source": "ligne",
+      "target": "contient",
+      "cardinality": "1,1",
+      "relative": true
+    },
+    {
+      "id": "parrain",
+      "source": "client",
+      "target": "parraine",
+      "cardinality": "0,n",
+      "role": "parrain",
+      "routing": "orthogonal"
+    },
+    {
+      "id": "filleul",
+      "source": "client",
+      "target": "parraine",
+      "cardinality": "0,1",
+      "role": "filleul",
+      "routing": "orthogonal"
+    },
+    {
+      "id": "remarque-ligne",
+      "source": "remarque",
+      "target": "contient",
+      "dashed": true
+    }
+  ]
+}

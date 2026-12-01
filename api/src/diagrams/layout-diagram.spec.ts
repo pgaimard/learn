@@ -221,6 +221,97 @@ describe('layoutDiagram', () => {
     expect(validateDiagram(result)).toEqual([]);
   });
 
+  it('donne à une entité la place de son nom et de ses attributs', () => {
+    const placed = layoutDiagram({
+      version: 1,
+      mode: 'merise',
+      nodes: [
+        {
+          id: 'client',
+          shape: 'entity',
+          text: 'Client',
+          attributes: [
+            { id: 'a1', name: 'numéro', identifier: true },
+            { id: 'a2', name: 'adresse de livraison principale' },
+            { id: 'a3', name: 'nom' },
+          ],
+        },
+        { id: 'passe', shape: 'association', text: 'passe' },
+      ],
+      edges: [
+        { id: 'l1', source: 'client', target: 'passe', cardinality: '0,n' },
+      ],
+    });
+
+    const client = byId(placed.nodes, 'client');
+    const passe = byId(placed.nodes, 'passe');
+    // Un bandeau de 30, trois lignes de 20 et 16 de marge, arrondis à la grille.
+    expect(client.height).toBe(110);
+    expect(client.width).toBeGreaterThan(passe.width);
+    // Une association sans attribut n'a que la hauteur de son nom, et sa largeur.
+    expect(passe).toMatchObject({ width: 80, height: 40 });
+    expect(overlap(client, passe)).toBe(false);
+    expect(validateDiagram(placed)).toEqual([]);
+  });
+
+  it('agrandit une entité placée dont les attributs ne tiennent plus', () => {
+    const placed = layoutDiagram({
+      version: 1,
+      mode: 'merise',
+      nodes: [
+        {
+          id: 'client',
+          shape: 'entity',
+          text: 'Client',
+          x: 40,
+          y: 40,
+          width: 200,
+          height: 70,
+          attributes: [
+            { id: 'a1', name: 'numéro', identifier: true },
+            { id: 'a2', name: 'nom' },
+            { id: 'a3', name: 'ville' },
+          ],
+        },
+      ],
+      edges: [],
+    });
+
+    expect(placed.nodes[0]).toMatchObject({
+      x: 40,
+      y: 40,
+      width: 200,
+      height: 110,
+    });
+  });
+
+  it('donne à une association la largeur de son nom, puis le passe sur deux lignes', () => {
+    const size = (
+      text: string,
+      attributes?: { id: string; name: string }[],
+    ) => {
+      const placed = layoutDiagram({
+        version: 1,
+        mode: 'merise',
+        nodes: [{ id: 'a', shape: 'association', text, attributes }],
+        edges: [],
+      });
+      return { width: placed.nodes[0].width, height: placed.nodes[0].height };
+    };
+
+    expect(size('a')).toEqual({ width: 80, height: 40 });
+    expect(size('est composée de')).toEqual({ width: 160, height: 40 });
+    // Trop long pour une ligne : coupé à l'espace du milieu, une ligne de plus en hauteur.
+    expect(size('est rattachée administrativement à')).toEqual({
+      width: 200,
+      height: 60,
+    });
+    expect(size('porte', [{ id: 'q', name: 'quantité commandée' }])).toEqual({
+      width: 170,
+      height: 70,
+    });
+  });
+
   it('rend un schéma vide tel quel', () => {
     expect(layoutDiagram(draft([]))).toEqual(draft([]));
   });

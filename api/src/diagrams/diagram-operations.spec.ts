@@ -152,4 +152,52 @@ describe('editDiagram', () => {
       ]),
     ).toThrow('Identifiant en double');
   });
+
+  it('construit un schéma Merise par retouches : attributs et cardinalités', () => {
+    const empty: Diagram = { version: 1, mode: 'merise', nodes: [], edges: [] };
+
+    const result = editDiagram(empty, [
+      {
+        op: 'add_node',
+        node: { id: 'client', shape: 'entity', text: 'Client' },
+      },
+      {
+        op: 'add_node',
+        node: { id: 'passe', shape: 'association', text: 'passe' },
+      },
+      {
+        op: 'update_node',
+        id: 'client',
+        changes: {
+          attributes: [
+            { id: 'numero', name: 'numéro', identifier: true },
+            { id: 'nom', name: 'nom' },
+            { id: 'ville', name: 'ville' },
+          ],
+        },
+      },
+      {
+        op: 'add_edge',
+        edge: {
+          id: 'l1',
+          source: 'client',
+          target: 'passe',
+          cardinality: '0,n',
+        },
+      },
+    ]);
+
+    expect(result.nodes[0].attributes).toHaveLength(3);
+    // Un bandeau de 30, trois lignes de 20 et 16 de marge, arrondis à la grille.
+    expect(result.nodes[0].height).toBe(110);
+    expect(result.edges[0]).toMatchObject({ cardinality: '0,n' });
+  });
+
+  it('refuse une cardinalité sur un lien du schéma libre', () => {
+    expect(() =>
+      editDiagram(DIAGRAM, [
+        { op: 'update_edge', id: 'ab', changes: { cardinality: '1,n' } },
+      ]),
+    ).toThrow('il doit relier une entité et une association');
+  });
 });

@@ -1,5 +1,15 @@
 import type { CellStyle } from '@maxgraph/core';
-import { ArrowKind, DiagramColor, DiagramEdge, DiagramNode, NodeShape, TextSize } from './diagram';
+import {
+  ArrowKind,
+  Cardinality,
+  DiagramAttribute,
+  DiagramColor,
+  DiagramEdge,
+  DiagramMode,
+  DiagramNode,
+  NodeShape,
+  TextSize,
+} from './diagram';
 
 // Traduit le style d'une forme ou d'un lien entre le format des schémas et celui de la
 // bibliothèque de dessin, dans les deux sens. Les couleurs sont des variables de la feuille
@@ -9,6 +19,19 @@ import { ArrowKind, DiagramColor, DiagramEdge, DiagramNode, NodeShape, TextSize 
 export const NOTE_SHAPE = 'diagramNote';
 export const TEXT_SHAPE = 'diagramText';
 export const GROUP_SHAPE = 'diagramGroup';
+export const ENTITY_SHAPE = 'diagramEntity';
+export const ASSOCIATION_SHAPE = 'diagramAssociation';
+const BOLD = 1;
+
+// Ce que le style d'une cellule porte en plus pour un schéma Merise. La bibliothèque garde
+// ces propriétés sans les lire : elles suivent la cellule quand on la copie ou qu'on annule.
+export type MeriseStyle = CellStyle & {
+  attributes?: DiagramAttribute[];
+  cardinality?: Cardinality;
+  role?: string;
+  relative?: boolean;
+};
+
 // Hauteur du bandeau qui porte le titre d'un conteneur.
 export const CONTAINER_TITLE_HEIGHT = 26;
 
@@ -62,6 +85,17 @@ const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
     swimlaneFillColor: SURFACE,
   },
   group: { shape: GROUP_SHAPE, fillColor: 'none', strokeColor: 'none' },
+  // Le nom est en gras, en haut de la forme ; les attributs sont dessinés dessous.
+  entity: { shape: ENTITY_SHAPE, fontStyle: BOLD, verticalAlign: 'top', spacingTop: 4 },
+  association: {
+    shape: ASSOCIATION_SHAPE,
+    rounded: true,
+    absoluteArcSize: true,
+    arcSize: 28,
+    fontStyle: BOLD,
+    verticalAlign: 'top',
+    spacingTop: 4,
+  },
 };
 
 // Nom de forme de la bibliothèque → forme du format ; sans nom, un rectangle.
@@ -73,6 +107,8 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [NOTE_SHAPE]: 'note',
   [TEXT_SHAPE]: 'text',
   [GROUP_SHAPE]: 'group',
+  [ENTITY_SHAPE]: 'entity',
+  [ASSOCIATION_SHAPE]: 'association',
 };
 
 // Pointe de la bibliothèque pour chaque pointe du format : son nom, si elle est pleine, sa taille.
@@ -123,27 +159,42 @@ function textStyle(size: TextSize | undefined, color = TEXT_COLOR): CellStyle {
   return { fontFamily: FONT_FAMILY, fontColor: color, fontSize: FONT_SIZES[size ?? 'medium'] };
 }
 
-export function nodeStyle(node: Pick<DiagramNode, 'shape' | keyof StyleFields>): CellStyle {
+type NodeStyleFields = Pick<DiagramNode, 'shape' | 'attributes' | keyof StyleFields>;
+
+export function nodeStyle(node: NodeStyleFields): MeriseStyle {
   const tones = TONES[node.color ?? 'neutral'];
   // Un texte libre n'a pas de contour : sa couleur est celle de ses lettres.
   const tinted = node.shape === 'text' && node.color !== undefined && node.color !== 'neutral';
+  const attributes = node.attributes ?? [];
   return {
     ...textStyle(node.textSize, tinted ? tones.stroke : TEXT_COLOR),
     fillColor: tones.fill,
     strokeColor: tones.stroke,
     strokeWidth: node.strokeWidth ?? 1,
     ...SHAPE_STYLES[node.shape],
+    // Une association sans attribut n'a que son nom : il se centre dans la forme.
+    ...(node.shape === 'association' && attributes.length === 0
+      ? { verticalAlign: 'middle' as const, spacingTop: 0 }
+      : {}),
+    ...(attributes.length > 0 ? { attributes } : {}),
   };
 }
 
-export function edgeStyle(edge: Partial<DiagramEdge>): CellStyle {
+// defaultEnd : pointe d'arrivée d'un lien qui n'en donne pas, selon le mode du schéma.
+export function edgeStyle(
+  edge: Partial<DiagramEdge>,
+  defaultEnd: ArrowKind = 'arrow',
+): MeriseStyle {
   return {
+    ...(edge.cardinality ? { cardinality: edge.cardinality } : {}),
+    ...(edge.role ? { role: edge.role } : {}),
+    ...(edge.relative === true ? { relative: true } : {}),
     ...textStyle(edge.textSize),
     strokeColor: TONES[edge.color ?? 'neutral'].stroke,
     strokeWidth: edge.strokeWidth ?? 1,
     labelBackgroundColor: SURFACE,
     ...markerStyle('start', edge.startArrow ?? 'none'),
-    ...markerStyle('end', edge.endArrow ?? 'arrow'),
+    ...markerStyle('end', edge.endArrow ?? defaultEnd),
     dashed: edge.dashed === true,
     ...(edge.routing === 'orthogonal' ? { edgeStyle: ORTHOGONAL } : {}),
   };
@@ -167,26 +218,51 @@ function styleFields(style: CellStyle, tone: unknown): StyleFields {
 }
 
 // Forme et style d'une forme, relus dans le style que lui a donné nodeStyle.
-export function nodeFields(style: CellStyle): Pick<DiagramNode, 'shape'> & StyleFields {
+export function nodeFields(style: MeriseStyle): NodeStyleFields {
   const shape = SHAPES_BY_NAME[String(style.shape)] ?? (style.rounded ? 'rounded' : 'rectangle');
   if (shape === 'group') {
     return { shape };
   }
-  return { shape, ...styleFields(style, shape === 'text' ? style.fontColor : style.strokeColor) };
+  return {
+    shape,
+    ...styleFields(style, shape === 'text' ? style.fontColor : style.strokeColor),
+    ...(style.attributes?.length ? { attributes: style.attributes } : {}),
+  };
 }
 
-type EdgeFields = Pick<DiagramEdge, 'routing' | 'startArrow' | 'endArrow' | 'dashed'> & StyleFields;
+type EdgeFields = Pick<
+  DiagramEdge,
+  'routing' | 'startArrow' | 'endArrow' | 'dashed' | 'cardinality' | 'role' | 'relative'
+> &
+  StyleFields;
 
 // Tracé et style d'un lien, relus dans le style que lui a donné edgeStyle.
-export function edgeFields(style: CellStyle): EdgeFields {
+export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'): EdgeFields {
   const start = arrowKind(style.startArrow, style.startFill) ?? 'none';
-  // Un lien tracé sans style prend la flèche par défaut de la bibliothèque.
-  const end = arrowKind(style.endArrow, style.endFill) ?? 'arrow';
+  // Un lien tracé sans style prend la pointe par défaut du mode.
+  const end = arrowKind(style.endArrow, style.endFill) ?? defaultEnd;
   return {
     ...(style.edgeStyle === ORTHOGONAL ? { routing: 'orthogonal' as const } : {}),
     ...(start === 'none' ? {} : { startArrow: start }),
-    ...(end === 'arrow' ? {} : { endArrow: end }),
+    ...(end === defaultEnd ? {} : { endArrow: end }),
     ...(style.dashed === true ? { dashed: true } : {}),
+    ...(style.cardinality ? { cardinality: style.cardinality } : {}),
+    ...(style.role ? { role: style.role } : {}),
+    ...(style.relative === true ? { relative: true } : {}),
     ...styleFields(style, style.strokeColor),
   };
+}
+
+// Pointe d'arrivée d'un lien qui n'en donne pas : une flèche, sauf dans un schéma Merise.
+export function defaultEndArrow(mode: DiagramMode): ArrowKind {
+  return mode === 'merise' ? 'none' : 'arrow';
+}
+
+// Ce qu'un lien Merise affiche : sa cardinalité, entre parenthèses pour une identification
+// relative, puis le rôle de l'entité, puis son étiquette.
+export function linkLabel(style: MeriseStyle, label: string): string {
+  const cardinality = style.relative === true ? `(${style.cardinality})` : style.cardinality;
+  return [style.cardinality ? cardinality : '', style.role ?? '', label]
+    .filter((part) => part !== '')
+    .join('\n');
 }

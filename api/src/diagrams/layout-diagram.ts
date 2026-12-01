@@ -1,6 +1,7 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import elkWorker from 'elkjs/lib/elk-worker.min.js';
 import {
+  ATTRIBUTE_SHAPES,
   Diagram,
   DiagramDraft,
   DiagramEdge,
@@ -87,8 +88,102 @@ function snapUp(value: number): number {
   return Math.ceil(value / GRID) * GRID;
 }
 
+// Entité ou association : un bandeau pour le nom, puis une ligne par attribut. Ces mesures
+// sont celles du dessin dans l'éditeur (merise-geometry, côté front) : les deux se suivent.
+const TITLE_HEIGHT = 30;
+const ATTRIBUTE_HEIGHT = 20;
+const ATTRIBUTES_PADDING = 16;
+// Une entité vide garde la place d'une ligne ; une association sans attribut n'a que la
+// hauteur de son nom.
+const MINIMUM_ENTITY_ROWS = 1;
+const NAME_ONLY_PADDING = 10;
+const MINIMUM_ENTITY_WIDTH = 140;
+// Une association suit la longueur de son nom, écrit en gras, entre ces deux largeurs.
+// Au-delà de la plus grande, le nom passe sur deux lignes.
+const NAME_CHARACTER_WIDTH = 0.62;
+const MINIMUM_ASSOCIATION_WIDTH = 80;
+const MAXIMUM_ASSOCIATION_WIDTH = 200;
+const NAME_LINE_HEIGHT = 18;
+
+// Coupe un nom trop long pour une ligne en deux lignes, à l'espace le plus proche du
+// milieu. Un nom sans espace reste entier.
+export function wrapAssociationName(name: string, fontSize: number): string[] {
+  const room = MAXIMUM_ASSOCIATION_WIDTH - TEXT_PADDING.width;
+  if (name.length * fontSize * NAME_CHARACTER_WIDTH <= room) {
+    return [name];
+  }
+  const middle = name.length / 2;
+  const spaces = [...name.matchAll(/ /g)].map((match) => match.index);
+  if (spaces.length === 0) {
+    return [name];
+  }
+  const cut = spaces.reduce((best, index) =>
+    Math.abs(index - middle) < Math.abs(best - middle) ? index : best,
+  );
+  return [name.slice(0, cut), name.slice(cut + 1)];
+}
+
+function associationSize(node: DiagramNodeDraft): {
+  width: number;
+  height: number;
+} {
+  const font = FONT_SIZES[node.textSize ?? 'medium'];
+  const lines = wrapAssociationName(node.text ?? '', font);
+  const names = (node.attributes ?? []).map((attribute) => attribute.name);
+  const nameWidth = Math.min(
+    Math.max(...lines.map((line) => line.length)) *
+      font *
+      NAME_CHARACTER_WIDTH +
+      TEXT_PADDING.width,
+    MAXIMUM_ASSOCIATION_WIDTH,
+  );
+  const attributesWidth =
+    Math.max(0, ...names.map((name) => name.length)) * font * CHARACTER_WIDTH +
+    TEXT_PADDING.width;
+  const title = TITLE_HEIGHT + (lines.length - 1) * NAME_LINE_HEIGHT;
+  const body =
+    names.length === 0
+      ? NAME_ONLY_PADDING
+      : names.length * ATTRIBUTE_HEIGHT + ATTRIBUTES_PADDING;
+  return {
+    width: snapUp(
+      Math.max(
+        nameWidth,
+        names.length > 0 ? attributesWidth : 0,
+        MINIMUM_ASSOCIATION_WIDTH,
+      ),
+    ),
+    height: snapUp(title + body),
+  };
+}
+
+function attributesSize(node: DiagramNodeDraft): {
+  width: number;
+  height: number;
+} {
+  if (node.shape === 'association') {
+    return associationSize(node);
+  }
+  const font = FONT_SIZES[node.textSize ?? 'medium'];
+  const names = (node.attributes ?? []).map((attribute) => attribute.name);
+  const longest = Math.max(...[node.text ?? '', ...names].map((t) => t.length));
+  const rows = Math.max(names.length, MINIMUM_ENTITY_ROWS);
+  return {
+    width: snapUp(
+      Math.max(
+        longest * font * CHARACTER_WIDTH + TEXT_PADDING.width,
+        MINIMUM_ENTITY_WIDTH,
+      ),
+    ),
+    height: snapUp(TITLE_HEIGHT + rows * ATTRIBUTE_HEIGHT + ATTRIBUTES_PADDING),
+  };
+}
+
 // Taille qui contient le texte de la forme, sans descendre sous la taille courante.
 function textSize(node: DiagramNodeDraft): { width: number; height: number } {
+  if (ATTRIBUTE_SHAPES.includes(node.shape)) {
+    return attributesSize(node);
+  }
   const font = FONT_SIZES[node.textSize ?? 'medium'];
   const lines = (node.text ?? '').split('\n');
   const longest = Math.max(...lines.map((line) => line.length));
@@ -114,6 +209,15 @@ function sized(node: DiagramNodeDraft): DiagramNodeDraft & {
   const estimate = PARENT_SHAPES.includes(node.shape)
     ? EMPTY_PARENT_SIZE
     : textSize(node);
+  if (ATTRIBUTE_SHAPES.includes(node.shape)) {
+    // Une entité ou une association ne reste jamais plus petite que ses attributs : celle
+    // qui en reçoit de nouveaux grandit, même si sa taille était donnée.
+    return {
+      ...node,
+      width: Math.max(node.width ?? 0, estimate.width),
+      height: Math.max(node.height ?? 0, estimate.height),
+    };
+  }
   return {
     ...node,
     width: node.width ?? estimate.width,
