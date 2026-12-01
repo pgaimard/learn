@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ContentNode } from '../cours/content/content-node';
+import { UploadedImage } from '../cours/course.service';
 
 // Note telle qu'elle apparaît dans la liste d'un projet.
 export interface ProjectNoteSummary {
@@ -49,6 +50,12 @@ export class ProjectNoteService {
 
   update(id: number, changes: ProjectNoteChanges): Observable<ProjectNote> {
     return this.http.patch<ProjectNote>(`/api/project-notes/${id}`, changes);
+  }
+
+  uploadImage(noteId: number, file: File): Observable<UploadedImage> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<UploadedImage>(`/api/project-notes/${noteId}/images`, form);
   }
 
   remove(id: number): Observable<void> {

@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { collectFigures } from '../../courses/content/collect-figures.js';
+import {
+  collectFigures,
+  FigureReference,
+} from '../../courses/content/collect-figures.js';
 import {
   ContentNode,
   EMPTY_CONTENT,
@@ -16,6 +19,7 @@ import { Project } from '../project.entity.js';
 import { ProjectsService } from '../projects.service.js';
 import { CreateProjectNoteDto } from './dto/create-project-note.dto.js';
 import { UpdateProjectNoteDto } from './dto/update-project-note.dto.js';
+import { ProjectNoteImagesService } from './images/project-note-images.service.js';
 import { ProjectNote } from './project-note.entity.js';
 
 const EXCERPT_LENGTH = 200;
@@ -38,6 +42,7 @@ export class ProjectNotesService {
     @InjectRepository(ProjectNote)
     private readonly notes: Repository<ProjectNote>,
     private readonly projects: ProjectsService,
+    private readonly imagesService: ProjectNoteImagesService,
   ) {}
 
   async findAll(projectId: number): Promise<ProjectNoteSummary[]> {
@@ -93,11 +98,19 @@ export class ProjectNotesService {
     if (changes.title !== undefined) {
       updates.title = changes.title;
     }
+    let figures: FigureReference[] | null = null;
     if (changes.content !== undefined) {
       updates.content = checkContent(changes.content);
       updates.plainText = extractPlainText(updates.content);
+      figures = collectFigures(updates.content);
+      await this.imagesService.assertFiguresExist(id, figures);
     }
-    await this.notes.save(this.notes.create({ id, ...updates }));
+    // Le document et ses images changent ensemble ou pas du tout.
+    const unused = await this.notes.manager.transaction(async (manager) => {
+      await manager.save(this.notes.create({ id, ...updates }));
+      return figures ? this.imagesService.reconcile(manager, id, figures) : [];
+    });
+    await this.imagesService.removeFiles(unused);
     return this.findOne(id);
   }
 
@@ -127,7 +140,9 @@ export class ProjectNotesService {
 
   async remove(id: number): Promise<void> {
     const note = await this.findOne(id);
+    const images = await this.imagesService.findByNote(id);
     await this.notes.delete({ id: note.id });
+    await this.imagesService.removeFiles(images);
   }
 }
 
@@ -135,11 +150,6 @@ function checkContent(content: unknown): ContentNode {
   const errors = validateContent(content);
   if (errors.length > 0) {
     throw new BadRequestException(errors);
-  }
-  if (collectFigures(content as ContentNode).length > 0) {
-    throw new BadRequestException(
-      'Les images ne sont pas encore acceptées dans un document.',
-    );
   }
   return content as ContentNode;
 }

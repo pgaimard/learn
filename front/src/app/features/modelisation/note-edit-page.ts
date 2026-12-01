@@ -101,10 +101,16 @@ export class NoteEditPage {
     });
   }
 
-  // Les images des notes ne sont pas encore prises en charge : l'envoi est refusé ici.
-  protected refuseImage(): void {
-    this.errors.set(['Les images ne sont pas encore acceptées dans un document.']);
-    this.editor()?.imageFailed();
+  // Envoie une image collée, déposée ou choisie, puis l'insère à l'endroit du curseur.
+  protected addImage(file: File): void {
+    this.errors.set([]);
+    this.noteService.uploadImage(Number(this.noteId()), file).subscribe({
+      next: (image) => this.editor()?.insertFigure(image.src, image.altText),
+      error: (error: ApiError) => {
+        this.errors.set(error.messages);
+        this.editor()?.imageFailed();
+      },
+    });
   }
 
   protected async remove(): Promise<void> {
