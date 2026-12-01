@@ -1,0 +1,80 @@
+:host {
+  display: block;
+}
+
+.rubric-header {
+  margin-bottom: 0.625rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.diagram-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18.75rem, 1fr));
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diagram {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.diagram:hover {
+  border-color: var(--color-accent);
+}
+
+/* La vignette ouvre le schéma : c'est un bouton qui occupe le haut de la carte. */
+.preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 9rem;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 7px;
+  background: var(--color-raised);
+  cursor: pointer;
+}
+
+.preview:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+app-diagram-preview {
+  width: 100%;
+  height: 100%;
+  /* Le clic traverse le dessin et atteint le bouton. */
+  pointer-events: none;
+}
+
+.diagram-bottom {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.375rem;
+}
+
+h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.diagram-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}

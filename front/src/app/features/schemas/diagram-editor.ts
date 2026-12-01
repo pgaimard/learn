@@ -138,8 +138,9 @@ const MAX_SCALE = 4;
 // Décalage entre deux formes ajoutées à la suite, pour qu'elles ne se recouvrent pas.
 const INSERT_SHIFT = 20;
 
-// Éditeur de schémas, dans une fenêtre qui occupe presque tout l'écran. Il reçoit un schéma
-// et rend, à sa fermeture, le schéma tel qu'il a été laissé.
+// Éditeur de schémas, dans une fenêtre qui occupe presque tout l'écran. Il reçoit un schéma,
+// signale chacune de ses modifications et rend, à sa fermeture, le schéma tel qu'il a été
+// laissé.
 @Component({
   selector: 'app-diagram-editor',
   imports: [DiagramMenu, DiagramStyleBar, Icon],
@@ -159,6 +160,11 @@ export class DiagramEditor {
   // Ce qui nomme le schéma dans l'en-tête : sa légende.
   readonly heading = input('');
 
+  // État de l'enregistrement, affiché dans l'en-tête quand la page enregistre au fil de l'eau.
+  readonly status = input('');
+
+  // Émis à chaque modification du dessin, annulation et rétablissement compris.
+  readonly changed = output<Diagram>();
   // Émis à la fermeture, par « Terminer » ou par Échap.
   readonly closed = output<Diagram>();
 
@@ -255,6 +261,9 @@ export class DiagramEditor {
     };
     graph.getDataModel().addListener(InternalEvent.UNDO, record);
     graph.getView().addListener(InternalEvent.UNDO, record);
+    graph
+      .getDataModel()
+      .addListener(InternalEvent.CHANGE, () => this.changed.emit(readDiagram(graph)));
     graph.getSelectionModel().addListener(InternalEvent.CHANGE, () => this.refresh());
     const zoomed = (): void => this.zoomPercent.set(Math.round(graph.getView().getScale() * 100));
     graph.getView().addListener(InternalEvent.SCALE, zoomed);

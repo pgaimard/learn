@@ -48,6 +48,8 @@ interface UploadReport {
   styleUrl: './file-browser.css',
   host: {
     '[class.is-dragging]': 'isDragging()',
+    // Dans un projet, dossiers et fichiers s'affichent en cartes, comme ses autres rubriques.
+    '[class.as-cards]': 'projectId() !== undefined',
     '(dragover)': 'allowDrop($event)',
     '(dragleave)': 'isDragging.set(false)',
     '(drop)': 'receiveDrop($event)',

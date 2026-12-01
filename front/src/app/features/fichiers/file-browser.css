@@ -162,6 +162,66 @@ ul {
   text-align: center;
 }
 
+/* Présentation en cartes : mêmes éléments, rangés en grille. */
+
+:host(.as-cards) .list {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+:host(.as-cards) .entry.head {
+  display: none;
+}
+
+:host(.as-cards) ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18.75rem, 1fr));
+  gap: 0.875rem;
+}
+
+:host(.as-cards) .entry {
+  grid-template-areas:
+    'icon name actions'
+    '. size date';
+  grid-template-columns: 1.375rem minmax(0, 1fr) auto;
+  row-gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0.625rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+:host(.as-cards) .entry:hover {
+  border-color: var(--color-accent);
+}
+
+:host(.as-cards) .entry > app-icon {
+  grid-area: icon;
+}
+
+:host(.as-cards) .entry-name {
+  grid-area: name;
+  font-weight: 500;
+}
+
+:host(.as-cards) .detail {
+  /* Les détails restent visibles sur un petit écran : la carte a la place de les montrer. */
+  display: block;
+  grid-area: size;
+  min-height: 1.125rem;
+}
+
+:host(.as-cards) .detail + .detail {
+  grid-area: date;
+  padding-right: 0.25rem;
+  text-align: right;
+}
+
+:host(.as-cards) .entry-actions {
+  grid-area: actions;
+}
+
 @media (max-width: 40rem) {
   .entry {
     grid-template-columns: 1.375rem minmax(0, 1fr) 5.5rem;

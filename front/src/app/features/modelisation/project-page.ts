@@ -17,13 +17,24 @@ import { createOrderSaver } from '../../core/sortable/order-saver';
 import { moveItem, SortChange, SortKeys } from '../../core/sortable/sortable';
 import { Icon } from '../../core/ui/icon';
 import { FileBrowser } from '../fichiers/file-browser';
+import { ProjectDiagrams } from './project-diagrams';
 import { ProjectNoteService, ProjectNoteSummary } from './project-note.service';
 import { Project, ProjectService } from './project.service';
 
 // Page d'un projet : ses rubriques, l'une sous l'autre.
 @Component({
   selector: 'app-project-page',
-  imports: [CdkDrag, CdkDragHandle, CdkDropList, DatePipe, FileBrowser, Icon, RouterLink, SortKeys],
+  imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
+    DatePipe,
+    FileBrowser,
+    Icon,
+    ProjectDiagrams,
+    RouterLink,
+    SortKeys,
+  ],
   templateUrl: './project-page.html',
   styleUrl: './project-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

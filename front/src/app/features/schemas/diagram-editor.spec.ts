@@ -44,6 +44,19 @@ describe('DiagramEditor', () => {
     expect(finish()).toEqual(DIAGRAM);
   });
 
+  it('signale chaque modification du dessin, annulation comprise', async () => {
+    const changes: Diagram[] = [];
+    fixture.componentInstance.changed.subscribe((diagram) => changes.push(diagram));
+
+    button('Ajouter : Losange').click();
+    expect(changes.at(-1)?.nodes).toHaveLength(3);
+    // Le bouton « Annuler » s'active au rendu suivant.
+    await fixture.whenStable();
+
+    button('Annuler').click();
+    expect(changes.at(-1)?.nodes).toHaveLength(2);
+  });
+
   it('ajoute la forme choisie dans la palette', () => {
     button('Ajouter : Losange').click();
 

@@ -134,6 +134,7 @@ describe('FileBrowser', () => {
     expect(service.listFiles).toHaveBeenCalledWith({ projectId: 4 }, null);
     expect(links('a.folder')).toEqual(['/?dossier=1']);
     expect(element().querySelector('.path a')?.textContent.trim()).toBe('Pièces jointes');
+    expect(element().classList).toContain('as-cards');
   });
 
   it('affiche le chemin et le contenu d’un sous-dossier', () => {
