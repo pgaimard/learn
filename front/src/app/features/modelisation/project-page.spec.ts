@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
+import { FileService } from '../fichiers/file.service';
 import { ProjectNote, ProjectNoteService, ProjectNoteSummary } from './project-note.service';
 import { ProjectPage } from './project-page';
 import { Project, ProjectService } from './project.service';
@@ -26,6 +27,8 @@ describe('ProjectPage', () => {
     reorder: vi.fn<ProjectNoteService['reorder']>(),
     remove: vi.fn<ProjectNoteService['remove']>(),
   };
+  // L'explorateur des pièces jointes a ses propres tests : ici, il ne reçoit rien.
+  const files = { listFolders: () => of([]), listFiles: () => of([]) };
   const dialog = {
     prompt: vi.fn<DialogService['prompt']>(),
     confirmDeletion: vi.fn<DialogService['confirmDeletion']>(),
@@ -46,6 +49,7 @@ describe('ProjectPage', () => {
         { provide: DialogService, useValue: dialog },
         { provide: ProjectService, useValue: { get: () => of(STOCK) } },
         { provide: ProjectNoteService, useValue: notes },
+        { provide: FileService, useValue: files },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

@@ -1,6 +1,14 @@
 import { CdkDrag, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { DialogService } from '../../core/dialog/dialog.service';
@@ -8,13 +16,14 @@ import { ApiError } from '../../core/http/api-error';
 import { createOrderSaver } from '../../core/sortable/order-saver';
 import { moveItem, SortChange, SortKeys } from '../../core/sortable/sortable';
 import { Icon } from '../../core/ui/icon';
+import { FileBrowser } from '../fichiers/file-browser';
 import { ProjectNoteService, ProjectNoteSummary } from './project-note.service';
 import { Project, ProjectService } from './project.service';
 
-// Page d'un projet : ses rubriques. Les notes sont la première.
+// Page d'un projet : ses rubriques, l'une sous l'autre.
 @Component({
   selector: 'app-project-page',
-  imports: [CdkDrag, CdkDragHandle, CdkDropList, DatePipe, Icon, RouterLink, SortKeys],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, DatePipe, FileBrowser, Icon, RouterLink, SortKeys],
   templateUrl: './project-page.html',
   styleUrl: './project-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +31,8 @@ import { Project, ProjectService } from './project.service';
 export class ProjectPage {
   // Paramètre de la route /modelisation/:projectId.
   readonly projectId = input.required<string>();
+  // Paramètre de requête ?dossier=12 : dossier affiché dans les pièces jointes.
+  readonly dossier = input<string>();
 
   private readonly projectService = inject(ProjectService);
   private readonly noteService = inject(ProjectNoteService);
@@ -32,6 +43,10 @@ export class ProjectPage {
   protected readonly project = signal<Project | null>(null);
   protected readonly notes = signal<ProjectNoteSummary[]>([]);
   protected readonly errors = signal<string[]>([]);
+  protected readonly folderId = computed(() => {
+    const id = Number(this.dossier());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
 
   private readonly saveOrder = createOrderSaver<number[]>(
     (ids) => this.noteService.reorder(Number(this.projectId()), ids),

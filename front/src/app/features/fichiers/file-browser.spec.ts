@@ -108,7 +108,7 @@ describe('FileBrowser', () => {
   it('affiche à la racine les dossiers puis les fichiers', () => {
     setup();
 
-    expect(service.listFiles).toHaveBeenCalledWith('UTC502', null);
+    expect(service.listFiles).toHaveBeenCalledWith({ ueCode: 'UTC502' }, null);
     expect(links('a.folder')).toEqual(['/?onglet=fichiers&dossier=1']);
     expect(links('a[download]')).toEqual(['/api/files/7/download']);
     expect(text()).toContain('notes.pdf');
@@ -116,10 +116,30 @@ describe('FileBrowser', () => {
     expect(text()).toContain('10/11/2026');
   });
 
+  it('lit les pièces jointes d’un projet et garde ses liens sur sa page', () => {
+    service.listFolders.mockReturnValue(of(FOLDERS));
+    service.listFiles.mockReturnValue(of([NOTES]));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: DialogService, useValue: dialog },
+        { provide: FileService, useValue: service },
+      ],
+    });
+    fixture = TestBed.createComponent(FileBrowser);
+    fixture.componentRef.setInput('projectId', 4);
+    fixture.detectChanges();
+
+    expect(service.listFolders).toHaveBeenCalledWith({ projectId: 4 });
+    expect(service.listFiles).toHaveBeenCalledWith({ projectId: 4 }, null);
+    expect(links('a.folder')).toEqual(['/?dossier=1']);
+    expect(element().querySelector('.path a')?.textContent.trim()).toBe('Pièces jointes');
+  });
+
   it('affiche le chemin et le contenu d’un sous-dossier', () => {
     setup(2, []);
 
-    expect(service.listFiles).toHaveBeenCalledWith('UTC502', 2);
+    expect(service.listFiles).toHaveBeenCalledWith({ ueCode: 'UTC502' }, 2);
     expect(links('.path a')).toEqual([
       '/?onglet=fichiers',
       '/?onglet=fichiers&dossier=1',
@@ -131,7 +151,7 @@ describe('FileBrowser', () => {
   it('signale un dossier inconnu sans proposer d’y envoyer des fichiers', () => {
     setup(99, []);
 
-    expect(text()).toContain('Ce dossier n’existe pas ou plus dans cette UE.');
+    expect(text()).toContain('Ce dossier n’existe pas ou plus.');
     expect(element().querySelector('input[type="file"]')).toBeNull();
   });
 
@@ -144,7 +164,7 @@ describe('FileBrowser', () => {
 
     submitName(' Sujets ');
 
-    expect(service.createFolder).toHaveBeenCalledWith('UTC502', 'Sujets', 1);
+    expect(service.createFolder).toHaveBeenCalledWith({ ueCode: 'UTC502' }, 'Sujets', 1);
     expect(service.listFolders).toHaveBeenCalledTimes(2);
     expect(element().querySelector('form')).toBeNull();
   });
@@ -268,8 +288,8 @@ describe('FileBrowser', () => {
 
     pick(first, second);
 
-    expect(service.upload).toHaveBeenNthCalledWith(1, 'UTC502', 1, first);
-    expect(service.upload).toHaveBeenNthCalledWith(2, 'UTC502', 1, second);
+    expect(service.upload).toHaveBeenNthCalledWith(1, { ueCode: 'UTC502' }, 1, first);
+    expect(service.upload).toHaveBeenNthCalledWith(2, { ueCode: 'UTC502' }, 1, second);
     expect(text()).toContain('notes.pdf : Enregistré sous « notes - 2.pdf ».');
     expect(text()).toContain('refusé.pdf : Aucun fichier reçu.');
     expect(service.listFiles).toHaveBeenCalledTimes(2);
@@ -284,7 +304,7 @@ describe('FileBrowser', () => {
 
     pick(big, small);
 
-    expect(service.upload).toHaveBeenCalledExactlyOnceWith('UTC502', null, small);
+    expect(service.upload).toHaveBeenCalledExactlyOnceWith({ ueCode: 'UTC502' }, null, small);
     expect(text()).toContain('gros.bin : Le fichier dépasse la taille maximale de 50 Mo.');
     expect(text()).toContain('petit.txt : Envoyé.');
   });
@@ -300,7 +320,7 @@ describe('FileBrowser', () => {
     fixture.detectChanges();
 
     expect(drop.defaultPrevented).toBe(true);
-    expect(service.upload).toHaveBeenCalledWith('UTC502', null, file);
+    expect(service.upload).toHaveBeenCalledWith({ ueCode: 'UTC502' }, null, file);
   });
 
   describe('glisser-déposer', () => {

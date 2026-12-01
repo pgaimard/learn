@@ -11,10 +11,14 @@ export class Folder {
   @PrimaryGeneratedColumn('identity', { generatedIdentity: 'ALWAYS' })
   id!: number;
 
-  @Column({ name: 'ue_id', type: 'integer' })
-  ueId!: number;
+  // Propriétaire : une UE ou un projet, jamais les deux.
+  @Column({ name: 'ue_id', type: 'integer', nullable: true })
+  ueId!: number | null;
 
-  // Absent pour un dossier placé à la racine de l'UE.
+  @Column({ name: 'project_id', type: 'integer', nullable: true })
+  projectId!: number | null;
+
+  // Absent pour un dossier placé à la racine de son propriétaire.
   @Column({ name: 'parent_id', type: 'integer', nullable: true })
   parentId!: number | null;
 

@@ -15,7 +15,7 @@ import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
 import { Modal } from '../../core/ui/modal';
-import { FileService, Folder, MAX_FILE_SIZE, StoredFile } from './file.service';
+import { FileOwner, FileService, Folder, MAX_FILE_SIZE, StoredFile } from './file.service';
 import { FolderPicker } from './folder-picker';
 import { childrenOf, isInside, pathTo } from './folder-tree';
 import { formatSize } from './format-size';
@@ -40,7 +40,7 @@ interface UploadReport {
   message: string;
 }
 
-// Fichiers et dossiers d'une UE : parcours, gestion des dossiers, envoi et téléchargement.
+// Fichiers et dossiers d'une UE ou d'un projet : parcours, gestion des dossiers, envoi et téléchargement.
 @Component({
   selector: 'app-file-browser',
   imports: [CdkDrag, DatePipe, FolderPicker, Icon, Modal, NameForm, RouterLink],
@@ -55,8 +55,10 @@ interface UploadReport {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FileBrowser {
-  readonly ueCode = input.required<string>();
-  // Dossier affiché ; null pour la racine de l'UE.
+  // Propriétaire des fichiers : une UE, ou un projet quand projectId est donné.
+  readonly ueCode = input<string>();
+  readonly projectId = input<number>();
+  // Dossier affiché ; null pour la racine.
   readonly folderId = input<number | null>(null);
 
   private readonly fileService = inject(FileService);
@@ -79,6 +81,13 @@ export class FileBrowser {
   // la destination survolée (null pour la racine, undefined s'il n'y en a pas).
   protected readonly dragged = signal<Dragged | null>(null);
   protected readonly dropTarget = signal<number | null | undefined>(undefined);
+
+  private readonly owner = computed<FileOwner>(() => {
+    const projectId = this.projectId();
+    return projectId === undefined ? { ueCode: this.ueCode() ?? '' } : { projectId };
+  });
+  // Nom de la racine : le code de l'UE, ou la rubrique du projet.
+  protected readonly rootName = computed(() => this.ueCode() ?? 'Pièces jointes');
 
   protected readonly path = computed(() => pathTo(this.folders(), this.folderId()));
   protected readonly subfolders = computed(() => childrenOf(this.folders(), this.folderId()));
@@ -105,12 +114,12 @@ export class FileBrowser {
       ? this.files().find((file) => file.id === editing.id)
       : undefined;
   });
-  // Nom du dossier affiché, celui de l'UE à sa racine.
-  protected readonly currentName = computed(() => this.path()?.at(-1)?.name ?? this.ueCode());
+  // Nom du dossier affiché, celui de la racine à défaut.
+  protected readonly currentName = computed(() => this.path()?.at(-1)?.name ?? this.rootName());
 
   constructor() {
     effect(() => {
-      this.ueCode();
+      this.owner();
       this.folderId();
       this.editing.set(null);
       this.reports.set([]);
@@ -120,7 +129,10 @@ export class FileBrowser {
   }
 
   protected queryFor(folderId: number | null): Record<string, string | number> {
-    return folderId === null ? { onglet: 'fichiers' } : { onglet: 'fichiers', dossier: folderId };
+    // La page d'une UE range ses fichiers sous un onglet ; celle d'un projet n'en a pas.
+    const tab: Record<string, string | number> =
+      this.projectId() === undefined ? { onglet: 'fichiers' } : {};
+    return folderId === null ? tab : { ...tab, dossier: folderId };
   }
 
   protected downloadUrl(file: StoredFile): string {
@@ -189,7 +201,7 @@ export class FileBrowser {
     request.subscribe({
       next: (moved) => {
         const destination =
-          this.folders().find((folder) => folder.id === folderId)?.name ?? 'la racine de l’UE';
+          this.folders().find((folder) => folder.id === folderId)?.name ?? this.rootName();
         const renamed = moved.name === entry.name ? '' : `, sous le nom « ${moved.name} »`;
         this.reports.set([
           {
@@ -220,7 +232,7 @@ export class FileBrowser {
   }
 
   protected createFolder(name: string): void {
-    this.save(this.fileService.createFolder(this.ueCode(), name, this.folderId()));
+    this.save(this.fileService.createFolder(this.owner(), name, this.folderId()));
   }
 
   protected renameFolder(folder: Folder, name: string): void {
@@ -287,7 +299,7 @@ export class FileBrowser {
     if (file.size > MAX_FILE_SIZE) {
       return of(failure(file.name, 'Le fichier dépasse la taille maximale de 50 Mo.'));
     }
-    return this.fileService.upload(this.ueCode(), this.folderId(), file).pipe(
+    return this.fileService.upload(this.owner(), this.folderId(), file).pipe(
       map((stored): UploadReport => ({
         name: file.name,
         succeeded: true,
@@ -318,8 +330,8 @@ export class FileBrowser {
 
   private load(): void {
     forkJoin({
-      folders: this.fileService.listFolders(this.ueCode()),
-      files: this.fileService.listFiles(this.ueCode(), this.folderId()),
+      folders: this.fileService.listFolders(this.owner()),
+      files: this.fileService.listFiles(this.owner(), this.folderId()),
     }).subscribe({
       next: ({ folders, files }) => {
         this.folders.set(folders);
