@@ -1,9 +1,9 @@
-import { DataModel } from './data-model.js';
+import { DataModel, EMPTY_DATA_MODEL } from './data-model.js';
 import { DataModelEditError, editDataModel } from './data-model-operations.js';
 import { validateDataModel } from './validate-data-model.js';
 
 const MODEL: DataModel = {
-  version: 1,
+  ...EMPTY_DATA_MODEL,
   data: [
     {
       id: 'nom',
@@ -16,9 +16,14 @@ const MODEL: DataModel = {
   ],
 };
 
+// Modèle dont seules les données sont données.
+function withData(data: unknown[]): DataModel {
+  return { ...EMPTY_DATA_MODEL, data: data as DataModel['data'] };
+}
+
 describe('validateDataModel', () => {
   it('accepte un modèle vide et un dictionnaire bien formé', () => {
-    expect(validateDataModel({ version: 1, data: [] })).toEqual([]);
+    expect(validateDataModel(withData([]))).toEqual([]);
     expect(validateDataModel(MODEL)).toEqual([]);
   });
 
@@ -36,10 +41,9 @@ describe('validateDataModel', () => {
 
   it('refuse une propriété inconnue, un type hors de la liste et un nom vide', () => {
     const errors = (item: object): string[] =>
-      validateDataModel({
-        version: 1,
-        data: [{ id: 'a', name: 'a', type: 'text', ...item }],
-      });
+      validateDataModel(
+        withData([{ id: 'a', name: 'a', type: 'text', ...item }]),
+      );
 
     expect(errors({ onclick: 'x' })).toEqual([
       'Propriété non autorisée sur la donnée « a » : « onclick ».',
@@ -53,13 +57,12 @@ describe('validateDataModel', () => {
   });
 
   it('refuse deux données du même nom, sans tenir compte de la casse', () => {
-    const errors = validateDataModel({
-      version: 1,
-      data: [
+    const errors = validateDataModel(
+      withData([
         { id: 'a', name: 'Total', type: 'integer' },
         { id: 'b', name: 'TOTAL', type: 'integer' },
-      ],
-    });
+      ]),
+    );
 
     expect(errors).toEqual([
       'Deux données du dictionnaire portent le nom « TOTAL ».',
@@ -67,14 +70,13 @@ describe('validateDataModel', () => {
   });
 
   it('n’accepte une longueur que pour un texte ou un décimal', () => {
-    const errors = validateDataModel({
-      version: 1,
-      data: [
+    const errors = validateDataModel(
+      withData([
         { id: 'a', name: 'date', type: 'date', length: 10 },
         { id: 'b', name: 'âge', type: 'integer', scale: 2 },
         { id: 'c', name: 'prix', type: 'decimal', length: 4, scale: 6 },
-      ],
-    });
+      ]),
+    );
 
     expect(errors).toEqual([
       'Une longueur est donnée pour la donnée « date », dont le type n’en prend pas.',
@@ -86,26 +88,23 @@ describe('validateDataModel', () => {
   it('accepte une donnée à qualifier, sans type, mais pas avec une longueur', () => {
     const pending = { id: 'a', name: 'adresse' };
 
-    expect(validateDataModel({ version: 1, data: [pending] })).toEqual([]);
-    expect(
-      validateDataModel({ version: 1, data: [{ ...pending, length: 80 }] }),
-    ).toEqual([
+    expect(validateDataModel(withData([pending]))).toEqual([]);
+    expect(validateDataModel(withData([{ ...pending, length: 80 }]))).toEqual([
       'Une longueur est donnée pour la donnée « adresse », dont le type n’en prend pas.',
     ]);
   });
 
   it('refuse une règle de calcul sur une donnée qui n’est pas calculée', () => {
-    const errors = validateDataModel({
-      version: 1,
-      data: [
+    const errors = validateDataModel(
+      withData([
         {
           id: 'a',
           name: 'total',
           type: 'decimal',
           formula: 'somme des lignes',
         },
-      ],
-    });
+      ]),
+    );
 
     expect(errors).toEqual([
       'Une règle de calcul est donnée pour la donnée « total », qui n’est pas calculée.',
@@ -166,10 +165,7 @@ describe('editDataModel', () => {
   });
 
   it('qualifie une donnée en lui donnant son type', () => {
-    const pending: DataModel = {
-      version: 1,
-      data: [{ id: 'a', name: 'adresse' }],
-    };
+    const pending: DataModel = withData([{ id: 'a', name: 'adresse' }]);
 
     const edited = editDataModel(pending, [
       { op: 'update_data', id: 'a', changes: { type: 'text', length: 120 } },

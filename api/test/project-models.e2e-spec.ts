@@ -44,8 +44,15 @@ describe('Modèle de données d’un projet', () => {
     const response = await client('get', '/api/projects/1/model');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      model: { version: 1, data: [] },
+    expect(response.body).toMatchObject({
+      model: {
+        version: 1,
+        data: [],
+        entities: [],
+        associations: [],
+        links: [],
+        views: [],
+      },
       revision: 0,
     });
   });
@@ -63,7 +70,7 @@ describe('Modèle de données d’un projet', () => {
     ]);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
       model: {
         version: 1,
         data: [
@@ -121,6 +128,33 @@ describe('Modèle de données d’un projet', () => {
 
     expect(noOperation.status).toBe(400);
     expect(noRevision.status).toBe(400);
+  });
+
+  it('complète un modèle enregistré avant le MCD, puis y ajoute une entité', async () => {
+    // Document tel qu'il était stocké quand le modèle ne portait que le dictionnaire.
+    await app
+      .get(DataSource)
+      .query(
+        `UPDATE project_models SET model = '{"version":1,"data":[{"id":"data-2","name":"quantité","type":"integer"}]}'`,
+      );
+
+    const read = await client('get', '/api/projects/1/model');
+    const edited = await edit(2, [
+      {
+        op: 'add_entity',
+        entity: { name: 'Article', attributes: [{ data: 'data-2' }] },
+      },
+      { op: 'add_view', view: { name: 'Stock' } },
+    ]);
+
+    expect((read.body as ProjectModelState).model.entities).toEqual([]);
+    expect(edited.status).toBe(200);
+    expect((edited.body as ProjectModelState).model).toMatchObject({
+      entities: [
+        { id: 'entity-1', name: 'Article', attributes: [{ data: 'data-2' }] },
+      ],
+      views: [{ id: 'view-1', name: 'Stock', nodes: [], links: [] }],
+    });
   });
 
   it('supprime le modèle avec le projet', async () => {
