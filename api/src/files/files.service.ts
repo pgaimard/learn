@@ -7,12 +7,13 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { ReadStream } from 'node:fs';
-import { IsNull, QueryFailedError, Repository } from 'typeorm';
-import { UeService } from '../ue/ue.service.js';
+import { EntityManager, IsNull, QueryFailedError, Repository } from 'typeorm';
 import { cleanUploadName, nextFreeName } from './file-name.js';
+import { FileOwner, ownerOf } from './file-owner.js';
 import { FileStorageService } from './file-storage.service.js';
 import { UpdateFileDto } from './file.dto.js';
-import { FoldersService } from './folders/folders.service.js';
+import { FoldersService, whereOwner } from './folders/folders.service.js';
+import { Folder } from './folders/folder.entity.js';
 import { StoredFile } from './stored-file.entity.js';
 
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -36,29 +37,28 @@ export class FilesService {
   constructor(
     @InjectRepository(StoredFile)
     private readonly files: Repository<StoredFile>,
-    private readonly ueService: UeService,
     private readonly foldersService: FoldersService,
     private readonly storage: FileStorageService,
   ) {}
 
-  // Fichiers d'un dossier de l'UE, ou de sa racine quand aucun dossier n'est donné.
+  // Fichiers d'un dossier d'une UE ou d'un projet, ou de sa racine quand aucun dossier
+  // n'est donné.
   async findAll(
-    ueCode: string,
+    owner: FileOwner,
     folderId: number | null,
   ): Promise<FileSummary[]> {
-    const ue = await this.ueService.findByCode(ueCode);
     if (folderId !== null) {
-      await this.foldersService.assertInUe(folderId, ue.id);
+      await this.foldersService.assertOwnedBy(folderId, owner);
     }
     const files = await this.files.find({
-      where: { ueId: ue.id, folderId: folderId ?? IsNull() },
+      where: { ...whereOwner(owner), folderId: folderId ?? IsNull() },
       order: { name: 'ASC', id: 'ASC' },
     });
     return files.map(toSummary);
   }
 
   async upload(
-    ueCode: string,
+    owner: FileOwner,
     folderId: number | null,
     upload: ReceivedUpload,
   ): Promise<FileSummary> {
@@ -67,20 +67,19 @@ export class FilesService {
         'Le fichier dépasse la taille maximale de 50 Mo.',
       );
     }
-    const ue = await this.ueService.findByCode(ueCode);
     if (folderId !== null) {
-      await this.foldersService.assertInUe(folderId, ue.id);
+      await this.foldersService.assertOwnedBy(folderId, owner);
     }
     const storageName = randomUUID();
     await this.storage.write(storageName, upload.buffer);
     try {
       const file = this.files.create({
-        ueId: ue.id,
+        ...owner,
         folderId,
         // Un nom déjà pris dans le dossier est numéroté : rien n'est jamais remplacé.
         name: await this.freeName(
           cleanUploadName(upload.originalname),
-          ue.id,
+          owner,
           folderId,
         ),
         storageName,
@@ -112,11 +111,18 @@ export class FilesService {
     const file = await this.findById(id);
     if (changes.folderId !== undefined && changes.folderId !== file.folderId) {
       if (changes.folderId !== null) {
-        await this.foldersService.assertInUe(changes.folderId, file.ueId);
+        await this.foldersService.assertOwnedBy(
+          changes.folderId,
+          ownerOf(file),
+        );
       }
       file.folderId = changes.folderId;
       if (changes.name === undefined) {
-        file.name = await this.freeName(file.name, file.ueId, file.folderId);
+        file.name = await this.freeName(
+          file.name,
+          ownerOf(file),
+          file.folderId,
+        );
       }
     }
     file.name = changes.name ?? file.name;
@@ -129,6 +135,26 @@ export class FilesService {
     await this.storage.remove(file.storageName);
   }
 
+  // Supprime tous les dossiers et fichiers d'un projet, puis le contenu des fichiers. À
+  // appeler dans la transaction qui supprime le projet ; le contenu est effacé par la
+  // fonction renvoyée, une fois la transaction validée.
+  async removeAllOfProject(
+    manager: EntityManager,
+    projectId: number,
+  ): Promise<() => Promise<void>> {
+    const files = await manager.find(StoredFile, {
+      select: { id: true, storageName: true },
+      where: { projectId },
+    });
+    await manager.delete(StoredFile, { projectId });
+    await manager.delete(Folder, { projectId });
+    return async () => {
+      await Promise.all(
+        files.map((file) => this.storage.remove(file.storageName)),
+      );
+    };
+  }
+
   private async findById(id: number): Promise<StoredFile> {
     const file = await this.files.findOneBy({ id });
     if (!file) {
@@ -139,12 +165,12 @@ export class FilesService {
 
   private async freeName(
     name: string,
-    ueId: number,
+    owner: FileOwner,
     folderId: number | null,
   ): Promise<string> {
     const siblings = await this.files.find({
       select: { name: true },
-      where: { ueId, folderId: folderId ?? IsNull() },
+      where: { ...whereOwner(owner), folderId: folderId ?? IsNull() },
     });
     return nextFreeName(
       name,

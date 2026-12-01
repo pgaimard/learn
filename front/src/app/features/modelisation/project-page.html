@@ -88,6 +88,13 @@
       </ol>
     }
   </section>
+
+  <section class="rubric" aria-labelledby="attachments-title">
+    <div class="page-header rubric-header">
+      <h2 id="attachments-title">Pièces jointes</h2>
+    </div>
+    <app-file-browser [projectId]="project.id" [folderId]="folderId()" />
+  </section>
 } @else if (errors().length === 0) {
   <p>Chargement…</p>
 }

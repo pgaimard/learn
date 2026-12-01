@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FilesModule } from '../files/files.module.js';
 import { ImageStorageModule } from '../courses/images/image-storage.module.js';
 import { ProjectNoteImage } from './notes/images/project-note-image.entity.js';
 import { ProjectNoteImagesController } from './notes/images/project-note-images.controller.js';
@@ -15,6 +16,7 @@ import { ProjectsService } from './projects.service.js';
   imports: [
     TypeOrmModule.forFeature([Project, ProjectNote, ProjectNoteImage]),
     ImageStorageModule,
+    FilesModule,
   ],
   controllers: [
     ProjectsController,

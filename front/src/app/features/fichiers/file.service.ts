@@ -20,25 +20,28 @@ export interface StoredFile {
   updatedAt: string;
 }
 
+// Propriétaire des dossiers et des fichiers : une UE ou un projet.
+export type FileOwner = { ueCode: string } | { projectId: number };
+
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 @Injectable({ providedIn: 'root' })
 export class FileService {
   private readonly http = inject(HttpClient);
 
-  listFolders(ueCode: string): Observable<Folder[]> {
-    return this.http.get<Folder[]>(`${ueUrl(ueCode)}/folders`);
+  listFolders(owner: FileOwner): Observable<Folder[]> {
+    return this.http.get<Folder[]>(`${ownerUrl(owner)}/folders`);
   }
 
-  createFolder(ueCode: string, name: string, parentId: number | null): Observable<Folder> {
-    return this.http.post<Folder>(`${ueUrl(ueCode)}/folders`, { name, parentId });
+  createFolder(owner: FileOwner, name: string, parentId: number | null): Observable<Folder> {
+    return this.http.post<Folder>(`${ownerUrl(owner)}/folders`, { name, parentId });
   }
 
   renameFolder(id: number, name: string): Observable<Folder> {
     return this.http.patch<Folder>(`/api/folders/${id}`, { name });
   }
 
-  // Déplace un dossier dans un autre ; null pour la racine de l'UE.
+  // Déplace un dossier dans un autre ; null pour la racine.
   moveFolder(id: number, parentId: number | null): Observable<Folder> {
     return this.http.patch<Folder>(`/api/folders/${id}`, { parentId });
   }
@@ -47,23 +50,23 @@ export class FileService {
     return this.http.delete<void>(`/api/folders/${id}`);
   }
 
-  // Fichiers d'un dossier, ou de la racine de l'UE quand folderId est null.
-  listFiles(ueCode: string, folderId: number | null): Observable<StoredFile[]> {
-    return this.http.get<StoredFile[]>(`${ueUrl(ueCode)}/files`, {
+  // Fichiers d'un dossier, ou de la racine quand folderId est null.
+  listFiles(owner: FileOwner, folderId: number | null): Observable<StoredFile[]> {
+    return this.http.get<StoredFile[]>(`${ownerUrl(owner)}/files`, {
       params: folderId === null ? {} : { folder: folderId },
     });
   }
 
-  upload(ueCode: string, folderId: number | null, file: File): Observable<StoredFile> {
+  upload(owner: FileOwner, folderId: number | null, file: File): Observable<StoredFile> {
     const form = new FormData();
     if (folderId !== null) {
       form.append('folderId', String(folderId));
     }
     form.append('file', file);
-    return this.http.post<StoredFile>(`${ueUrl(ueCode)}/files`, form);
+    return this.http.post<StoredFile>(`${ownerUrl(owner)}/files`, form);
   }
 
-  // Renommage (name) ou déplacement (folderId, null pour la racine de l'UE).
+  // Renommage (name) ou déplacement (folderId, null pour la racine).
   updateFile(
     id: number,
     changes: { name?: string; folderId?: number | null },
@@ -80,6 +83,8 @@ export class FileService {
   }
 }
 
-function ueUrl(ueCode: string): string {
-  return `/api/ues/${encodeURIComponent(ueCode)}`;
+function ownerUrl(owner: FileOwner): string {
+  return 'ueCode' in owner
+    ? `/api/ues/${encodeURIComponent(owner.ueCode)}`
+    : `/api/projects/${owner.projectId}`;
 }

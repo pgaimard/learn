@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
-import { UeService } from '../../ue/ue.service.js';
+import { FileOwner, ownerLabel, ownerOf } from '../file-owner.js';
 import { StoredFile } from '../stored-file.entity.js';
 import { CreateFolderDto, UpdateFolderDto } from './folder.dto.js';
 import { Folder } from './folder.entity.js';
@@ -25,15 +25,14 @@ export class FoldersService {
     @InjectRepository(Folder) private readonly folders: Repository<Folder>,
     @InjectRepository(StoredFile)
     private readonly files: Repository<StoredFile>,
-    private readonly ueService: UeService,
   ) {}
 
-  // Tous les dossiers de l'UE, à plat : l'arborescence se reconstruit par parentId.
-  async findAllByUe(ueCode: string): Promise<FolderSummary[]> {
-    const ue = await this.ueService.findByCode(ueCode);
+  // Tous les dossiers d'une UE ou d'un projet, à plat : l'arborescence se reconstruit par
+  // parentId.
+  findAll(owner: FileOwner): Promise<FolderSummary[]> {
     return this.folders.find({
       select: { id: true, parentId: true, name: true, courseId: true },
-      where: { ueId: ue.id },
+      where: whereOwner(owner),
       order: { name: 'ASC', id: 'ASC' },
     });
   }
@@ -46,21 +45,26 @@ export class FoldersService {
     return folder;
   }
 
-  // Vérifie qu'un dossier désigné par le client existe bien dans l'UE.
-  async assertInUe(folderId: number, ueId: number): Promise<void> {
-    if (!(await this.folders.existsBy({ id: folderId, ueId }))) {
-      throw new BadRequestException('Ce dossier n’existe pas dans cette UE.');
+  // Vérifie qu'un dossier désigné par le client existe bien chez ce propriétaire.
+  async assertOwnedBy(folderId: number, owner: FileOwner): Promise<void> {
+    const where = { id: folderId, ...whereOwner(owner) };
+    if (!(await this.folders.existsBy(where))) {
+      throw new BadRequestException(
+        `Ce dossier n’existe pas dans ${ownerLabel(owner)}.`,
+      );
     }
   }
 
-  async create(ueCode: string, input: CreateFolderDto): Promise<FolderSummary> {
-    const ue = await this.ueService.findByCode(ueCode);
+  async create(
+    owner: FileOwner,
+    input: CreateFolderDto,
+  ): Promise<FolderSummary> {
     const parentId = input.parentId ?? null;
     if (parentId !== null) {
-      await this.assertInUe(parentId, ue.id);
+      await this.assertOwnedBy(parentId, owner);
     }
     const folder = this.folders.create({
-      ueId: ue.id,
+      ...owner,
       parentId,
       name: input.name,
       courseId: null,
@@ -79,7 +83,7 @@ export class FoldersService {
       changes.parentId !== folder.parentId
     ) {
       if (changes.parentId !== null) {
-        await this.assertInUe(changes.parentId, folder.ueId);
+        await this.assertOwnedBy(changes.parentId, ownerOf(folder));
         await this.assertNotInside(changes.parentId, folder.id);
       }
       folder.parentId = changes.parentId;
@@ -139,6 +143,16 @@ export class FoldersService {
       throw error;
     }
   }
+}
+
+// Critère de recherche des dossiers ou des fichiers d'un propriétaire.
+export function whereOwner(owner: FileOwner): {
+  ueId?: number;
+  projectId?: number;
+} {
+  return owner.projectId === null
+    ? { ueId: owner.ueId }
+    : { projectId: owner.projectId };
 }
 
 function toSummary({ id, parentId, name, courseId }: Folder): FolderSummary {
