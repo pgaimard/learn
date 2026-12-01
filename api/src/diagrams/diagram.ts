@@ -3,8 +3,10 @@
 
 export const DIAGRAM_VERSION = 1;
 
-// Un mode apporte sa palette et ses règles ; « free » est le schéma libre.
-export const DIAGRAM_MODES = ['free'] as const;
+// Un mode apporte sa palette et ses règles ; « free » est le schéma libre, « merise » le
+// modèle conceptuel de données (entités, associations, cardinalités).
+export const DIAGRAM_MODES = ['free', 'merise'] as const;
+export type DiagramMode = (typeof DIAGRAM_MODES)[number];
 
 // « group » rassemble des formes sans rien dessiner ; « container » est une zone titrée.
 export const NODE_SHAPES = [
@@ -17,7 +19,32 @@ export const NODE_SHAPES = [
   'text',
   'container',
   'group',
+  'entity',
+  'association',
 ] as const;
+type NodeShape = (typeof NODE_SHAPES)[number];
+
+// Formes de chaque mode. Un schéma Merise garde la note et le texte libre, pour l'annoter.
+export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
+  free: [
+    'rectangle',
+    'rounded',
+    'ellipse',
+    'diamond',
+    'cylinder',
+    'note',
+    'text',
+    'container',
+    'group',
+  ],
+  merise: ['entity', 'association', 'note', 'text'],
+};
+
+// Formes Merise qui portent des attributs.
+export const ATTRIBUTE_SHAPES: readonly string[] = ['entity', 'association'];
+
+// Cardinalité d'un lien entre une entité et une association : minimum, maximum.
+export const CARDINALITIES = ['0,1', '1,1', '0,n', '1,n'] as const;
 
 // Formes qui peuvent en contenir d'autres.
 export const PARENT_SHAPES: readonly string[] = ['container', 'group'];
@@ -55,6 +82,9 @@ export const MAX_NODE_TEXT = 1000;
 export const MAX_EDGE_LABEL = 200;
 export const MAX_COORDINATE = 100000;
 export const MAX_NODE_SIZE = 10000;
+export const MAX_NODE_ATTRIBUTES = 60;
+export const MAX_ATTRIBUTE_NAME = 100;
+export const MAX_EDGE_ROLE = 100;
 
 export interface DiagramPoint {
   x: number;
@@ -68,6 +98,14 @@ interface DiagramStyle {
   textSize?: (typeof TEXT_SIZES)[number];
 }
 
+// Attribut d'une entité ou d'une association. Son identifiant est unique dans le schéma.
+export interface DiagramAttribute {
+  id: string;
+  name: string;
+  // Fait partie de l'identifiant de l'entité ; absent : non.
+  identifier?: boolean;
+}
+
 // Position absolue du coin haut gauche, quelle que soit la forme parente.
 export interface DiagramNode extends DiagramStyle {
   id: string;
@@ -79,6 +117,8 @@ export interface DiagramNode extends DiagramStyle {
   text?: string;
   // Conteneur ou groupe qui porte la forme ; absent au premier niveau.
   parent?: string;
+  // Mode Merise : attributs d'une entité ou d'une association, dans l'ordre d'affichage.
+  attributes?: DiagramAttribute[];
 }
 
 export interface DiagramEdge extends DiagramStyle {
@@ -86,7 +126,8 @@ export interface DiagramEdge extends DiagramStyle {
   source: string;
   target: string;
   // Absents : tracé droit, pas de pointe au départ (« none »), une flèche pleine à
-  // l'arrivée (« arrow »), trait plein.
+  // l'arrivée (« arrow »), trait plein. Dans un schéma Merise, un lien sans « endArrow »
+  // n'a pas de pointe.
   routing?: (typeof EDGE_ROUTINGS)[number];
   startArrow?: (typeof ARROW_KINDS)[number];
   endArrow?: (typeof ARROW_KINDS)[number];
@@ -94,6 +135,11 @@ export interface DiagramEdge extends DiagramStyle {
   label?: string;
   // Points de passage posés à la main, de la source vers la cible.
   points?: DiagramPoint[];
+  // Mode Merise, entre une entité et une association : la cardinalité, le rôle de l'entité
+  // (association réflexive) et l'identification relative, qui demande la cardinalité 1,1.
+  cardinality?: (typeof CARDINALITIES)[number];
+  role?: string;
+  relative?: boolean;
 }
 
 // Forme d'une ébauche : sa position et sa taille peuvent manquer.

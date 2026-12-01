@@ -10,17 +10,29 @@ import {
   Shape,
   ShapeRegistry,
 } from '@maxgraph/core';
-import { Diagram, DiagramEdge, DiagramNode, DiagramPoint } from './diagram';
+import { Diagram, DiagramEdge, DiagramMode, DiagramNode, DiagramPoint } from './diagram';
 import { spreadAnchors } from './diagram-anchors';
 import {
+  ASSOCIATION_SHAPE,
+  defaultEndArrow,
   edgeFields,
   edgeStyle,
+  ENTITY_SHAPE,
   GROUP_SHAPE,
+  linkLabel,
+  MeriseStyle,
   nodeFields,
   nodeStyle,
   NOTE_SHAPE,
   TEXT_SHAPE,
 } from './diagram-style';
+import {
+  associationSize,
+  associationTitleHeight,
+  MERISE_ATTRIBUTE_HEIGHT,
+  MERISE_TITLE_HEIGHT,
+  wrapAssociationName,
+} from './merise-geometry';
 
 // Passe un schéma du format de l'application au graphe de la bibliothèque de dessin, et
 // retour. Le style d'une cellule est la seule source : rien n'est gardé à côté du graphe.
@@ -68,10 +80,114 @@ class TubeShape extends CylinderShape {
 class TextShape extends RectangleShape {}
 class GroupShape extends RectangleShape {}
 
+function text(cell: Cell | null | undefined): string {
+  const value: unknown = cell?.getValue();
+  return typeof value === 'string' ? value : '';
+}
+
+function isAssociation(cell: Cell): boolean {
+  return cell.isVertex() && cell.getStyle().shape === ASSOCIATION_SHAPE;
+}
+
+// Donne à une association la taille de son nom et de ses attributs, sans déplacer son centre.
+function fitAssociation(graph: Graph, cell: Cell): void {
+  const geometry = cell.getGeometry();
+  if (!geometry) {
+    return;
+  }
+  const { attributes, textSize } = nodeFields(cell.getStyle());
+  const size = associationSize(text(cell), attributes, textSize);
+  const fitted = geometry.clone();
+  fitted.x = Math.round(geometry.x + (geometry.width - size.width) / 2);
+  fitted.y = Math.round(geometry.y + (geometry.height - size.height) / 2);
+  fitted.width = size.width;
+  fitted.height = size.height;
+  graph.getDataModel().setGeometry(cell, fitted);
+}
+
+const ATTRIBUTE_MARGIN = 12;
+const ATTRIBUTES_TOP = 8;
+// Largeur moyenne d'un caractère, en proportion du corps : sert quand le navigateur ne sait
+// pas mesurer un texte.
+const CHARACTER_WIDTH = 0.58;
+const UNDERLINE_OFFSET = 0.62;
+let measurer: CanvasRenderingContext2D | null | undefined;
+
+function textWidth(text: string, fontSize: number, fontFamily: string): number {
+  measurer ??= document.createElement('canvas').getContext('2d');
+  if (!measurer) {
+    return text.length * fontSize * CHARACTER_WIDTH;
+  }
+  measurer.font = `${fontSize}px ${fontFamily}`;
+  return measurer.measureText(text).width;
+}
+
+// Entité ou association : sous le nom, un trait puis une ligne par attribut. L'identifiant
+// est souligné d'un trait dessiné, que tous les formats d'export rendent.
+class MeriseShape extends RectangleShape {
+  override paintForeground(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    super.paintForeground(c, x, y, w, h);
+    const style = this.style as MeriseStyle | null;
+    const attributes = style?.attributes ?? [];
+    if (!style || attributes.length === 0) {
+      return;
+    }
+    const fontSize = style.fontSize ?? 13;
+    const fontFamily = style.fontFamily ?? 'sans-serif';
+    // Le bandeau d'une association grandit d'une ligne quand son nom est coupé en deux.
+    const title =
+      style.shape === ASSOCIATION_SHAPE
+        ? associationTitleHeight(text(this.state?.cell), nodeFields(style).textSize)
+        : MERISE_TITLE_HEIGHT;
+    c.begin();
+    c.moveTo(x, y + title);
+    c.lineTo(x + w, y + title);
+    c.stroke();
+    c.setFontColor(style.fontColor ?? null);
+    c.setFontFamily(fontFamily);
+    c.setFontSize(fontSize);
+    c.setFontStyle(0);
+    c.setStrokeColor(style.fontColor ?? null);
+    c.setStrokeWidth(1);
+    c.setDashed(false);
+    const left = x + ATTRIBUTE_MARGIN;
+    for (const [index, attribute] of attributes.entries()) {
+      const middle = y + title + ATTRIBUTES_TOP + (index + 0.5) * MERISE_ATTRIBUTE_HEIGHT;
+      c.text(
+        left,
+        middle,
+        0,
+        0,
+        attribute.name,
+        'left',
+        'middle',
+        false,
+        '',
+        'visible',
+        false,
+        0,
+        '',
+      );
+      if (attribute.identifier === true) {
+        const under = middle + fontSize * UNDERLINE_OFFSET;
+        c.begin();
+        c.moveTo(left, under);
+        c.lineTo(left + textWidth(attribute.name, fontSize, fontFamily), under);
+        c.stroke();
+      }
+    }
+  }
+}
+
+// Mode du schéma dessiné dans chaque graphe : il n'est porté par aucune cellule.
+const MODES = new WeakMap<Graph, DiagramMode>();
+
 export function createGraph(container: HTMLElement, plugins?: GraphPluginConstructor[]): Graph {
   ShapeRegistry.add(NOTE_SHAPE, NoteShape);
   ShapeRegistry.add(TEXT_SHAPE, TextShape);
   ShapeRegistry.add(GROUP_SHAPE, GroupShape);
+  ShapeRegistry.add(ENTITY_SHAPE, MeriseShape);
+  ShapeRegistry.add(ASSOCIATION_SHAPE, MeriseShape);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
   // remplace son cylindre.
@@ -84,6 +200,26 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   const stylesheet = graph.getStylesheet();
   Object.assign(stylesheet.getDefaultVertexStyle(), nodeStyle({ shape: 'rectangle' }));
   Object.assign(stylesheet.getDefaultEdgeStyle(), edgeStyle({}));
+  // Un lien Merise affiche sa cardinalité et son rôle, qui ne sont pas dans son étiquette.
+  const cellLabel = graph.getLabel.bind(graph);
+  graph.getLabel = (cell) => {
+    const label = cellLabel(cell);
+    if (cell?.isEdge()) {
+      return linkLabel(cell.getStyle(), label ?? '');
+    }
+    // Le nom d'une association trop long pour sa largeur maximale s'écrit sur deux lignes.
+    return cell && isAssociation(cell)
+      ? wrapAssociationName(label ?? '', nodeFields(cell.getStyle()).textSize).join('\n')
+      : label;
+  };
+  // Une association renommée reprend la taille de son nom, autour de son centre.
+  const renameCell = graph.cellLabelChanged.bind(graph);
+  graph.cellLabelChanged = (cell, value, autoSize) => {
+    renameCell(cell, value, autoSize);
+    if (isAssociation(cell)) {
+      fitAssociation(graph, cell);
+    }
+  };
   spreadAnchors(graph);
   // Une forme déplacée ou redimensionnée fait recalculer ses liens : les coudes posés à
   // la main ne correspondent plus à sa place.
@@ -120,18 +256,32 @@ function insertNode(graph: Graph, node: DiagramNode, cells: Map<string, Cell>): 
   );
 }
 
-function insertEdge(graph: Graph, edge: DiagramEdge, cells: Map<string, Cell>): void {
+// Place de la cardinalité le long du lien, comptée du milieu (0) vers un bout (1) : près
+// de l'entité qu'elle concerne.
+const CARDINALITY_PLACE = 0.6;
+
+function insertEdge(
+  graph: Graph,
+  edge: DiagramEdge,
+  cells: Map<string, Cell>,
+  mode: DiagramMode,
+): void {
+  const source = cells.get(edge.source);
   const cell = graph.insertEdge({
     parent: graph.getDefaultParent(),
     id: edge.id,
     value: edge.label ?? '',
-    source: cells.get(edge.source),
+    source,
     target: cells.get(edge.target),
-    style: edgeStyle(edge),
+    style: edgeStyle(edge, defaultEndArrow(mode)),
   });
   const geometry = cell.getGeometry();
   if (geometry && edge.points) {
     geometry.points = edge.points.map((point) => new Point(point.x, point.y));
+  }
+  if (geometry && edge.cardinality) {
+    const fromEntity = source?.getStyle().shape === ENTITY_SHAPE;
+    geometry.x = fromEntity ? -CARDINALITY_PLACE : CARDINALITY_PLACE;
   }
 }
 
@@ -147,19 +297,20 @@ function parentsFirst(nodes: DiagramNode[]): DiagramNode[] {
 
 export function drawDiagram(graph: Graph, diagram: Diagram): void {
   const cells = new Map<string, Cell>();
+  MODES.set(graph, diagram.mode);
+  // Un lien tracé à la main prend la pointe par défaut du mode.
+  Object.assign(
+    graph.getStylesheet().getDefaultEdgeStyle(),
+    edgeStyle({}, defaultEndArrow(diagram.mode)),
+  );
   graph.batchUpdate(() => {
     for (const node of parentsFirst(diagram.nodes)) {
       insertNode(graph, node, cells);
     }
     for (const edge of diagram.edges) {
-      insertEdge(graph, edge, cells);
+      insertEdge(graph, edge, cells, diagram.mode);
     }
   });
-}
-
-function text(cell: Cell): string {
-  const value: unknown = cell.getValue();
-  return typeof value === 'string' ? value : '';
 }
 
 function descendants(parent: Cell): Cell[] {
@@ -198,7 +349,7 @@ function readNode(cell: Cell, position: DiagramPoint, parent: string | undefined
 }
 
 // Un lien dont un bout n'est pas accroché n'a pas de place dans le format : il est ignoré.
-function readEdge(cell: Cell, offset: DiagramPoint): DiagramEdge | null {
+function readEdge(cell: Cell, offset: DiagramPoint, mode: DiagramMode): DiagramEdge | null {
   const source = cell.getTerminal(true)?.getId();
   const target = cell.getTerminal(false)?.getId();
   if (!source || !target) {
@@ -212,7 +363,7 @@ function readEdge(cell: Cell, offset: DiagramPoint): DiagramEdge | null {
     id: cell.getId() ?? '',
     source,
     target,
-    ...edgeFields(cell.getStyle()),
+    ...edgeFields(cell.getStyle(), defaultEndArrow(mode)),
     ...(text(cell) === '' ? {} : { label: text(cell) }),
     ...(points.length > 0 ? { points } : {}),
   };
@@ -223,7 +374,7 @@ function readCells(parent: Cell, offset: DiagramPoint, diagram: Diagram, parentI
   for (const cell of parent.getChildren()) {
     const geometry = cell.getGeometry();
     if (cell.isEdge()) {
-      const edge = readEdge(cell, offset);
+      const edge = readEdge(cell, offset, diagram.mode);
       if (edge) {
         diagram.edges.push(edge);
       }
@@ -236,7 +387,7 @@ function readCells(parent: Cell, offset: DiagramPoint, diagram: Diagram, parentI
 }
 
 export function readDiagram(graph: Graph): Diagram {
-  const diagram: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
+  const diagram: Diagram = { version: 1, mode: MODES.get(graph) ?? 'free', nodes: [], edges: [] };
   nameCells(descendants(graph.getDefaultParent()));
   readCells(graph.getDefaultParent(), { x: 0, y: 0 }, diagram);
   return diagram;

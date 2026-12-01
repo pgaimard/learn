@@ -14,6 +14,7 @@ export interface DiagramOperationInput {
   width?: number;
   height?: number;
   parent?: string | null;
+  attributes?: { id: string; name: string; identifier?: boolean }[];
   source?: string;
   target?: string;
   routing?: string;
@@ -21,6 +22,9 @@ export interface DiagramOperationInput {
   endArrow?: string;
   dashed?: boolean;
   label?: string;
+  cardinality?: string;
+  role?: string;
+  relative?: boolean;
   color?: string;
   strokeWidth?: number;
   textSize?: string;
@@ -35,6 +39,7 @@ const NODE_FIELDS = [
   'width',
   'height',
   'parent',
+  'attributes',
   ...STYLE_FIELDS,
 ] as const;
 const EDGE_FIELDS = [
@@ -45,6 +50,9 @@ const EDGE_FIELDS = [
   'endArrow',
   'dashed',
   'label',
+  'cardinality',
+  'role',
+  'relative',
   ...STYLE_FIELDS,
 ] as const;
 

@@ -67,6 +67,8 @@ const ICONS = {
   'shape-note': 'M5 5h10l4 4v10H5zM15 5v4h4',
   'shape-text': 'M6 7V5h12v2M12 5v14M9 19h6',
   'shape-container': 'M4 5h16v14H4zM4 9h16',
+  'shape-entity': 'M4 5h16v14H4zM4 9h16M7 13h6M7 16h8',
+  'shape-association': 'M8 7h8a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-2a4 4 0 0 1 4-4z',
   'zoom-in': 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6M11 8v6',
   'zoom-out': 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6',
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

@@ -1,6 +1,8 @@
+import meriseExample from '../../../../../contracts/diagram-merise.example.json';
 import example from '../../../../../contracts/diagram.example.json';
 import { Diagram } from './diagram';
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { renderDiagram } from './diagram-renderer';
 
 function roundTrip(diagram: Diagram): Diagram {
   const container = document.createElement('div');
@@ -86,5 +88,89 @@ describe('readDiagram', () => {
     expect(readDiagram(graph)).toEqual(read);
     graph.destroy();
     container.remove();
+  });
+
+  it('relit à l’identique le schéma Merise d’exemple : mode, attributs, cardinalités', () => {
+    const diagram = meriseExample as Diagram;
+
+    expect(roundTrip(diagram)).toEqual(diagram);
+  });
+
+  it('garde une pointe demandée sur un lien Merise, qui n’en a pas par défaut', () => {
+    const diagram = meriseExample as Diagram;
+    const [first, ...others] = diagram.edges;
+    const pointed = { ...diagram, edges: [{ ...first, endArrow: 'arrow' as const }, ...others] };
+
+    expect(roundTrip(pointed).edges[0]).toEqual(pointed.edges[0]);
+  });
+});
+
+describe('association renommée', () => {
+  function renamed(name: string): { x: number; y: number; width: number; height: number } {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const graph = createGraph(container);
+    try {
+      drawDiagram(graph, meriseExample as Diagram);
+      const cell = graph.getDataModel().getCell('passe');
+      if (!cell) {
+        throw new Error('Association absente');
+      }
+      graph.cellLabelChanged(cell, name, false);
+      const { x, y, width, height } =
+        readDiagram(graph).nodes.find((node) => node.id === 'passe') ?? {};
+      return { x: x ?? 0, y: y ?? 0, width: width ?? 0, height: height ?? 0 };
+    } finally {
+      graph.destroy();
+      container.remove();
+    }
+  }
+
+  it('prend la largeur de son nouveau nom, autour du même centre', () => {
+    // « passe » : 80 de large à partir de 330, soit un centre à 370.
+    expect(renamed('est composée de')).toEqual({ x: 290, y: 95, width: 160, height: 40 });
+  });
+
+  it('s’arrête à la largeur maximale et gagne une ligne', () => {
+    expect(renamed('est rattachée administrativement à')).toEqual({
+      x: 270,
+      y: 85,
+      width: 200,
+      height: 60,
+    });
+  });
+});
+
+describe('renderDiagram en mode Merise', () => {
+  function texts(): (string | null)[] {
+    const drawing = renderDiagram(meriseExample as Diagram);
+    return [...drawing.querySelectorAll('text')].map((text) => text.textContent);
+  }
+
+  it('écrit le nom des entités, leurs attributs et les cardinalités', () => {
+    const written = texts();
+
+    expect(written).toEqual(expect.arrayContaining(['Client', 'numéro', 'prix unitaire']));
+    expect(written).toEqual(expect.arrayContaining(['0,n', 'parrain', 'filleul']));
+  });
+
+  it('écrit entre parenthèses la cardinalité d’une identification relative', () => {
+    expect(texts()).toContain('(1,1)');
+  });
+
+  it('écrit sur deux lignes un nom d’association trop long', () => {
+    const diagram = meriseExample as Diagram;
+    const long = {
+      ...diagram,
+      nodes: diagram.nodes.map((node) =>
+        node.id === 'passe' ? { ...node, text: 'est rattachée administrativement à' } : node,
+      ),
+    };
+
+    const written = [...renderDiagram(long).querySelectorAll('text')].map(
+      (text) => text.textContent,
+    );
+
+    expect(written).toEqual(expect.arrayContaining(['est rattachée', 'administrativement à']));
   });
 });

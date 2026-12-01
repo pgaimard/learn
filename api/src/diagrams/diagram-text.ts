@@ -1,11 +1,14 @@
 import { Diagram } from './diagram.js';
 
-// Textes d'un schéma, un par ligne : ceux des formes, puis les étiquettes des liens. Ils
-// alimentent la recherche.
+// Textes d'un schéma, un par ligne : ceux des formes et de leurs attributs, puis les
+// étiquettes et les rôles des liens. Ils alimentent la recherche.
 export function diagramText(diagram: Diagram): string {
   const texts = [
-    ...diagram.nodes.map((node) => node.text ?? ''),
-    ...diagram.edges.map((edge) => edge.label ?? ''),
+    ...diagram.nodes.flatMap((node) => [
+      node.text ?? '',
+      ...(node.attributes ?? []).map((attribute) => attribute.name),
+    ]),
+    ...diagram.edges.flatMap((edge) => [edge.label ?? '', edge.role ?? '']),
   ];
   return texts
     .map((text) => text.replace(/\s+/g, ' ').trim())
