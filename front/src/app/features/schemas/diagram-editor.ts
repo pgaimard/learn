@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -25,64 +26,16 @@ import {
   UndoManager,
   VertexHandlerConfig,
 } from '@maxgraph/core';
-import { Icon, IconName } from '../../core/ui/icon';
-import { Diagram, NodeShape } from './diagram';
+import { Icon } from '../../core/ui/icon';
+import { Diagram } from './diagram';
 import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
 import { exportDiagram, ExportFormat } from './diagram-export';
 import { DiagramMenu } from './diagram-menu';
+import { DIAGRAM_MODES, PaletteShape } from './diagram-modes';
 import { nodeStyle } from './diagram-style';
 import { DiagramStyleBar } from './diagram-style-bar';
 import { applyStyle, selectionStyle, SelectionStyle, StyleChange } from './diagram-styling';
-
-// Forme proposée par la palette : sa taille et son texte à la création.
-interface PaletteShape {
-  shape: NodeShape;
-  label: string;
-  icon: IconName;
-  width: number;
-  height: number;
-  text: string;
-}
-
-const PALETTE: PaletteShape[] = [
-  {
-    shape: 'rectangle',
-    label: 'Rectangle',
-    icon: 'shape-rectangle',
-    width: 120,
-    height: 60,
-    text: '',
-  },
-  {
-    shape: 'rounded',
-    label: 'Rectangle arrondi',
-    icon: 'shape-rounded',
-    width: 120,
-    height: 60,
-    text: '',
-  },
-  { shape: 'ellipse', label: 'Ellipse', icon: 'shape-ellipse', width: 120, height: 70, text: '' },
-  { shape: 'diamond', label: 'Losange', icon: 'shape-diamond', width: 120, height: 80, text: '' },
-  { shape: 'cylinder', label: 'Cylindre', icon: 'shape-cylinder', width: 80, height: 90, text: '' },
-  { shape: 'note', label: 'Note', icon: 'shape-note', width: 140, height: 70, text: '' },
-  {
-    shape: 'text',
-    label: 'Texte libre',
-    icon: 'shape-text',
-    width: 120,
-    height: 30,
-    text: 'Texte',
-  },
-  {
-    shape: 'container',
-    label: 'Conteneur',
-    icon: 'shape-container',
-    width: 260,
-    height: 180,
-    text: 'Zone',
-  },
-];
 
 // Raccourcis avec Ctrl ou Cmd, puis touches seules.
 const COMMAND_KEYS: Partial<Record<string, DiagramAction>> = {
@@ -168,7 +121,8 @@ export class DiagramEditor {
   // Émis à la fermeture, par « Terminer » ou par Échap.
   readonly closed = output<Diagram>();
 
-  protected readonly palette = PALETTE;
+  // Ce que le mode du schéma apporte : son nom et sa palette.
+  protected readonly mode = computed(() => DIAGRAM_MODES[this.diagram().mode]);
   protected readonly canUndo = signal(false);
   protected readonly canRedo = signal(false);
   protected readonly zoomPercent = signal(100);

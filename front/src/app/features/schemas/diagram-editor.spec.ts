@@ -57,6 +57,44 @@ describe('DiagramEditor', () => {
     expect(changes.at(-1)?.nodes).toHaveLength(2);
   });
 
+  it('propose les formes du schéma libre, dans l’ordre de la palette', () => {
+    const labels = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'button[aria-label^="Ajouter : "]',
+      ),
+    ].map((entry) => entry.getAttribute('aria-label'));
+
+    expect(labels).toEqual([
+      'Ajouter : Rectangle',
+      'Ajouter : Rectangle arrondi',
+      'Ajouter : Ellipse',
+      'Ajouter : Losange',
+      'Ajouter : Cylindre',
+      'Ajouter : Note',
+      'Ajouter : Texte libre',
+      'Ajouter : Conteneur',
+    ]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.kind')?.textContent).toBe(
+      'Schéma',
+    );
+  });
+
+  it('pose chaque forme de la palette à sa taille, avec son texte de départ', () => {
+    for (const label of ['Cylindre', 'Texte libre', 'Conteneur']) {
+      button(`Ajouter : ${label}`).click();
+    }
+
+    const added = finish().nodes.slice(2);
+
+    expect(added.map(({ shape, width, height, text }) => ({ shape, width, height, text }))).toEqual(
+      [
+        { shape: 'cylinder', width: 80, height: 90, text: undefined },
+        { shape: 'text', width: 120, height: 30, text: 'Texte' },
+        { shape: 'container', width: 260, height: 180, text: 'Zone' },
+      ],
+    );
+  });
+
   it('ajoute la forme choisie dans la palette', () => {
     button('Ajouter : Losange').click();
 
