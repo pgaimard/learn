@@ -1,0 +1,90 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="field">
+    <label for="data-name">Nom</label>
+    <input
+      id="data-name"
+      type="text"
+      formControlName="name"
+      [attr.aria-invalid]="isInvalid('name')"
+      [attr.aria-describedby]="isInvalid('name') ? 'data-name-error' : null"
+    />
+    @if (isInvalid('name')) {
+      <p id="data-name-error" class="field-error">Le nom est requis (100 caractères au plus).</p>
+    }
+  </div>
+
+  <div class="form-row">
+    <div class="field field-grow">
+      <label for="data-type">Type</label>
+      <app-dropdown fieldId="data-type" formControlName="type" [options]="typeOptions" />
+    </div>
+    @if (hasLength()) {
+      <div class="field field-short">
+        <label for="data-length">{{ hasScale() ? 'Chiffres' : 'Longueur' }}</label>
+        <input
+          id="data-length"
+          type="number"
+          min="1"
+          max="65535"
+          formControlName="length"
+          [attr.aria-invalid]="isInvalid('length')"
+        />
+      </div>
+    }
+    @if (hasScale()) {
+      <div class="field field-short">
+        <label for="data-scale">Après la virgule</label>
+        <input
+          id="data-scale"
+          type="number"
+          min="0"
+          max="30"
+          formControlName="scale"
+          [attr.aria-invalid]="isInvalid('scale')"
+        />
+      </div>
+    }
+  </div>
+
+  <label class="check">
+    <input type="checkbox" formControlName="required" />
+    Obligatoire
+  </label>
+
+  <div class="field">
+    <label for="data-description">Description</label>
+    <textarea id="data-description" rows="2" formControlName="description"></textarea>
+  </div>
+
+  <div class="field">
+    <label for="data-rule">Règle ou contrainte</label>
+    <textarea id="data-rule" rows="2" formControlName="rule"></textarea>
+  </div>
+
+  <label class="check">
+    <input type="checkbox" formControlName="computed" />
+    Donnée calculée
+  </label>
+  @if (isComputed()) {
+    <div class="field">
+      <label for="data-formula">Règle de calcul</label>
+      <textarea id="data-formula" rows="2" formControlName="formula"></textarea>
+    </div>
+  }
+
+  <div class="field">
+    <label for="data-note">Remarque</label>
+    <textarea id="data-note" rows="2" formControlName="note"></textarea>
+  </div>
+
+  <div role="alert">
+    @for (error of errors(); track error) {
+      <p class="form-error">{{ error }}</p>
+    }
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="button button-primary" [disabled]="isSaving()">Enregistrer</button>
+    <button type="button" class="button" (click)="cancelled.emit()">Annuler</button>
+  </div>
+</form>

@@ -1,0 +1,137 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { ErrorResponse } from '../src/common/http-error.filter.js';
+import { ProjectModelState } from '../src/projects/model/project-models.service.js';
+import {
+  AuthenticatedClient,
+  createAuthenticatedClient,
+} from './authenticated-client.js';
+import { createTestApp } from './create-test-app.js';
+import { resetDatabase } from './reset-database.js';
+
+describe('Modèle de données d’un projet', () => {
+  let app: NestExpressApplication;
+  let client: AuthenticatedClient;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    await resetDatabase(app.get(DataSource));
+    client = await createAuthenticatedClient(app);
+    await client('post', '/api/projects').send({ name: 'Gestion de stock' });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  function edit(revision: number, operations: object[]): request.Test {
+    return client('patch', '/api/projects/1/model').send({
+      revision,
+      operations,
+    });
+  }
+
+  it('refuse l’accès sans session', async () => {
+    const response = await request(app.getHttpServer()).get(
+      '/api/projects/1/model',
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it('rend un modèle vide tant que rien n’est enregistré', async () => {
+    const response = await client('get', '/api/projects/1/model');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      model: { version: 1, data: [] },
+      revision: 0,
+    });
+  });
+
+  it('répond 404 pour un projet inconnu', async () => {
+    const response = await client('get', '/api/projects/99/model');
+
+    expect(response.status).toBe(404);
+  });
+
+  it('ajoute des données au dictionnaire et augmente la révision', async () => {
+    const response = await edit(0, [
+      { op: 'add_data', data: { name: 'référence', type: 'text', length: 20 } },
+      { op: 'add_data', data: { name: 'quantité', type: 'integer' } },
+    ]);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      model: {
+        version: 1,
+        data: [
+          { id: 'data-1', name: 'référence', type: 'text', length: 20 },
+          { id: 'data-2', name: 'quantité', type: 'integer' },
+        ],
+      },
+      revision: 1,
+    });
+  });
+
+  it('refuse une écriture faite sur une révision dépassée', async () => {
+    const response = await edit(0, [
+      { op: 'add_data', data: { name: 'prix', type: 'decimal' } },
+    ]);
+
+    expect(response.status).toBe(409);
+    expect((response.body as ErrorResponse).messages).toEqual([
+      'Le modèle de données a changé depuis sa lecture : rechargez-le avant de le modifier.',
+    ]);
+  });
+
+  it('modifie et retire une donnée', async () => {
+    const response = await edit(1, [
+      { op: 'update_data', id: 'data-2', changes: { required: true } },
+      { op: 'remove_data', id: 'data-1' },
+    ]);
+
+    expect(response.status).toBe(200);
+    expect((response.body as ProjectModelState).model.data).toEqual([
+      { id: 'data-2', name: 'quantité', type: 'integer', required: true },
+    ]);
+    expect((response.body as ProjectModelState).revision).toBe(2);
+  });
+
+  it('refuse un lot dont une opération échoue, sans rien enregistrer', async () => {
+    const response = await edit(2, [
+      { op: 'add_data', data: { name: 'prix', type: 'decimal' } },
+      { op: 'add_data', data: { name: 'Quantité', type: 'integer' } },
+    ]);
+    const read = await client('get', '/api/projects/1/model');
+
+    expect(response.status).toBe(400);
+    expect((response.body as ErrorResponse).messages).toEqual([
+      'Deux données du dictionnaire portent le nom « Quantité ».',
+    ]);
+    expect((read.body as ProjectModelState).revision).toBe(2);
+  });
+
+  it('refuse une entrée mal formée', async () => {
+    const noOperation = await edit(2, []);
+    const noRevision = await client('patch', '/api/projects/1/model').send({
+      operations: [{ op: 'remove_data', id: 'data-2' }],
+    });
+
+    expect(noOperation.status).toBe(400);
+    expect(noRevision.status).toBe(400);
+  });
+
+  it('supprime le modèle avec le projet', async () => {
+    await client('delete', '/api/projects/1');
+
+    const rows = await app
+      .get(DataSource)
+      .query<{ count: number }[]>(
+        'SELECT count(*)::int AS count FROM project_models',
+      );
+
+    expect(rows[0].count).toBe(0);
+  });
+});
