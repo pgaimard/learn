@@ -3,12 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { ProjectNoteImagesService } from './notes/images/project-note-images.service.js';
 import { Project } from './project.entity.js';
 
 @Injectable()
 export class ProjectsService {
   constructor(
     @InjectRepository(Project) private readonly projects: Repository<Project>,
+    private readonly noteImages: ProjectNoteImagesService,
   ) {}
 
   // Tous les projets, archivés compris, par ordre alphabétique.
@@ -46,6 +48,10 @@ export class ProjectsService {
   }
 
   async remove(id: number): Promise<void> {
-    await this.projects.remove(await this.findOne(id));
+    const project = await this.findOne(id);
+    // Les lignes des images partent avec le projet ; leurs fichiers sont effacés ensuite.
+    const images = await this.noteImages.findByProject(id);
+    await this.projects.remove(project);
+    await this.noteImages.removeFiles(images);
   }
 }

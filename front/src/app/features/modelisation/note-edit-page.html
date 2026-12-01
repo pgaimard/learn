@@ -31,7 +31,7 @@
       [content]="note.content"
       label="Document"
       (edited)="markDirty()"
-      (imageAdded)="refuseImage()"
+      (imageAdded)="addImage($event)"
     >
       <ng-container editorDocument>
         <span class="document-title">{{ noteTitle.value }}</span>

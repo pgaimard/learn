@@ -32,6 +32,7 @@ describe('NoteEditPage', () => {
     get: vi.fn<ProjectNoteService['get']>(),
     update: vi.fn<ProjectNoteService['update']>(),
     remove: vi.fn<ProjectNoteService['remove']>(),
+    uploadImage: vi.fn<ProjectNoteService['uploadImage']>(),
   };
   const dialog = {
     confirm: vi.fn<DialogService['confirm']>(),
@@ -122,6 +123,40 @@ describe('NoteEditPage', () => {
 
     expect(element().textContent).toContain('Le contenu est invalide.');
     expect(saveButton()?.disabled).toBe(false);
+  });
+
+  function chooseImage(file: File): void {
+    const field = element().querySelector<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(field, 'files', { value: [file] });
+    field?.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  it('envoie une image puis l’insère dans le document', async () => {
+    await setup();
+    service.uploadImage.mockReturnValue(
+      of({ id: 5, src: '/api/project-notes/7/images/5', altText: '' }),
+    );
+    const file = new File(['x'], 'plan.png', { type: 'image/png' });
+
+    chooseImage(file);
+
+    expect(service.uploadImage).toHaveBeenCalledWith(7, file);
+    expect(element().querySelector('figure img')?.getAttribute('src')).toBe(
+      '/api/project-notes/7/images/5',
+    );
+  });
+
+  it('affiche le refus d’une image', async () => {
+    await setup();
+    service.uploadImage.mockReturnValue(
+      throwError(() => new ApiError(400, ['Ce fichier n’est pas une image.'])),
+    );
+
+    chooseImage(new File(['x'], 'notes.txt', { type: 'text/plain' }));
+
+    expect(element().textContent).toContain('Ce fichier n’est pas une image.');
+    expect(element().querySelector('figure img')).toBeNull();
   });
 
   it('demande confirmation avant de quitter avec des modifications', async () => {

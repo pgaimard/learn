@@ -39,6 +39,16 @@ describe('ProjectNoteService', () => {
     expect(request.body).toEqual({ ids: [2, 1] });
   });
 
+  it('envoie une image pour un document', () => {
+    const file = new File(['x'], 'plan.png', { type: 'image/png' });
+
+    service.uploadImage(7, file).subscribe();
+
+    const request = http.expectOne('/api/project-notes/7/images').request;
+    expect(request.method).toBe('POST');
+    expect((request.body as FormData).get('file')).toBe(file);
+  });
+
   it('lit, modifie et supprime une note', () => {
     service.get(7).subscribe();
     expect(http.expectOne('/api/project-notes/7').request.method).toBe('GET');
