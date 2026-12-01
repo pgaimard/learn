@@ -1,7 +1,22 @@
 <!-- (cancel) : fermeture par Échap, qui garde le schéma comme le bouton « Terminer ». -->
 <dialog #dialog class="workspace" aria-labelledby="diagram-editor-title" (cancel)="finish($event)">
   <header class="workspace-header">
-    <span class="kind">{{ mode().label }}</span>
+    @if (modeChoice() && isEmpty()) {
+      <div class="modes" role="group" aria-label="Type de schéma">
+        @for (entry of modes; track entry.name) {
+          <button
+            type="button"
+            class="button"
+            [attr.aria-pressed]="modeName() === entry.name"
+            (click)="chooseMode(entry.name)"
+          >
+            {{ entry.choice }}
+          </button>
+        }
+      </div>
+    } @else {
+      <span class="kind">{{ mode().label }}</span>
+    }
     <h2 id="diagram-editor-title">{{ heading() || 'Sans légende' }}</h2>
     <div class="tools" role="toolbar" aria-label="Outils du schéma">
       <button
@@ -134,6 +149,14 @@
       tabindex="0"
       aria-label="Zone de dessin"
     ></div>
+    @if (merise(); as selected) {
+      <app-merise-panel
+        [selection]="selected"
+        (attributesChanged)="changeAttributes($event)"
+        (attributeAdded)="addAttribute()"
+        (linkChanged)="changeLink($event)"
+      />
+    }
     @if (menu(); as target) {
       <app-diagram-menu
         [selection]="target.selection"

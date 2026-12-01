@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -27,15 +28,24 @@ import {
   VertexHandlerConfig,
 } from '@maxgraph/core';
 import { Icon } from '../../core/ui/icon';
-import { Diagram } from './diagram';
+import { Diagram, DiagramAttribute, DiagramMode } from './diagram';
 import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
-import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { createGraph, drawDiagram, readDiagram, setGraphMode } from './diagram-graph';
 import { exportDiagram, ExportFormat } from './diagram-export';
 import { DiagramMenu } from './diagram-menu';
 import { DIAGRAM_MODES, PaletteShape } from './diagram-modes';
 import { nodeStyle } from './diagram-style';
 import { DiagramStyleBar } from './diagram-style-bar';
 import { applyStyle, selectionStyle, SelectionStyle, StyleChange } from './diagram-styling';
+import {
+  freshAttributeId,
+  LinkChange,
+  meriseSelection,
+  MeriseSelection,
+  setAttributes,
+  setLink,
+} from './merise-editing';
+import { MerisePanel } from './merise-panel';
 
 // Raccourcis avec Ctrl ou Cmd, puis touches seules.
 const COMMAND_KEYS: Partial<Record<string, DiagramAction>> = {
@@ -70,6 +80,11 @@ function selectable(graph: Graph, cell: Cell): Cell {
   return target;
 }
 
+// La touche est frappée dans un champ de saisie.
+function isTyping(event: KeyboardEvent): boolean {
+  return event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+}
+
 interface OpenMenu {
   top: number;
   left: number;
@@ -96,7 +111,7 @@ const INSERT_SHIFT = 20;
 // laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [DiagramMenu, DiagramStyleBar, Icon],
+  imports: [DiagramMenu, DiagramStyleBar, Icon, MerisePanel],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -121,8 +136,20 @@ export class DiagramEditor {
   // Émis à la fermeture, par « Terminer » ou par Échap.
   readonly closed = output<Diagram>();
 
+  // Faux pour un schéma qui ne peut être que libre : le choix du mode n'est pas proposé.
+  readonly modeChoice = input(true);
+
+  // Mode du schéma : celui qu'il avait à l'ouverture, puis celui qu'on lui choisit tant
+  // qu'il est vide.
+  protected readonly modeName = linkedSignal<DiagramMode>(() => this.diagram().mode);
   // Ce que le mode du schéma apporte : son nom et sa palette.
-  protected readonly mode = computed(() => DIAGRAM_MODES[this.diagram().mode]);
+  protected readonly mode = computed(() => DIAGRAM_MODES[this.modeName()]);
+  protected readonly modes = (Object.keys(DIAGRAM_MODES) as DiagramMode[]).map((name) => ({
+    name,
+    choice: DIAGRAM_MODES[name].choice,
+  }));
+  // Un schéma vide peut encore changer de mode ; ensuite ses formes le fixent.
+  protected readonly isEmpty = signal(true);
   protected readonly canUndo = signal(false);
   protected readonly canRedo = signal(false);
   protected readonly zoomPercent = signal(100);
@@ -134,6 +161,9 @@ export class DiagramEditor {
   protected readonly exportError = signal(false);
   // Style de la sélection, montré par la barre de styles ; null sans sélection.
   protected readonly style = signal<SelectionStyle | null>(null);
+  // MCD : entité, association ou lien sélectionné, montré par le panneau de propriétés.
+  protected readonly merise = signal<MeriseSelection | null>(null);
+  private readonly panel = viewChild(MerisePanel);
   // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
   protected readonly isPanning = signal(false);
   // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
@@ -157,6 +187,7 @@ export class DiagramEditor {
         dialog.setAttribute('open', '');
       }
       this.graph = this.open(this.canvas().nativeElement);
+      this.refresh();
     });
     inject(DestroyRef).onDestroy(() => this.graph?.destroy());
   }
@@ -284,6 +315,42 @@ export class DiagramEditor {
     this.canUndo.set(this.history.canUndo());
     this.canRedo.set(this.history.canRedo());
     this.style.set(this.graph ? selectionStyle(this.graph) : null);
+    this.merise.set(this.graph ? meriseSelection(this.graph) : null);
+    this.isEmpty.set((this.graph?.getDefaultParent().getChildren().length ?? 0) === 0);
+  }
+
+  protected chooseMode(mode: DiagramMode): void {
+    if (this.graph && this.isEmpty()) {
+      setGraphMode(this.graph, mode);
+      this.modeName.set(mode);
+    }
+  }
+
+  protected changeAttributes(attributes: DiagramAttribute[]): void {
+    if (this.graph) {
+      setAttributes(this.graph, attributes);
+      this.refresh();
+    }
+  }
+
+  // Ajoute un attribut sans nom à la forme sélectionnée, prêt à être nommé.
+  protected addAttribute(): void {
+    const graph = this.graph;
+    const selection = this.merise();
+    if (!graph || !selection || selection.kind === 'link') {
+      return;
+    }
+    setAttributes(graph, [...selection.attributes, { id: freshAttributeId(graph), name: '' }]);
+    this.refresh();
+    // Le champ du nouvel attribut n'existe qu'au rendu suivant.
+    setTimeout(() => this.panel()?.focusLastAttribute());
+  }
+
+  protected changeLink(change: LinkChange): void {
+    if (this.graph) {
+      setLink(this.graph, change);
+      this.refresh();
+    }
   }
 
   // Montre tout le schéma, sans jamais l'agrandir au-delà de sa taille réelle.
@@ -458,8 +525,9 @@ export class DiagramEditor {
   // Raccourcis de la fenêtre ; pendant la saisie d'un texte, les touches vont au texte.
   protected onKey(event: KeyboardEvent): void {
     const graph = this.graph;
-    // Menu ouvert : ses touches lui reviennent.
-    if (!graph || graph.isEditing() || this.menu()) {
+    // Menu ouvert : ses touches lui reviennent. Champ de saisie du panneau : les siennes
+    // aussi, sans quoi Suppr effacerait la forme sélectionnée.
+    if (!graph || graph.isEditing() || this.menu() || isTyping(event)) {
       return;
     }
     if (event.key === ' ') {
