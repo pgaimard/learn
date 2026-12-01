@@ -1,5 +1,7 @@
+import { Cardinality, DiagramColor, DiagramPoint } from '../schemas/diagram';
+
 // Modèle de données d'un projet, tel que l'API le stocke et le valide
-// (api/src/projects/model). Il porte le dictionnaire de données.
+// (api/src/projects/model). Il porte le dictionnaire de données, le MCD et ses vues.
 
 export type DataType =
   'text' | 'long-text' | 'integer' | 'decimal' | 'date' | 'time' | 'datetime' | 'boolean';
@@ -42,9 +44,68 @@ export interface DataItem {
   note?: string;
 }
 
+// Attribut d'une entité : une donnée, qui peut faire partie de son identifiant.
+export interface EntityAttribute {
+  data: string;
+  identifier?: boolean;
+}
+
+export interface ModelEntity {
+  id: string;
+  name: string;
+  attributes: EntityAttribute[];
+}
+
+// Une association porte des données, jamais d'identifiant.
+export interface ModelAssociation {
+  id: string;
+  name: string;
+  attributes: string[];
+}
+
+// Patte d'une association vers une entité, avec la cardinalité de l'entité.
+export interface ModelLink {
+  id: string;
+  entity: string;
+  association: string;
+  cardinality?: Cardinality;
+  role?: string;
+  relative?: boolean;
+}
+
+// Place d'une entité ou d'une association dans une vue.
+export interface ViewNode {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: DiagramColor;
+}
+
+// Tracé d'un lien dans une vue, quand il n'est pas droit.
+export interface ViewLink {
+  id: string;
+  routing?: 'straight' | 'orthogonal';
+  points?: DiagramPoint[];
+}
+
+// Vue nommée du MCD : elle ne montre que ce qu'on y pose. Ce qui est dessiné appartient
+// à la vue ; ce qui est dit (noms, attributs, cardinalités) appartient au modèle.
+export interface ModelView {
+  id: string;
+  name: string;
+  nodes: ViewNode[];
+  links: ViewLink[];
+}
+
 export interface DataModel {
   version: 1;
   data: DataItem[];
+  entities: ModelEntity[];
+  associations: ModelAssociation[];
+  links: ModelLink[];
+  views: ModelView[];
 }
 
 // Donnée décrite, qui figure au dictionnaire.

@@ -170,8 +170,12 @@ h2 {
 }
 
 .status {
+  /* Un refus peut être long : il se tronque, et se lit en entier au survol. */
+  max-width: 28rem;
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: 0.78125rem;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

@@ -51,6 +51,7 @@
             type="text"
             maxlength="100"
             [attr.aria-label]="'Nom de l’attribut ' + ($index + 1)"
+            [attr.list]="suggestions().length > 0 ? 'merise-suggestions' : null"
             [value]="attribute.name"
             (change)="rename(target.attributes, $index, $event)"
           />
@@ -87,8 +88,18 @@
       }
     </ul>
   }
+  @if (refusal()) {
+    <p class="form-error" role="alert">{{ refusal() }}</p>
+  }
   @if (target.kind === 'entity' && target.attributes.length > 0) {
     <p class="meta">La case cochée marque l’identifiant.</p>
+  }
+  @if (suggestions().length > 0) {
+    <datalist id="merise-suggestions">
+      @for (suggestion of suggestions(); track suggestion.id) {
+        <option [value]="suggestion.name"></option>
+      }
+    </datalist>
   }
   <button type="button" class="button" (click)="attributeAdded.emit()">
     <app-icon name="plus" />Ajouter un attribut

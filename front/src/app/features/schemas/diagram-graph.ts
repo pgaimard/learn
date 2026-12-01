@@ -85,6 +85,12 @@ export function cellText(cell: Cell | null | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
+function isMeriseLink(source: Cell | null, target: Cell | null): boolean {
+  const shapes = [source, target].map((cell) => String(cell?.getStyle().shape)).sort();
+  const merise = shapes.filter((shape) => shape === ENTITY_SHAPE || shape === ASSOCIATION_SHAPE);
+  return merise.length < 2 || (shapes[0] === ASSOCIATION_SHAPE && shapes[1] === ENTITY_SHAPE);
+}
+
 function isAssociation(cell: Cell): boolean {
   return cell.isVertex() && cell.getStyle().shape === ASSOCIATION_SHAPE;
 }
@@ -224,6 +230,11 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
       fitAssociation(graph, cell);
     }
   };
+  // Dans un MCD, un lien relie une entité et une association ; une note ou un texte se
+  // relie à tout, pour annoter.
+  const canConnect = graph.isValidConnection.bind(graph);
+  graph.isValidConnection = (source, target) =>
+    canConnect(source, target) && (graphMode(graph) !== 'merise' || isMeriseLink(source, target));
   spreadAnchors(graph);
   // Une forme déplacée ou redimensionnée fait recalculer ses liens : les coudes posés à
   // la main ne correspondent plus à sa place.
@@ -322,10 +333,43 @@ function descendants(parent: Cell): Cell[] {
   return parent.getChildren().flatMap((cell) => [cell, ...descendants(cell)]);
 }
 
+// Identifiants que le schéma ne doit pas donner : ceux que portent déjà d'autres éléments
+// du modèle dont il est une vue.
+const RESERVED = new WeakMap<Graph, Set<string>>();
+
+// Peut être rappelé quand le modèle change : les identifiants créés entre-temps ailleurs,
+// ou libérés ici, restent hors d'atteinte.
+export function reserveIds(graph: Graph, ids: Iterable<string>): void {
+  const known = RESERVED.get(graph);
+  if (known) {
+    for (const id of ids) {
+      known.add(id);
+    }
+    return;
+  }
+  const reserved = new Set(ids);
+  RESERVED.set(graph, reserved);
+  // La bibliothèque numérote elle-même les formes et les liens qu'on lui ajoute : elle
+  // saute les numéros déjà pris ailleurs dans le modèle.
+  const model = graph.getDataModel();
+  const createId = model.createId.bind(model);
+  model.createId = (cell) => {
+    let id = createId(cell);
+    while (reserved.has(id)) {
+      id = createId(cell);
+    }
+    return id;
+  };
+}
+
+export function reservedIds(graph: Graph): ReadonlySet<string> {
+  return RESERVED.get(graph) ?? new Set();
+}
+
 // Donne un identifiant aux formes et aux liens créés à la main, qui n'en ont pas. Il est
 // posé sur la cellule : elle le garde aux lectures suivantes.
-function nameCells(cells: Cell[]): void {
-  const taken = new Set(cells.map((cell) => cell.getId()));
+function nameCells(cells: Cell[], reserved: ReadonlySet<string>): void {
+  const taken = new Set<string | null>([...reserved, ...cells.map((cell) => cell.getId())]);
   let next = 1;
   for (const cell of cells) {
     if (!cell.getId()) {
@@ -341,8 +385,18 @@ function nameCells(cells: Cell[]): void {
 
 // Une forme copiée emporte les identifiants de ses attributs : le doublon en reçoit de
 // nouveaux, posés sur la cellule comme les identifiants des formes.
-function nameAttributes(cells: Cell[]): void {
-  const taken = new Set(cells.map((cell) => cell.getId()));
+function nameAttributes(cells: Cell[], reserved: ReadonlySet<string>): void {
+  // Un attribut garde son identifiant, même réservé : c'est le sien dans le modèle. Seul
+  // un second attribut du même identifiant, venu d'une copie, en reçoit un nouveau, pris
+  // hors de tout ce qui existe déjà.
+  const seen = new Set<string | null>(cells.map((cell) => cell.getId()));
+  const used = new Set<string | null>([
+    ...reserved,
+    ...seen,
+    ...cells.flatMap((cell) =>
+      ((cell.getStyle() as MeriseStyle).attributes ?? []).map((attribute) => attribute.id),
+    ),
+  ]);
   let next = 1;
   for (const cell of cells) {
     const style = cell.getStyle() as MeriseStyle;
@@ -350,13 +404,17 @@ function nameAttributes(cells: Cell[]): void {
       continue;
     }
     const attributes = style.attributes.map((attribute) => {
-      let id = attribute.id;
-      while (taken.has(id)) {
-        id = `attr-${next}`;
+      if (!seen.has(attribute.id)) {
+        seen.add(attribute.id);
+        return attribute;
+      }
+      while (used.has(`attr-${next}`)) {
         next += 1;
       }
-      taken.add(id);
-      return id === attribute.id ? attribute : { ...attribute, id };
+      const id = `attr-${next}`;
+      used.add(id);
+      seen.add(id);
+      return { ...attribute, id };
     });
     if (attributes.some((attribute, index) => attribute !== style.attributes?.[index])) {
       cell.setStyle({ ...style, attributes } as MeriseStyle);
@@ -419,8 +477,8 @@ function readCells(parent: Cell, offset: DiagramPoint, diagram: Diagram, parentI
 export function readDiagram(graph: Graph): Diagram {
   const diagram: Diagram = { version: 1, mode: graphMode(graph), nodes: [], edges: [] };
   const cells = descendants(graph.getDefaultParent());
-  nameCells(cells);
-  nameAttributes(cells);
+  nameCells(cells, reservedIds(graph));
+  nameAttributes(cells, reservedIds(graph));
   readCells(graph.getDefaultParent(), { x: 0, y: 0 }, diagram);
   return diagram;
 }

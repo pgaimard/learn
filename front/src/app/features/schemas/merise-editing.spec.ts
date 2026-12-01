@@ -1,7 +1,7 @@
 import { Graph } from '@maxgraph/core';
 import example from '../../../../../contracts/diagram-merise.example.json';
 import { Diagram } from './diagram';
-import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { createGraph, drawDiagram, readDiagram, reserveIds } from './diagram-graph';
 import { freshAttributeId, meriseSelection, setAttributes, setLink } from './merise-editing';
 
 describe('édition d’un MCD', () => {
@@ -150,5 +150,41 @@ describe('édition d’un MCD', () => {
 
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(11);
+  });
+
+  it('ne redonne pas un identifiant réservé par le modèle', () => {
+    const next = graph.insertVertex({ parent: graph.getDefaultParent(), size: [10, 10] });
+    const taken = String(Number(next.getId()) + 1);
+    reserveIds(graph, ['attr-1', taken]);
+
+    const added = graph.insertVertex({ parent: graph.getDefaultParent(), size: [10, 10] });
+
+    expect(freshAttributeId(graph)).toBe('attr-2');
+    // La bibliothèque numérote à la suite : le numéro pris par le modèle est sauté.
+    expect(added.getId()).toBe(String(Number(taken) + 1));
+  });
+
+  it('ne relie qu’une entité et une association, sauf pour annoter', () => {
+    const cell = (id: string) => graph.getDataModel().getCell(id);
+
+    expect(graph.isValidConnection(cell('client'), cell('passe'))).toBe(true);
+    expect(graph.isValidConnection(cell('passe'), cell('commande'))).toBe(true);
+    expect(graph.isValidConnection(cell('client'), cell('commande'))).toBe(false);
+    expect(graph.isValidConnection(cell('passe'), cell('contient'))).toBe(false);
+    expect(graph.isValidConnection(cell('remarque'), cell('client'))).toBe(true);
+  });
+
+  // Une vue rouverte montre des attributs dont l'identifiant est celui d'une donnée du
+  // modèle, donc réservé : ils ne doivent pas être pris pour des doublons.
+  it('garde l’identifiant d’un attribut existant, même réservé par le modèle', () => {
+    reserveIds(graph, ['client-numero', 'client-nom', 'client-ville']);
+
+    const client = readDiagram(graph).nodes.find((entry) => entry.id === 'client');
+
+    expect(client?.attributes?.map((attribute) => attribute.id)).toEqual([
+      'client-numero',
+      'client-nom',
+      'client-ville',
+    ]);
   });
 });

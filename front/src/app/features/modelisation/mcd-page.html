@@ -1,0 +1,147 @@
+@if (project(); as project) {
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/modelisation">Modélisation</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/modelisation', project.id]">{{ project.name }}</a>
+    <span aria-hidden="true">/</span>
+    <span>MCD</span>
+  </nav>
+}
+
+<div class="page-header">
+  <h1>MCD</h1>
+  <button type="button" class="button button-primary" (click)="addView()">
+    <app-icon name="plus" />Nouvelle vue
+  </button>
+</div>
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (isLoading()) {
+  <p>Chargement…</p>
+} @else {
+  @if (previews().length === 0) {
+    <p class="empty">
+      Aucune vue pour l’instant. Une vue dessine une partie du modèle : un domaine, une
+      fonctionnalité.
+    </p>
+  } @else {
+    <ul class="view-grid">
+      @for (entry of previews(); track entry.view.id) {
+        <li class="card view">
+          <button
+            type="button"
+            class="preview"
+            [attr.aria-label]="'Ouvrir la vue ' + entry.view.name"
+            (click)="open(entry.view)"
+          >
+            @if (entry.diagram.nodes.length === 0) {
+              <span class="meta">Vue vide</span>
+            } @else {
+              <app-diagram-preview [diagram]="entry.diagram" />
+            }
+          </button>
+          <div class="view-bottom">
+            <h2>{{ entry.view.name }}</h2>
+            <span class="actions">
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Renommer la vue ' + entry.view.name"
+                title="Renommer"
+                (click)="renameView(entry.view)"
+              >
+                <app-icon name="pencil" />
+              </button>
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Supprimer la vue ' + entry.view.name"
+                title="Supprimer"
+                (click)="removeView(entry.view)"
+              >
+                <app-icon name="trash" />
+              </button>
+            </span>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (elements().length > 0) {
+    <section class="elements" aria-labelledby="elements-title">
+      <h2 id="elements-title">Entités et associations du modèle</h2>
+      <div class="table-frame">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Nature</th>
+              <th scope="col">Vues</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (element of elements(); track element.id) {
+              <tr>
+                <th scope="row">{{ element.name }}</th>
+                <td>{{ element.kind }}</td>
+                <td>
+                  @for (view of element.views; track view.id) {
+                    <span class="pill">{{ view.name }}</span>
+                  } @empty {
+                    <span class="meta">Dans aucune vue</span>
+                  }
+                </td>
+                <td class="row-actions">
+                  @for (view of element.otherViews; track view.id) {
+                    <button
+                      type="button"
+                      class="button compact"
+                      [attr.aria-label]="'Placer ' + element.name + ' dans la vue ' + view.name"
+                      (click)="place(element, view)"
+                    >
+                      <app-icon name="plus" [size]="12" />{{ view.name }}
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="button button-icon button-ghost"
+                    [attr.aria-label]="'Supprimer du modèle ' + element.name"
+                    title="Supprimer du modèle"
+                    (click)="removeElement(element)"
+                  >
+                    <app-icon name="trash" />
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}
+
+@if (edited(); as target) {
+  <!-- L'éditeur de schémas et sa bibliothèque de dessin ne sont chargés qu'à la demande. -->
+  @defer {
+    <app-diagram-editor
+      [diagram]="target.diagram"
+      [heading]="target.name"
+      [status]="status()"
+      [modeChoice]="false"
+      [annotations]="false"
+      [reservedIds]="reservedIds()"
+      [attributeSuggestions]="freeData()"
+      [attributeOwners]="attributeOwners()"
+      (changed)="onChanged($event)"
+      (closed)="onClosed($event)"
+    />
+  }
+}

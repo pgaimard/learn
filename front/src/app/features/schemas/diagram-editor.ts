@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -30,7 +31,7 @@ import {
 import { Icon } from '../../core/ui/icon';
 import { Diagram, DiagramAttribute, DiagramMode } from './diagram';
 import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
-import { createGraph, drawDiagram, readDiagram, setGraphMode } from './diagram-graph';
+import { createGraph, drawDiagram, readDiagram, reserveIds, setGraphMode } from './diagram-graph';
 import { exportDiagram, ExportFormat } from './diagram-export';
 import { DiagramMenu } from './diagram-menu';
 import { DIAGRAM_MODES, PaletteShape } from './diagram-modes';
@@ -136,14 +137,29 @@ export class DiagramEditor {
   // Émis à la fermeture, par « Terminer » ou par Échap.
   readonly closed = output<Diagram>();
 
-  // Faux pour un schéma qui ne peut être que libre : le choix du mode n'est pas proposé.
+  // Faux pour un schéma dont le mode est imposé : le choix n'est pas proposé.
   readonly modeChoice = input(true);
+  // Faux pour une vue d'un modèle, qui ne porte ni note ni texte libre.
+  readonly annotations = input(true);
+  // Identifiants déjà pris ailleurs dans le modèle dont le schéma est une vue : ceux des
+  // formes, des liens et des attributs créés ici les évitent.
+  readonly reservedIds = input<string[]>([]);
+  // Vue d'un modèle : attributs portés par des éléments absents de cette vue, avec leur
+  // porteur. null pour un simple dessin, où deux attributs peuvent avoir le même nom.
+  readonly attributeOwners = input<{ name: string; owner: string }[] | null>(null);
+  // Données existantes proposées au panneau quand on nomme un attribut.
+  readonly attributeSuggestions = input<Pick<DiagramAttribute, 'id' | 'name'>[]>([]);
 
   // Mode du schéma : celui qu'il avait à l'ouverture, puis celui qu'on lui choisit tant
   // qu'il est vide.
   protected readonly modeName = linkedSignal<DiagramMode>(() => this.diagram().mode);
   // Ce que le mode du schéma apporte : son nom et sa palette.
   protected readonly mode = computed(() => DIAGRAM_MODES[this.modeName()]);
+  protected readonly palette = computed(() =>
+    this.mode().palette.filter(
+      (entry) => this.annotations() || (entry.shape !== 'note' && entry.shape !== 'text'),
+    ),
+  );
   protected readonly modes = (Object.keys(DIAGRAM_MODES) as DiagramMode[]).map((name) => ({
     name,
     choice: DIAGRAM_MODES[name].choice,
@@ -163,6 +179,9 @@ export class DiagramEditor {
   protected readonly style = signal<SelectionStyle | null>(null);
   // MCD : entité, association ou lien sélectionné, montré par le panneau de propriétés.
   protected readonly merise = signal<MeriseSelection | null>(null);
+  // Noms d'attribut que la forme sélectionnée ne peut pas prendre : ceux des autres formes
+  // du dessin et ceux des éléments du modèle hors de la vue.
+  protected readonly takenAttributes = signal<{ name: string; owner: string }[]>([]);
   private readonly panel = viewChild(MerisePanel);
   // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
   protected readonly isPanning = signal(false);
@@ -190,6 +209,13 @@ export class DiagramEditor {
       this.refresh();
     });
     inject(DestroyRef).onDestroy(() => this.graph?.destroy());
+    // Le modèle change pendant qu'on dessine : ses nouveaux identifiants restent réservés.
+    effect(() => {
+      const ids = this.reservedIds();
+      if (this.graph) {
+        reserveIds(this.graph, ids);
+      }
+    });
   }
 
   private open(container: HTMLElement): Graph {
@@ -232,6 +258,7 @@ export class DiagramEditor {
     // Une forme déposée sur un conteneur y entre.
     graph.setDropEnabled(true);
     graph.setGridSize(GRID);
+    reserveIds(graph, this.reservedIds());
     drawDiagram(graph, this.diagram());
     this.center(graph);
     this.watch(graph, container);
@@ -316,6 +343,7 @@ export class DiagramEditor {
     this.canRedo.set(this.history.canRedo());
     this.style.set(this.graph ? selectionStyle(this.graph) : null);
     this.merise.set(this.graph ? meriseSelection(this.graph) : null);
+    this.takenAttributes.set(this.graph ? this.attributesTaken(this.graph) : []);
     this.isEmpty.set((this.graph?.getDefaultParent().getChildren().length ?? 0) === 0);
   }
 
@@ -324,6 +352,23 @@ export class DiagramEditor {
       setGraphMode(this.graph, mode);
       this.modeName.set(mode);
     }
+  }
+
+  private attributesTaken(graph: Graph): { name: string; owner: string }[] {
+    const elsewhere = this.attributeOwners();
+    const selected = graph.getSelectionCell()?.getId();
+    if (elsewhere === null) {
+      return [];
+    }
+    const drawn = readDiagram(graph)
+      .nodes.filter((node) => node.id !== selected)
+      .flatMap((node) =>
+        (node.attributes ?? []).map((attribute) => ({
+          name: attribute.name,
+          owner: node.text ?? '',
+        })),
+      );
+    return [...drawn, ...elsewhere].filter((entry) => entry.name !== '');
   }
 
   protected changeAttributes(attributes: DiagramAttribute[]): void {
