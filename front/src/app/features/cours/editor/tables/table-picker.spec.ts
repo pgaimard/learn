@@ -22,6 +22,22 @@ describe('TablePicker', () => {
 
   afterEach(() => host.remove());
 
+  it('se décale vers la gauche quand il dépasserait du bord droit de la fenêtre', () => {
+    // jsdom ne met rien en page : on lui donne la place du panneau et la largeur de la fenêtre.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(800);
+    host.getBoundingClientRect = () => ({ right: 850 }) as DOMRect;
+    const grid = Array.from(host.querySelectorAll('button')).find(
+      (button) => button.textContent.trim() === 'Grille à cocher',
+    );
+
+    grid?.click();
+    fixture.detectChanges();
+
+    // 850 dépasse de 58 px la limite, à 8 px du bord.
+    expect(host.style.left).toBe('-58px');
+    vi.restoreAllMocks();
+  });
+
   function fields(): HTMLInputElement[] {
     return Array.from(host.querySelectorAll('input'));
   }
