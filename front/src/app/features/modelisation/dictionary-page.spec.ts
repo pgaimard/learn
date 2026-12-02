@@ -32,6 +32,7 @@ function state(data: DataItem[], revision = 3): ProjectModelState {
       views: [],
     },
     revision,
+    alerts: [],
   };
 }
 

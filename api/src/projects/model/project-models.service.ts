@@ -12,6 +12,7 @@ import {
   DataModel,
   EMPTY_DATA_MODEL,
 } from './data-model.js';
+import { checkModel, ModelAlert } from './model-checks.js';
 import { ProjectModel } from './project-model.entity.js';
 
 const STALE =
@@ -21,6 +22,12 @@ const STALE =
 export interface ProjectModelState {
   model: DataModel;
   revision: number;
+  // Vérifications du modèle, recalculées à chaque lecture.
+  alerts: ModelAlert[];
+}
+
+function stateOf(model: DataModel, revision: number): ProjectModelState {
+  return { model, revision, alerts: checkModel(model) };
 }
 
 @Injectable()
@@ -36,8 +43,8 @@ export class ProjectModelsService {
     await this.projects.findOne(projectId);
     const stored = await this.models.findOneBy({ projectId });
     return stored
-      ? { model: completeDataModel(stored.model), revision: stored.revision }
-      : { model: EMPTY_DATA_MODEL, revision: 0 };
+      ? stateOf(completeDataModel(stored.model), stored.revision)
+      : stateOf(EMPTY_DATA_MODEL, 0);
   }
 
   // Applique les opérations au modèle lu à la révision donnée ; refusé s'il a changé depuis.
@@ -68,7 +75,7 @@ export class ProjectModelsService {
     if (written === 0) {
       throw new ConflictException(STALE);
     }
-    return { model, revision: revision + 1 };
+    return stateOf(model, revision + 1);
   }
 
   private edited(model: DataModel, operations: unknown[]): DataModel {

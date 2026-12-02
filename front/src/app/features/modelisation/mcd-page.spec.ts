@@ -1,7 +1,7 @@
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
@@ -10,7 +10,7 @@ import { DiagramEditor } from '../schemas/diagram-editor';
 import { DataModel } from './data-model';
 import { McdPage } from './mcd-page';
 import { viewDiagram } from './model-view';
-import { ProjectModelService, ProjectModelState } from './project-model.service';
+import { ModelAlert, ProjectModelService, ProjectModelState } from './project-model.service';
 import { ProjectService } from './project.service';
 
 // Un client passe des commandes ; la vue « Ventes » ne montre que le client et
@@ -41,8 +41,29 @@ const MODEL: DataModel = {
   ],
 };
 
+const ALERTS: ModelAlert[] = [
+  {
+    code: 'entity-without-identifier',
+    severity: 'error',
+    message: 'L’entité « Commande » n’a pas d’identifiant.',
+    target: { kind: 'entity', id: 'commande' },
+  },
+  {
+    code: 'link-without-cardinality',
+    severity: 'error',
+    message: 'Le lien entre « Client » et « passe » n’a pas de cardinalité.',
+    target: { kind: 'link', id: 'l1' },
+  },
+  {
+    code: 'unused-data',
+    severity: 'warning',
+    message: 'La donnée « téléphone » n’est portée par aucune entité ni association.',
+    target: { kind: 'data', id: 'libre' },
+  },
+];
+
 function state(model: DataModel = MODEL, revision = 5): ProjectModelState {
-  return { model, revision };
+  return { model, revision, alerts: ALERTS };
 }
 
 describe('McdPage', () => {
@@ -231,5 +252,61 @@ describe('McdPage', () => {
       [{ op: 'update_view', id: 'ventes', changes: { name: 'Commerce' } }],
       [{ op: 'remove_view', id: 'stock' }],
     ]);
+  });
+
+  describe('vérifications', () => {
+    function alertButton(text: string): HTMLButtonElement {
+      const found = [...element().querySelectorAll<HTMLButtonElement>('.alert')].find((button) =>
+        button.textContent.includes(text),
+      );
+      if (!found) {
+        throw new Error(`Alerte introuvable : ${text}`);
+      }
+      return found;
+    }
+
+    it('liste les alertes repliées, erreurs d’abord, et les compte', () => {
+      setup();
+
+      expect(
+        [...element().querySelectorAll('.alert .severity')].map((cell) => cell.textContent),
+      ).toEqual(['Erreur', 'Erreur', 'Avertissement']);
+      const folded = element().querySelector('details');
+      expect(folded?.open).toBe(false);
+      expect([...element().querySelectorAll('.count')].map((count) => count.textContent)).toEqual([
+        '2 erreurs',
+        '1 avertissement',
+      ]);
+    });
+
+    it('ouvre la vue qui montre le lien d’une alerte', async () => {
+      setup();
+
+      alertButton('n’a pas de cardinalité').click();
+      fixture.detectChanges();
+      const [block] = await fixture.getDeferBlocks();
+      await block.render(DeferBlockState.Complete);
+
+      const editor = fixture.debugElement.query(By.directive(DiagramEditor));
+      expect((editor.componentInstance as DiagramEditor).heading()).toBe('Ventes');
+    });
+
+    it('dit qu’un élément n’est dans aucune vue', () => {
+      setup();
+
+      alertButton('Commande').click();
+      fixture.detectChanges();
+
+      expect(element().textContent).toContain('Cet élément n’est dans aucune vue');
+    });
+
+    it('mène au dictionnaire pour une donnée', () => {
+      setup();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      alertButton('téléphone').click();
+
+      expect(navigate).toHaveBeenCalledWith(['/modelisation', '4', 'dictionnaire']);
+    });
   });
 });
