@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -20,6 +21,8 @@ import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, TableShape } from './table-commands'
 
 const GRID_ROWS = 8;
 const GRID_COLUMNS = 10;
+// Écart gardé entre le panneau et le bord de la fenêtre.
+const EDGE_MARGIN = 8;
 
 function range(count: number): number[] {
   return Array.from({ length: count }, (_unused, index) => index + 1);
@@ -75,6 +78,24 @@ export class TablePicker {
 
   constructor() {
     afterNextRender(() => this.rowsField().nativeElement.select());
+    // Le panneau change de largeur avec le genre de tableau : il se replace à chaque fois.
+    afterRenderEffect(() => {
+      this.isGrid();
+      this.keepInView();
+    });
+  }
+
+  // Ouvert sous un outil proche du bord droit, le panneau se décale vers la gauche pour
+  // rester entier dans la fenêtre (ou dans la fenêtre modale qui le contient).
+  private keepInView(): void {
+    const panel = this.host.nativeElement;
+    panel.style.left = '';
+    const frame = panel.closest('dialog')?.getBoundingClientRect();
+    const limit = (frame?.right ?? document.documentElement.clientWidth) - EDGE_MARGIN;
+    const overflow = panel.getBoundingClientRect().right - limit;
+    if (overflow > 0) {
+      panel.style.left = `${-overflow}px`;
+    }
   }
 
   protected aim(rows: number, columns: number): void {

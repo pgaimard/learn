@@ -129,10 +129,14 @@
 }
 
 /* Grille à cocher : sous la ligne et la colonne d'en-tête, des cases de même largeur,
-   remplies ou vides. Un en-tête tient toujours sur une ligne : quand la place manque, la
-   grille déborde et défile dans son enveloppe au lieu de se tasser. */
+   remplies ou vides. Le texte y est petit et les cases étroites, pour montrer beaucoup de
+   colonnes sans défilement. Un en-tête tient toujours sur une ligne : quand la place
+   manque malgré tout, la grille déborde et défile dans son enveloppe. */
 .course-content .check-grid th {
-  padding: 0.25rem 0.375rem;
+  padding: 0.125rem;
+  font-size: calc(0.625rem * var(--reading-scale));
+  /* En maigre : à cette taille, le gras se lit moins bien. */
+  font-weight: 400;
   text-align: center;
   white-space: nowrap;
 }
@@ -140,18 +144,20 @@
 /* Les colonnes de cases partent de la même largeur et se partagent la place restante. */
 .course-content .check-grid th:not(:first-child),
 .course-content .check-grid td {
-  width: 2rem;
-  min-width: 2rem;
+  width: 0.75rem;
+  min-width: 0.75rem;
 }
 
 /* La colonne des noms de ligne se limite à son texte. */
 .course-content .check-grid th:first-child {
   width: 1%;
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
   text-align: left;
 }
 
 .course-content .check-grid td {
-  height: 1.75rem;
+  height: 1.125rem;
   padding: 0;
 }
 
