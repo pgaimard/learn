@@ -59,6 +59,7 @@
           <thead>
             <tr>
               <th scope="col">Nom</th>
+              <th scope="col">Portée par</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
@@ -66,6 +67,7 @@
             @for (item of pending(); track item.id) {
               <tr>
                 <th scope="row" class="pending-name">{{ item.name }}</th>
+                <td class="owner">{{ owners().get(item.id) }}</td>
                 <td class="actions">
                   <button
                     type="button"
@@ -142,6 +144,7 @@
                 }
               </button>
             </th>
+            <th scope="col">Portée par</th>
             <th scope="col">Obligatoire</th>
             <th scope="col">Calculée</th>
             <th scope="col">Description</th>
@@ -153,6 +156,7 @@
             <tr>
               <th scope="row">{{ item.name }}</th>
               <td class="type">{{ describeType(item) }}</td>
+              <td class="owner">{{ owners().get(item.id) }}</td>
               <td>{{ item.required ? 'Oui' : '' }}</td>
               <td [title]="item.formula ?? ''">{{ item.computed ? 'Oui' : '' }}</td>
               <td class="description">
@@ -184,7 +188,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="6" class="empty">Aucune donnée ne correspond.</td>
+              <td colspan="7" class="empty">Aucune donnée ne correspond.</td>
             </tr>
           }
         </tbody>

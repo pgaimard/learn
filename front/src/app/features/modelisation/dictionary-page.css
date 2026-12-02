@@ -58,6 +58,8 @@ thead th {
 }
 
 tbody th {
+  /* Assez large pour qu'un nom courant tienne sur une ligne. */
+  min-width: 11rem;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -85,8 +87,12 @@ tbody th {
   white-space: nowrap;
 }
 
+.owner {
+  white-space: nowrap;
+}
+
 .description {
-  width: 45%;
+  width: 38%;
   white-space: pre-line;
 }
 

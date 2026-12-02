@@ -20,6 +20,7 @@ import {
   DATA_TYPES,
   DataItem,
   DataItemInput,
+  DataModel,
   DataType,
   describeType,
   isQualified,
@@ -60,6 +61,22 @@ function changesBetween(item: DataItem, input: DataItemInput): DataChanges {
   return changes;
 }
 
+// Élément du MCD qui porte chaque donnée : « Client (entité) ».
+function ownersOf(model: DataModel): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const entity of model.entities) {
+    for (const attribute of entity.attributes) {
+      owners.set(attribute.data, `${entity.name} (entité)`);
+    }
+  }
+  for (const association of model.associations) {
+    for (const data of association.attributes) {
+      owners.set(data, `${association.name} (association)`);
+    }
+  }
+  return owners;
+}
+
 // Dictionnaire de données d'un projet : un tableau qui se trie, se filtre et se cherche.
 // Chaque modification est enregistrée aussitôt, par opération.
 @Component({
@@ -80,6 +97,8 @@ export class DictionaryPage {
 
   protected readonly project = signal<Project | null>(null);
   protected readonly data = signal<DataItem[]>([]);
+  // Entité ou association qui porte chaque donnée, par identifiant de donnée.
+  protected readonly owners = signal(new Map<string, string>());
   private revision = 0;
   protected readonly isLoading = signal(true);
   protected readonly pageErrors = signal<string[]>([]);
@@ -161,7 +180,9 @@ export class DictionaryPage {
   protected async remove(item: DataItem): Promise<void> {
     const confirmed = await this.dialog.confirmDeletion(
       'Supprimer la donnée',
-      `La donnée « ${item.name} » sera retirée du dictionnaire.`,
+      this.owners().has(item.id)
+        ? `La donnée « ${item.name} » sera retirée du dictionnaire, et de « ${this.owners().get(item.id)} » qui la porte.`
+        : `La donnée « ${item.name} » sera retirée du dictionnaire.`,
     );
     if (confirmed) {
       this.apply(
@@ -180,6 +201,7 @@ export class DictionaryPage {
       next: ({ model, revision }) => {
         this.isSaving.set(false);
         this.data.set(model.data);
+        this.owners.set(ownersOf(model));
         this.revision = revision;
         then.next();
       },
@@ -201,6 +223,7 @@ export class DictionaryPage {
     this.modelService.get(projectId).subscribe({
       next: ({ model, revision }) => {
         this.data.set(model.data);
+        this.owners.set(ownersOf(model));
         this.revision = revision;
         this.isLoading.set(false);
       },
