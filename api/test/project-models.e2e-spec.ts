@@ -171,6 +171,41 @@ describe('Modèle de données d’un projet', () => {
     ]);
   });
 
+  it('rend le MLD dérivé du MCD', async () => {
+    const response = await client('get', '/api/projects/1/model/logical');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      tables: [
+        {
+          id: 'entity-1',
+          name: 'Article',
+          origin: 'entity',
+          columns: [
+            {
+              id: 'data-2',
+              name: 'quantité',
+              data: 'data-2',
+              primary: false,
+              required: false,
+            },
+          ],
+          foreignKeys: [],
+        },
+      ],
+    });
+  });
+
+  it('refuse le MLD sans session, et répond 404 pour un projet inconnu', async () => {
+    const anonymous = await request(app.getHttpServer()).get(
+      '/api/projects/1/model/logical',
+    );
+    const unknown = await client('get', '/api/projects/99/model/logical');
+
+    expect(anonymous.status).toBe(401);
+    expect(unknown.status).toBe(404);
+  });
+
   it('supprime le modèle avec le projet', async () => {
     await client('delete', '/api/projects/1');
 

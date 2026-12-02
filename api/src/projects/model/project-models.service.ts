@@ -12,6 +12,7 @@ import {
   DataModel,
   EMPTY_DATA_MODEL,
 } from './data-model.js';
+import { deriveLogicalModel, LogicalModel } from './logical-model.js';
 import { checkModel, ModelAlert } from './model-checks.js';
 import { ProjectModel } from './project-model.entity.js';
 
@@ -45,6 +46,12 @@ export class ProjectModelsService {
     return stored
       ? stateOf(completeDataModel(stored.model), stored.revision)
       : stateOf(EMPTY_DATA_MODEL, 0);
+  }
+
+  // MLD du projet, dérivé de son MCD à chaque lecture.
+  async findLogical(projectId: number): Promise<LogicalModel> {
+    const { model } = await this.find(projectId);
+    return deriveLogicalModel(model);
   }
 
   // Applique les opérations au modèle lu à la révision donnée ; refusé s'il a changé depuis.

@@ -10,6 +10,7 @@ import {
   ModelLink,
   ModelView,
 } from './data-model';
+import { LogicalModel } from './logical-model';
 
 // Modèle d'un projet et sa révision ; 0 tant que rien n'a été enregistré.
 // Vérification du modèle : ce que le format permet mais qui ne tient pas comme MCD.
@@ -57,6 +58,11 @@ export class ProjectModelService {
 
   get(projectId: number): Observable<ProjectModelState> {
     return this.http.get<ProjectModelState>(`/api/projects/${projectId}/model`);
+  }
+
+  // MLD du projet, dérivé de son MCD par l'API.
+  getLogical(projectId: number): Observable<LogicalModel> {
+    return this.http.get<LogicalModel>(`/api/projects/${projectId}/model/logical`);
   }
 
   // Applique les opérations au modèle lu à cette révision ; refusé s'il a changé depuis.
