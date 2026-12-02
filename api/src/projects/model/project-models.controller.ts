@@ -8,6 +8,7 @@ import {
   Patch,
 } from '@nestjs/common';
 import { EditProjectModelDto } from './edit-project-model.dto.js';
+import { LogicalModel } from './logical-model.js';
 import {
   ProjectModelsService,
   ProjectModelState,
@@ -27,6 +28,13 @@ export class ProjectModelsController {
     @Param('projectId', parseProjectId) projectId: number,
   ): Promise<ProjectModelState> {
     return this.modelsService.find(projectId);
+  }
+
+  @Get('logical')
+  findLogical(
+    @Param('projectId', parseProjectId) projectId: number,
+  ): Promise<LogicalModel> {
+    return this.modelsService.findLogical(projectId);
   }
 
   @Patch()

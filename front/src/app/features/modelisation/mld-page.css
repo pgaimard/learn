@@ -1,0 +1,35 @@
+.legend {
+  margin: 0 0 0.75rem;
+}
+
+.relations {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.relations li {
+  padding: 0.625rem 0.875rem;
+}
+
+.relations li + li {
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.relation {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.primary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reference {
+  margin: 0.1875rem 0 0 1rem;
+  font-size: 0.75rem;
+}

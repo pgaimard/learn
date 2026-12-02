@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { unsavedChangesGuard } from '../cours/unsaved-changes.guard';
 import { DictionaryPage } from './dictionary-page';
 import { McdPage } from './mcd-page';
+import { MldPage } from './mld-page';
 import { NoteEditPage } from './note-edit-page';
 import { NoteReadPage } from './note-read-page';
 import { ProjectListPage } from './project-list-page';
@@ -12,6 +13,7 @@ export const modelisationRoutes: Routes = [
   { path: ':projectId', component: ProjectPage },
   { path: ':projectId/dictionnaire', component: DictionaryPage },
   { path: ':projectId/mcd', component: McdPage },
+  { path: ':projectId/mld', component: MldPage },
   { path: ':projectId/documents/:noteId', component: NoteReadPage },
   {
     path: ':projectId/documents/:noteId/edition',

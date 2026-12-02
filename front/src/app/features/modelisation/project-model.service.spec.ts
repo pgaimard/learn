@@ -23,6 +23,12 @@ describe('ProjectModelService', () => {
     expect(http.expectOne('/api/projects/4/model').request.method).toBe('GET');
   });
 
+  it('lit le MLD d’un projet', () => {
+    service.getLogical(4).subscribe();
+
+    expect(http.expectOne('/api/projects/4/model/logical').request.method).toBe('GET');
+  });
+
   it('envoie les opérations avec la révision lue', () => {
     service.edit(4, 3, [{ op: 'remove_data', id: 'data-1' }]).subscribe();
 
