@@ -243,3 +243,48 @@ describe('editDataModel, MCD', () => {
     );
   });
 });
+
+describe('disposition du MLD', () => {
+  const LAYOUT = {
+    nodes: [{ id: 'client', x: 40, y: 40, width: 160, height: 90 }],
+    links: [{ id: 'l1', points: [{ x: 10, y: 20 }] }],
+  };
+
+  it('enregistre la disposition d’un bloc', () => {
+    const edited = editDataModel(MODEL, [
+      { op: 'set_logical_layout', layout: LAYOUT },
+    ]);
+
+    expect(edited.logical).toEqual(LAYOUT);
+    expect(MODEL.logical).toBeUndefined();
+  });
+
+  it('refuse une place pour un élément absent du modèle, ou une disposition mal formée', () => {
+    expect(
+      errorsWith({
+        logical: {
+          nodes: [{ id: 'absent', x: 0, y: 0, width: 10, height: 10 }],
+          links: [],
+        },
+      }),
+    ).toEqual([
+      'La disposition du MLD place un élément absent du modèle : « absent ».',
+    ]);
+    expect(() =>
+      editDataModel(MODEL, [{ op: 'set_logical_layout', layout: [] }]),
+    ).toThrow('Opération 1 : « layout » doit décrire la disposition du MLD.');
+    expect(() =>
+      editDataModel(MODEL, [
+        { op: 'set_logical_layout', layout: { nodes: [] } },
+      ]),
+    ).toThrow('Propriété manquante sur la disposition du MLD : « links ».');
+  });
+
+  it('oublie la place d’une table dont l’entité est retirée', () => {
+    const edited = editDataModel({ ...MODEL, logical: LAYOUT }, [
+      { op: 'remove_entity', id: 'client' },
+    ]);
+
+    expect(edited.logical).toEqual({ nodes: [], links: [] });
+  });
+});

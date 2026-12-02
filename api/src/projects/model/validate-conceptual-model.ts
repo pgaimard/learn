@@ -99,6 +99,10 @@ const VIEW_FIELDS: Fields = {
   nodes: { check: isListUpTo(2 * MAX_MODEL_ELEMENTS), required: true },
   links: { check: isListUpTo(MAX_MODEL_LINKS), required: true },
 };
+const LOGICAL_FIELDS: Fields = {
+  nodes: { check: isListUpTo(2 * MAX_MODEL_ELEMENTS), required: true },
+  links: { check: isListUpTo(MAX_MODEL_LINKS), required: true },
+};
 const VIEW_NODE_FIELDS: Fields = {
   id: { check: isId, required: true },
   x: { check: isCoordinate, required: true },
@@ -149,6 +153,9 @@ class ConceptualValidator {
     }
     for (const view of lists.views) {
       this.checkView(view);
+    }
+    if (model['logical'] !== undefined) {
+      this.checkLogical(model['logical']);
     }
   }
 
@@ -264,6 +271,19 @@ class ConceptualValidator {
       return;
     }
     this.claim(view['id'] as string);
+    this.checkLayout(view, label);
+  }
+
+  // Disposition du diagramme du MLD : mêmes règles que pour une vue.
+  private checkLogical(value: unknown): void {
+    const label = 'la disposition du MLD';
+    const layout = this.fields(value, LOGICAL_FIELDS, label);
+    if (layout) {
+      this.checkLayout(layout, label);
+    }
+  }
+
+  private checkLayout(view: Element, label: string): void {
     this.checkPlaced(
       view['nodes'] as unknown[],
       VIEW_NODE_FIELDS,

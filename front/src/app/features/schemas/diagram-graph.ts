@@ -2,8 +2,10 @@ import {
   AbstractCanvas2D,
   Cell,
   CylinderShape,
+  EventObject,
   Graph,
   GraphPluginConstructor,
+  InternalEvent,
   Point,
   Rectangle,
   RectangleShape,
@@ -240,7 +242,32 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   // la main ne correspondent plus à sa place.
   graph.resetEdgesOnMove = true;
   graph.resetEdgesOnResize = true;
+  graph.addListener(InternalEvent.CELLS_MOVED, (_sender: unknown, event: EventObject) =>
+    moveLoops(
+      graph,
+      event.getProperty('cells') as Cell[],
+      event.getProperty('dx') as number,
+      event.getProperty('dy') as number,
+    ),
+  );
   return graph;
+}
+
+// Un lien qui part d'une forme et y revient la suit quand elle se déplace : la
+// bibliothèque laisserait ses coudes sur place.
+function moveLoops(graph: Graph, cells: Cell[], dx: number, dy: number): void {
+  const loops = new Set(
+    cells.flatMap((cell) =>
+      cell.edges.filter((edge) => edge.source === cell && edge.target === cell),
+    ),
+  );
+  for (const edge of loops) {
+    const geometry = edge.getGeometry()?.clone();
+    if (geometry?.points?.length) {
+      geometry.points = geometry.points.map((point) => new Point(point.x + dx, point.y + dy));
+      graph.getDataModel().setGeometry(edge, geometry);
+    }
+  }
 }
 
 function absolutePosition(cell: Cell | null): DiagramPoint {

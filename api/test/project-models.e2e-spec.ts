@@ -196,6 +196,27 @@ describe('Modèle de données d’un projet', () => {
     });
   });
 
+  it('enregistre la disposition du diagramme du MLD, et refuse une table inconnue', async () => {
+    const layout = {
+      nodes: [{ id: 'entity-1', x: 40, y: 40, width: 160, height: 70 }],
+      links: [],
+    };
+    const saved = await edit(3, [{ op: 'set_logical_layout', layout }]);
+    const refused = await edit(4, [
+      {
+        op: 'set_logical_layout',
+        layout: { nodes: [{ ...layout.nodes[0], id: 'absente' }], links: [] },
+      },
+    ]);
+
+    expect(saved.status).toBe(200);
+    expect((saved.body as ProjectModelState).model.logical).toEqual(layout);
+    expect(refused.status).toBe(400);
+    expect((refused.body as ErrorResponse).messages.join(' ')).toContain(
+      'La disposition du MLD place un élément absent du modèle : « absente ».',
+    );
+  });
+
   it('refuse le MLD sans session, et répond 404 pour un projet inconnu', async () => {
     const anonymous = await request(app.getHttpServer()).get(
       '/api/projects/1/model/logical',

@@ -1,10 +1,16 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DebugElement } from '@angular/core';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ApiError } from '../../core/http/api-error';
+import { Diagram } from '../schemas/diagram';
+import { DiagramEditor } from '../schemas/diagram-editor';
+import { DataModel } from './data-model';
+import { logicalDiagram } from './logical-diagram';
 import { LogicalModel } from './logical-model';
 import { MldPage } from './mld-page';
-import { ProjectModelService } from './project-model.service';
+import { ProjectModelService, ProjectModelState } from './project-model.service';
 import { ProjectService } from './project.service';
 
 const MODEL: LogicalModel = {
@@ -31,9 +37,31 @@ const MODEL: LogicalModel = {
   ],
 };
 
+const DATA_MODEL: DataModel = {
+  version: 1,
+  data: [{ id: 'd1', name: 'numéro', type: 'integer' }],
+  entities: [],
+  associations: [],
+  links: [],
+  views: [],
+};
+
+function state(model: DataModel, revision: number): ProjectModelState {
+  return { model, revision, alerts: [] };
+}
+
 describe('MldPage', () => {
   let fixture: ComponentFixture<MldPage>;
-  const service = { getLogical: vi.fn<ProjectModelService['getLogical']>() };
+  const service = {
+    get: vi.fn<ProjectModelService['get']>(),
+    getLogical: vi.fn<ProjectModelService['getLogical']>(),
+    edit: vi.fn<ProjectModelService['edit']>(),
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    service.get.mockReturnValue(of(state(DATA_MODEL, 5)));
+  });
 
   function setup(): void {
     TestBed.configureTestingModule({
@@ -86,5 +114,82 @@ describe('MldPage', () => {
       'Ce projet n’existe pas.',
     );
     expect(element().textContent).not.toContain('aucune table');
+  });
+
+  describe('diagramme relationnel', () => {
+    // L'éditeur est chargé à la demande : le test rend lui-même son bloc différé.
+    async function openEditor(): Promise<DebugElement> {
+      service.getLogical.mockReturnValue(of(MODEL));
+      setup();
+      element()
+        .querySelector<HTMLButtonElement>('[aria-label="Ouvrir le diagramme relationnel"]')
+        ?.click();
+      fixture.detectChanges();
+      const [block] = await fixture.getDeferBlocks();
+      await block.render(DeferBlockState.Complete);
+      return fixture.debugElement.query(By.directive(DiagramEditor));
+    }
+
+    function moved(): Diagram {
+      const diagram = structuredClone(logicalDiagram(MODEL, undefined, DATA_MODEL.data));
+      diagram.nodes[0].x = 400;
+      return diagram;
+    }
+
+    it('ouvre le diagramme des tables dans l’éditeur verrouillé', async () => {
+      const editor = (await openEditor()).componentInstance as DiagramEditor;
+
+      expect(editor.locked()).toBe(true);
+      expect(editor.diagram().nodes.map((node) => node.text)).toEqual(['Client', 'Commande']);
+      expect(editor.diagram().nodes[0].attributes?.[0].name).toBe('numéro : Entier');
+    });
+
+    it('enregistre la disposition à la fermeture, sur la révision lue', async () => {
+      const diagram = moved();
+      service.edit.mockReturnValue(of(state(DATA_MODEL, 6)));
+
+      (await openEditor()).triggerEventHandler('closed', diagram);
+
+      expect(service.edit).toHaveBeenCalledWith(4, 5, [
+        {
+          op: 'set_logical_layout',
+          layout: {
+            nodes: diagram.nodes.map(({ id, x, y, width, height }) => ({
+              id,
+              x,
+              y,
+              width,
+              height,
+            })),
+            links: [],
+          },
+        },
+      ]);
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.directive(DiagramEditor))).toBeNull();
+    });
+
+    it('n’enregistre rien quand rien n’a bougé', async () => {
+      const editor = await openEditor();
+
+      editor.triggerEventHandler('closed', logicalDiagram(MODEL, undefined, DATA_MODEL.data));
+
+      expect(service.edit).not.toHaveBeenCalled();
+    });
+
+    it('montre dans l’éditeur le refus d’un enregistrement', async () => {
+      service.edit.mockReturnValue(throwError(() => new ApiError(409, ['Le modèle a changé.'])));
+      const editor = await openEditor();
+
+      vi.useFakeTimers();
+      editor.triggerEventHandler('changed', moved());
+      vi.advanceTimersByTime(800);
+      vi.useRealTimers();
+      fixture.detectChanges();
+
+      expect((editor.componentInstance as DiagramEditor).status()).toBe(
+        'Enregistrement impossible : Le modèle a changé.',
+      );
+    });
   });
 });

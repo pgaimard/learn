@@ -119,13 +119,19 @@ function update(
   (model[kind.list] as unknown[])[index] = result;
 }
 
-// Retire des vues les places et les tracés qui désignent ces éléments.
+// Retire des vues et du diagramme du MLD les places et les tracés qui désignent ces éléments.
 function unplace(model: DataModel, ids: Set<string>): void {
   model.views = model.views.map((view) => ({
     ...view,
     nodes: view.nodes.filter((node) => !ids.has(node.id)),
     links: view.links.filter((link) => !ids.has(link.id)),
   }));
+  if (model.logical) {
+    model.logical = {
+      nodes: model.logical.nodes.filter((node) => !ids.has(node.id)),
+      links: model.logical.links.filter((link) => !ids.has(link.id)),
+    };
+  }
 }
 
 // Une entité ou une association retirée emporte ses liens ; tout ce qui disparaît du

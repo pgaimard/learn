@@ -73,7 +73,7 @@ class DataModelValidator {
       value['version'] !== DATA_MODEL_VERSION ||
       lists.some((list) => !Array.isArray(value[list])) ||
       Object.keys(value).some(
-        (key) => key !== 'version' && !lists.includes(key),
+        (key) => key !== 'version' && key !== 'logical' && !lists.includes(key),
       )
     ) {
       this.errors.add('Le modèle de données est mal formé.');
