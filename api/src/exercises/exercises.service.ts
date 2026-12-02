@@ -63,6 +63,25 @@ export class ExercisesService {
     return { draft, attempts };
   }
 
+  // Réponse à retenir pour chaque exercice et chaque QCM du cours : la dernière validée,
+  // à défaut le brouillon en cours. Sert à l'export des réponses.
+  async answers(courseId: number): Promise<ExerciseAttempt[]> {
+    if (!(await this.courses.existsBy({ id: courseId }))) {
+      throw new NotFoundException('Ce cours n’existe pas.');
+    }
+    return (
+      this.attempts
+        .createQueryBuilder('attempt')
+        .distinctOn(['attempt.exerciseKey'])
+        .where('attempt.courseId = :courseId', { courseId })
+        .orderBy('attempt.exerciseKey')
+        // Une tentative validée passe avant le brouillon, la plus récente d'abord.
+        .addOrderBy('attempt.submittedAt', 'DESC', 'NULLS LAST')
+        .addOrderBy('attempt.id', 'DESC')
+        .getMany()
+    );
+  }
+
   async findById(id: number): Promise<ExerciseAttempt> {
     const attempt = await this.attempts.findOneBy({ id });
     if (!attempt) {
@@ -141,7 +160,8 @@ export class ExercisesService {
     return this.attempts.save(attempt);
   }
 
-  // Le QCM validé remplace son brouillon : seul son score est gardé.
+  // Le QCM validé remplace son brouillon : son score est gardé, avec ses cases cochées
+  // quand elles sont données.
   private async submitQuiz(
     courseId: number,
     key: string,
@@ -158,7 +178,10 @@ export class ExercisesService {
       (await this.findDraft(courseId, key)) ??
       this.attempts.create({ courseId, exerciseKey: key });
     attempt.kind = 'quiz';
-    attempt.answer = null;
+    attempt.answer =
+      input.checked === undefined
+        ? null
+        : { checked: checkBoxes(input.checked) };
     attempt.score = score;
     attempt.maxScore = maxScore;
     attempt.submittedAt = new Date();

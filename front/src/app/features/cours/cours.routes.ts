@@ -17,6 +17,11 @@ export const coursRoutes: Routes = [
     component: SheetEditPage,
     canDeactivate: [unsavedChangesGuard],
   },
+  {
+    path: ':id/exercices/export',
+    loadComponent: () =>
+      import('./exercise/exercise-export-page').then((module) => module.ExerciseExportPage),
+  },
   // Les exercices du cours s'éditent comme sa fiche : un document à part.
   {
     path: ':id/exercices/edition',

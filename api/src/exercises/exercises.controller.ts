@@ -33,6 +33,11 @@ const parseAttemptId = new ParseIntPipe({
 export class ExercisesController {
   constructor(private readonly exercisesService: ExercisesService) {}
 
+  @Get('courses/:id/exercise-answers')
+  answers(@Param('id', parseCourseId) id: number): Promise<ExerciseAttempt[]> {
+    return this.exercisesService.answers(id);
+  }
+
   @Get('courses/:id/exercises/:key')
   progress(
     @Param('id', parseCourseId) id: number,

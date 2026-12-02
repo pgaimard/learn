@@ -339,14 +339,14 @@ export class CourseReadPage {
     );
   }
 
-  // Garde le score du QCM qui vient d'être validé ; ses réponses en cours n'ont plus lieu
-  // d'être. Un échec ne gêne pas la lecture.
+  // Garde le score du QCM qui vient d'être validé, avec ses cases cochées ; le brouillon
+  // n'a plus lieu d'être. Un échec ne gêne pas la lecture.
   protected recordQuiz(courseId: number, quiz: CheckedQuiz): void {
     clearTimeout(this.quizTimers.get(quiz.key));
     this.quizTimers.delete(quiz.key);
     this.contentView()?.setQuizStatus(quiz.key, '');
     this.attemptsService
-      .submitQuiz(courseId, quiz.key, quiz.right, quiz.total)
+      .submitQuiz(courseId, quiz.key, quiz, quiz.checked)
       .subscribe({ error: () => undefined });
   }
 

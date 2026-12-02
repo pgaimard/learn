@@ -14,16 +14,28 @@ export interface AttemptSummary {
   submittedAt: string;
 }
 
-// Cases cochées d'un QCM en cours : une liste par question, un booléen par choix.
+// Cases cochées d'un QCM : une liste par question, un booléen par choix.
 export interface QuizAnswers {
   checked: boolean[][];
 }
 
 export interface Attempt extends Omit<AttemptSummary, 'submittedAt'> {
-  // Réponse rédigée d'un exercice, ou cases cochées d'un QCM en brouillon.
+  // Réponse rédigée d'un exercice, ou cases cochées d'un QCM ; null pour un QCM validé
+  // avant que ses cases ne soient gardées.
   answer: ContentNode | QuizAnswers | null;
   // null : c'est le brouillon en cours.
   submittedAt: string | null;
+}
+
+// Réponse retenue pour un exercice ou un QCM, désigné par sa clé.
+export interface ExerciseAnswer extends Attempt {
+  exerciseKey: string;
+}
+
+// Bonnes réponses d'un QCM validé, sur son nombre de questions.
+export interface QuizResult {
+  right: number;
+  total: number;
 }
 
 export interface ExerciseProgress {
@@ -60,12 +72,25 @@ export class ExerciseAttemptsService {
     });
   }
 
-  submitQuiz(courseId: number, key: string, score: number, maxScore: number): Observable<Attempt> {
+  // Le score du QCM validé, avec ses cases cochées : elles serviront à l'export.
+  submitQuiz(
+    courseId: number,
+    key: string,
+    score: QuizResult,
+    checked: boolean[][],
+  ): Observable<Attempt> {
     return this.http.post<Attempt>(`${this.path(courseId, key)}/attempts`, {
       kind: 'quiz',
-      score,
-      maxScore,
+      score: score.right,
+      maxScore: score.total,
+      checked,
     });
+  }
+
+  // Réponse à retenir pour chaque exercice et chaque QCM du cours : la dernière validée,
+  // à défaut le brouillon en cours.
+  answers(courseId: number): Observable<ExerciseAnswer[]> {
+    return this.http.get<ExerciseAnswer[]>(`/api/courses/${courseId}/exercise-answers`);
   }
 
   find(id: number): Observable<Attempt> {

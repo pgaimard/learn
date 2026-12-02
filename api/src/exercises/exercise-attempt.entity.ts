@@ -9,7 +9,7 @@ import { ContentNode } from '../courses/content/content-node.js';
 
 export type AttemptKind = 'exercise' | 'quiz';
 
-// Cases cochées d'un QCM en cours : une liste par question, un booléen par choix.
+// Cases cochées d'un QCM : une liste par question, un booléen par choix.
 export interface QuizAnswers {
   checked: boolean[][];
 }
@@ -38,8 +38,8 @@ export class ExerciseAttempt {
   @Column({ type: 'text' })
   kind!: AttemptKind;
 
-  // Réponse rédigée d'un exercice. Pour un QCM : ses cases cochées tant qu'il est en
-  // brouillon, rien une fois validé (seul son score est gardé).
+  // Réponse rédigée d'un exercice. Pour un QCM : ses cases cochées ; rien pour un QCM
+  // validé avant que ses cases ne soient gardées.
   @Column({ type: 'jsonb', nullable: true })
   answer!: ContentNode | QuizAnswers | null;
 

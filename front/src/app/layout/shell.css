@@ -197,3 +197,17 @@ a.account-item {
     order: 1;
   }
 }
+
+/* À l'impression, il ne reste que la page : ni en-tête, ni navigation. */
+@media print {
+  .skip-link,
+  .header {
+    display: none;
+  }
+
+  .content {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}

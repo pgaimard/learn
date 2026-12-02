@@ -42,11 +42,17 @@ describe('ExerciseAttemptsService', () => {
     expect(request.body).toEqual({ kind: 'exercise', answer: ANSWER });
   });
 
-  it('enregistre le score d’un QCM', () => {
-    service.submitQuiz(7, 'qcm-1', 6, 8).subscribe();
+  it('enregistre le score d’un QCM, avec ses cases cochées', () => {
+    service.submitQuiz(7, 'qcm-1', { right: 6, total: 8 }, [[true]]).subscribe();
 
     const request = http.expectOne('/api/courses/7/exercises/qcm-1/attempts').request;
-    expect(request.body).toEqual({ kind: 'quiz', score: 6, maxScore: 8 });
+    expect(request.body).toEqual({ kind: 'quiz', score: 6, maxScore: 8, checked: [[true]] });
+  });
+
+  it('lit la réponse à exporter pour chaque exercice du cours', () => {
+    service.answers(7).subscribe();
+
+    expect(http.expectOne('/api/courses/7/exercise-answers').request.method).toBe('GET');
   });
 
   it('garde les cases cochées d’un QCM en cours, ou les abandonne', () => {
