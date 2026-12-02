@@ -1,0 +1,93 @@
+<div class="controls">
+  @if (course(); as course) {
+    <nav class="breadcrumb" aria-label="Fil d’Ariane">
+      <a routerLink="/">Mes UE</a>
+      <span aria-hidden="true">/</span>
+      <a [routerLink]="['/ue', code()]">{{ code() }}</a>
+      <span aria-hidden="true">/</span>
+      <a [routerLink]="['/ue', code(), 'cours', course.id]" [queryParams]="{ vue: 'exercices' }">{{
+        course.title
+      }}</a>
+      <span aria-hidden="true">/</span>
+      <span>Exporter mes réponses</span>
+    </nav>
+  }
+
+  <div class="page-header">
+    <h1>Exporter mes réponses</h1>
+    <button
+      type="button"
+      class="button button-primary"
+      [disabled]="printed().length === 0"
+      (click)="print()"
+    >
+      <app-icon name="download" />Imprimer ou enregistrer en PDF
+    </button>
+  </div>
+
+  <div role="alert">
+    @for (error of errors(); track error) {
+      <p class="form-error">{{ error }}</p>
+    }
+  </div>
+
+  @if (isLoading()) {
+    <p>Chargement…</p>
+  } @else if (errors().length === 0) {
+    @if (items().length === 0) {
+      <p class="empty">
+        Aucune réponse à exporter : vous n’avez encore répondu à aucun exercice ni validé aucun QCM
+        de ce cours.
+      </p>
+    } @else {
+      <p class="meta">
+        Le document reprend votre dernière réponse validée à chaque exercice, à défaut votre
+        brouillon, et les cases cochées de vos QCM. Ni les énoncés des exercices ni les corrigés n’y
+        figurent. Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ».
+      </p>
+      <fieldset class="choice">
+        <legend>Réponses à exporter</legend>
+        @for (item of items(); track item.key) {
+          <label>
+            <input
+              type="checkbox"
+              [checked]="!excluded().has(item.key)"
+              (change)="toggle(item.key)"
+            />
+            {{ item.title }}
+            @if (item.submittedAt === null) {
+              <span class="meta">(brouillon)</span>
+            }
+          </label>
+        }
+      </fieldset>
+    }
+  }
+</div>
+
+@if (course(); as course) {
+  @if (printed().length > 0) {
+    <article class="sheet" aria-label="Aperçu du document">
+      <header class="sheet-header">
+        <p class="sheet-ue">{{ course.ue.code }} – {{ course.ue.title }}</p>
+        <h1>{{ course.title }}</h1>
+        <p class="sheet-meta">Réponses aux exercices · {{ today | date: 'dd/MM/yyyy' }}</p>
+      </header>
+      @for (item of printed(); track item.key) {
+        <section class="answer">
+          <h2>
+            {{ item.title }}
+            @if (item.submittedAt === null) {
+              <span class="draft">brouillon</span>
+            }
+          </h2>
+          <app-course-content
+            [content]="item.document"
+            [quizDrafts]="item.checked"
+            [label]="'Réponse : ' + item.title"
+          />
+        </section>
+      }
+    </article>
+  }
+}

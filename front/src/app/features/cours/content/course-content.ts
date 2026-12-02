@@ -15,7 +15,7 @@ import { Editor } from '@tiptap/core';
 import { ImageViewerService, ViewerAction } from '../../../core/ui/image-viewer.service';
 import { SlideshowViewerService, ViewedSlideshow } from '../../../core/ui/slideshow-viewer.service';
 import { OpenedExercise, openedExercise } from '../exercise/exercise';
-import { applyChecked, QuizScore } from '../quiz/quiz-answers';
+import { applyChecked, QuizScore, readChecked } from '../quiz/quiz-answers';
 import { MAX_SLIDES, selectSlideText, slideshowAtSelection } from '../slideshow/slideshow';
 import { setBookmarkBlock } from '../bookmark/bookmark-mark';
 import { ContentNode } from './content-node';
@@ -59,6 +59,8 @@ export interface EditedDiagram {
 // QCM validé en lecture : sa clé dans le cours et son score.
 export interface CheckedQuiz extends QuizScore {
   key: string;
+  // Cases cochées au moment de la validation.
+  checked: boolean[][];
 }
 
 @Component({
@@ -249,8 +251,9 @@ export class CourseContent {
   protected onQuizChecked(event: Event): void {
     const key = this.quizKey(event.target);
     const score = event instanceof CustomEvent ? (event.detail as QuizScore) : null;
-    if (key && score) {
-      this.quizChecked.emit({ key, ...score });
+    const quiz = this.quizElement(key ?? '');
+    if (key && score && quiz) {
+      this.quizChecked.emit({ key, ...score, checked: readChecked(quiz) });
     }
   }
 

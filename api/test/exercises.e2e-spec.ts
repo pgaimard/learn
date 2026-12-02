@@ -229,6 +229,64 @@ describe('Réponses aux exercices', () => {
     expect((await client('put', path).send({})).status).toBe(400);
   });
 
+  it('garde les cases cochées d’un QCM validé, et les refuse mal formées', async () => {
+    const validated = await client('post', `${base}/qcm-3/attempts`).send({
+      kind: 'quiz',
+      score: 1,
+      maxScore: 2,
+      checked: [[true, false], [false]],
+    });
+    const refused = await client('post', `${base}/qcm-3/attempts`).send({
+      kind: 'quiz',
+      score: 1,
+      maxScore: 2,
+      checked: [['oui']],
+    });
+
+    expect(validated.status).toBe(201);
+    expect((validated.body as ExerciseAttempt).answer).toEqual({
+      checked: [[true, false], [false]],
+    });
+    expect(refused.status).toBe(400);
+  });
+
+  it('rend, pour l’export, la dernière réponse validée de chaque exercice, à défaut son brouillon', async () => {
+    await client('put', `${base}/exercice-9/draft`).send({
+      answer: answer('En cours'),
+    });
+
+    const response = await client(
+      'get',
+      `/api/courses/${courseId}/exercise-answers`,
+    );
+    const answers = response.body as ExerciseAttempt[];
+    const byKey = new Map(answers.map((entry) => [entry.exerciseKey, entry]));
+
+    expect(response.status).toBe(200);
+    // Une seule réponse par exercice, quel que soit le nombre de ses tentatives.
+    expect(byKey.size).toBe(answers.length);
+    expect(byKey.get('qcm-3')).toMatchObject({
+      kind: 'quiz',
+      answer: { checked: [[true, false], [false]] },
+    });
+    expect(byKey.get('exercice-9')).toMatchObject({
+      submittedAt: null,
+      answer: answer('En cours'),
+    });
+    const validated = (await progress('exercice-1')).attempts[0];
+    expect(byKey.get('exercice-1')?.id).toBe(validated.id);
+  });
+
+  it('refuse l’export sans session, et ne connaît pas un cours absent', async () => {
+    const anonymous = await request(app.getHttpServer()).get(
+      `/api/courses/${courseId}/exercise-answers`,
+    );
+    const unknown = await client('get', '/api/courses/999/exercise-answers');
+
+    expect(anonymous.status).toBe(401);
+    expect(unknown.status).toBe(404);
+  });
+
   it('supprime les réponses avec le cours', async () => {
     const dataSource = app.get(DataSource);
     const count = async (): Promise<number> =>
@@ -239,7 +297,7 @@ describe('Réponses aux exercices', () => {
           )
         )[0].count,
       );
-    expect(await count()).toBe(4);
+    expect(await count()).toBe(6);
 
     await client('delete', `/api/courses/${courseId}`);
 
