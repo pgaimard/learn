@@ -1,0 +1,107 @@
+@let target = selection();
+
+@if (target.kind === 'link') {
+  <h3>Lien</h3>
+  <p class="meta">Cardinalité de « {{ target.entity }} » dans « {{ target.association }} »</p>
+  <div class="cardinalities" role="group" aria-label="Cardinalité">
+    @for (cardinality of cardinalities; track cardinality) {
+      <button
+        type="button"
+        class="button"
+        [attr.aria-pressed]="target.cardinality === cardinality"
+        (click)="pick(target.cardinality, cardinality)"
+      >
+        {{ cardinality }}
+      </button>
+    }
+  </div>
+  <div class="field">
+    <label for="merise-role">Rôle</label>
+    <input
+      id="merise-role"
+      type="text"
+      maxlength="100"
+      [value]="target.role"
+      (change)="setRole($event)"
+    />
+  </div>
+  <label class="check">
+    <input type="checkbox" [checked]="target.relative" (change)="setRelative($event)" />
+    Identification relative
+  </label>
+} @else {
+  <h3>{{ target.kind === 'entity' ? 'Entité' : 'Association' }} « {{ target.name }} »</h3>
+  @if (target.attributes.length === 0) {
+    <p class="meta">Aucun attribut.</p>
+  } @else {
+    <ul class="attributes">
+      @for (attribute of target.attributes; track attribute.id) {
+        <li class="attribute">
+          @if (target.kind === 'entity') {
+            <input
+              type="checkbox"
+              title="Fait partie de l’identifiant"
+              [attr.aria-label]="'Identifiant : ' + attribute.name"
+              [checked]="attribute.identifier === true"
+              (change)="setIdentifier(target.attributes, $index, $event)"
+            />
+          }
+          <input
+            class="attribute-name"
+            type="text"
+            maxlength="100"
+            [attr.aria-label]="'Nom de l’attribut ' + ($index + 1)"
+            [attr.list]="suggestions().length > 0 ? 'merise-suggestions' : null"
+            [value]="attribute.name"
+            (change)="rename(target.attributes, $index, $event)"
+          />
+          <button
+            type="button"
+            class="button button-icon button-ghost"
+            title="Monter"
+            [attr.aria-label]="'Monter ' + attribute.name"
+            [disabled]="$first"
+            (click)="move(target.attributes, $index, -1)"
+          >
+            <app-icon name="arrow-up" [size]="14" />
+          </button>
+          <button
+            type="button"
+            class="button button-icon button-ghost"
+            title="Descendre"
+            [attr.aria-label]="'Descendre ' + attribute.name"
+            [disabled]="$last"
+            (click)="move(target.attributes, $index, 1)"
+          >
+            <app-icon name="arrow-down" [size]="14" />
+          </button>
+          <button
+            type="button"
+            class="button button-icon button-ghost"
+            title="Supprimer"
+            [attr.aria-label]="'Supprimer ' + attribute.name"
+            (click)="remove(target.attributes, $index)"
+          >
+            <app-icon name="trash" [size]="14" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  @if (refusal()) {
+    <p class="form-error" role="alert">{{ refusal() }}</p>
+  }
+  @if (target.kind === 'entity' && target.attributes.length > 0) {
+    <p class="meta">La case cochée marque l’identifiant.</p>
+  }
+  @if (suggestions().length > 0) {
+    <datalist id="merise-suggestions">
+      @for (suggestion of suggestions(); track suggestion.id) {
+        <option [value]="suggestion.name"></option>
+      }
+    </datalist>
+  }
+  <button type="button" class="button" (click)="attributeAdded.emit()">
+    <app-icon name="plus" />Ajouter un attribut
+  </button>
+}

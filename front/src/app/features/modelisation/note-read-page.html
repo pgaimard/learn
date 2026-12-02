@@ -1,0 +1,41 @@
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (note(); as note) {
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/modelisation">Modélisation</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/modelisation', note.project.id]">{{ note.project.name }}</a>
+    <span aria-hidden="true">/</span>
+    <span>{{ note.title }}</span>
+  </nav>
+
+  <article class="card article">
+    <div class="page-header">
+      <h1>{{ note.title }}</h1>
+      <div class="actions">
+        <a
+          class="button"
+          [routerLink]="['/modelisation', note.project.id, 'documents', note.id, 'edition']"
+        >
+          <app-icon name="pencil" />Modifier
+        </a>
+        <button
+          type="button"
+          class="button button-icon button-ghost"
+          [attr.aria-label]="'Supprimer le document ' + note.title"
+          title="Supprimer"
+          (click)="remove(note)"
+        >
+          <app-icon name="trash" />
+        </button>
+      </div>
+    </div>
+    <app-course-content [content]="note.content" label="Document" />
+  </article>
+} @else if (errors().length === 0) {
+  <p>Chargement…</p>
+}

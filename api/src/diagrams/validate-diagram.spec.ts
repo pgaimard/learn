@@ -24,16 +24,19 @@ function diagram(nodes: unknown[], edges: unknown[] = []): Element {
 }
 
 describe('validateDiagram', () => {
-  it('accepte le schéma d’exemple partagé avec le front', () => {
-    const example: unknown = JSON.parse(
-      readFileSync(
-        new URL('../../../contracts/diagram.example.json', import.meta.url),
-        'utf8',
-      ),
-    );
+  it.each(['diagram.example.json', 'diagram-merise.example.json'])(
+    'accepte le schéma d’exemple partagé avec le front : %s',
+    (name) => {
+      const example: unknown = JSON.parse(
+        readFileSync(
+          new URL(`../../../contracts/${name}`, import.meta.url),
+          'utf8',
+        ),
+      );
 
-    expect(validateDiagram(example)).toEqual([]);
-  });
+      expect(validateDiagram(example)).toEqual([]);
+    },
+  );
 
   it('accepte un schéma vide', () => {
     expect(validateDiagram(diagram([]))).toEqual([]);
@@ -47,7 +50,7 @@ describe('validateDiagram', () => {
   );
 
   it('refuse un mode inconnu', () => {
-    expect(validateDiagram({ ...diagram([]), mode: 'merise' })).toContain(
+    expect(validateDiagram({ ...diagram([]), mode: 'uml' })).toContain(
       'Valeur non autorisée pour « mode » sur le schéma.',
     );
   });
@@ -196,6 +199,129 @@ describe('validateDiagramDraft', () => {
       ),
     ).toEqual([
       'Le lien « l » est relié à une forme absente du schéma : « b ».',
+    ]);
+  });
+});
+
+describe('validateDiagram en mode Merise', () => {
+  const client = node('client', {
+    shape: 'entity',
+    text: 'Client',
+    attributes: [
+      { id: 'client-numero', name: 'numéro', identifier: true },
+      { id: 'client-nom', name: 'nom' },
+    ],
+  });
+  const commande = node('commande', { shape: 'entity', text: 'Commande' });
+  const passe = node('passe', {
+    shape: 'association',
+    text: 'passe',
+    attributes: [{ id: 'passe-date', name: 'date' }],
+  });
+
+  function merise(nodes: unknown[], edges: unknown[] = []): Element {
+    return { version: 1, mode: 'merise', nodes, edges };
+  }
+
+  function link(id: string, source: string, extra: Element): Element {
+    return { ...edge(id, source, 'passe'), ...extra };
+  }
+
+  it('accepte des entités, une association et leurs cardinalités', () => {
+    const errors = validateDiagram(
+      merise(
+        [client, commande, passe, node('remarque', { shape: 'note' })],
+        [
+          link('l1', 'client', { cardinality: '0,n', role: 'acheteur' }),
+          link('l2', 'commande', { cardinality: '1,1', relative: true }),
+          edge('l3', 'remarque', 'client'),
+        ],
+      ),
+    );
+
+    expect(errors).toEqual([]);
+  });
+
+  it('refuse une forme du schéma libre, et une forme Merise dans un schéma libre', () => {
+    expect(validateDiagram(merise([node('a')]))).toEqual([
+      'La forme « a » est de type « rectangle », qui n’existe pas dans un schéma de mode « merise ».',
+    ]);
+    expect(validateDiagram(diagram([client]))).toEqual([
+      'La forme « client » est de type « entity », qui n’existe pas dans un schéma de mode « free ».',
+    ]);
+  });
+
+  it('refuse des attributs sur une forme qui n’en porte pas', () => {
+    const note = node('n', { shape: 'note', attributes: [] });
+
+    expect(validateDiagram(merise([note]))).toEqual([
+      'La forme « n » ne peut pas porter d’attributs : ce n’est ni une entité ni une association.',
+    ]);
+  });
+
+  it('refuse un attribut mal formé ou dont l’identifiant est déjà pris', () => {
+    const entity = (attributes: unknown[]): Element =>
+      node('e', { shape: 'entity', attributes });
+
+    expect(
+      validateDiagram(merise([entity([{ id: 'a', name: 'nom', type: 'x' }])])),
+    ).toEqual(['Propriété non autorisée sur l’attribut « a » : « type ».']);
+    expect(validateDiagram(merise([entity([{ id: 'a' }])]))).toEqual([
+      'Propriété manquante sur l’attribut « a » : « name ».',
+    ]);
+    expect(
+      validateDiagram(merise([entity([{ id: 'e', name: 'nom' }])])),
+    ).toEqual(['Identifiant en double dans le schéma : « e ».']);
+  });
+
+  it('refuse un identifiant sur l’attribut d’une association', () => {
+    const association = node('a', {
+      shape: 'association',
+      attributes: [{ id: 'x', name: 'date', identifier: true }],
+    });
+
+    expect(validateDiagram(merise([association]))).toEqual([
+      'L’attribut « x » ne peut pas être un identifiant : « a » n’est pas une entité.',
+    ]);
+  });
+
+  it('refuse une cardinalité hors de la liste', () => {
+    const errors = validateDiagram(
+      merise([client, passe], [link('l1', 'client', { cardinality: 'n,n' })]),
+    );
+
+    expect(errors).toEqual([
+      'Valeur non autorisée pour « cardinality » sur le lien « l1 ».',
+    ]);
+  });
+
+  it('refuse une cardinalité ailleurs qu’entre une entité et une association', () => {
+    const message =
+      'Le lien « l1 » porte une cardinalité, un rôle ou une identification relative : il doit relier une entité et une association d’un schéma Merise.';
+    const betweenEntities = {
+      ...edge('l1', 'client', 'commande'),
+      cardinality: '1,n',
+    };
+    const inFreeMode = { ...edge('l1', 'a', 'b'), role: 'chef' };
+
+    expect(
+      validateDiagram(merise([client, commande], [betweenEntities])),
+    ).toEqual([message]);
+    expect(
+      validateDiagram(diagram([node('a'), node('b')], [inFreeMode])),
+    ).toEqual([message]);
+  });
+
+  it('refuse une identification relative sans la cardinalité 1,1', () => {
+    const errors = validateDiagram(
+      merise(
+        [client, passe],
+        [link('l1', 'client', { cardinality: '0,n', relative: true })],
+      ),
+    );
+
+    expect(errors).toEqual([
+      'Le lien « l1 » est une identification relative : sa cardinalité doit être « 1,1 ».',
     ]);
   });
 });

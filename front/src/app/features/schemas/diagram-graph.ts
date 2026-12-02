@@ -2,25 +2,39 @@ import {
   AbstractCanvas2D,
   Cell,
   CylinderShape,
+  EventObject,
   Graph,
   GraphPluginConstructor,
+  InternalEvent,
   Point,
   Rectangle,
   RectangleShape,
   Shape,
   ShapeRegistry,
 } from '@maxgraph/core';
-import { Diagram, DiagramEdge, DiagramNode, DiagramPoint } from './diagram';
+import { Diagram, DiagramEdge, DiagramMode, DiagramNode, DiagramPoint } from './diagram';
 import { spreadAnchors } from './diagram-anchors';
 import {
+  ASSOCIATION_SHAPE,
+  defaultEndArrow,
   edgeFields,
   edgeStyle,
+  ENTITY_SHAPE,
   GROUP_SHAPE,
+  linkLabel,
+  MeriseStyle,
   nodeFields,
   nodeStyle,
   NOTE_SHAPE,
   TEXT_SHAPE,
 } from './diagram-style';
+import {
+  associationSize,
+  associationTitleHeight,
+  MERISE_ATTRIBUTE_HEIGHT,
+  MERISE_TITLE_HEIGHT,
+  wrapAssociationName,
+} from './merise-geometry';
 
 // Passe un schéma du format de l'application au graphe de la bibliothèque de dessin, et
 // retour. Le style d'une cellule est la seule source : rien n'est gardé à côté du graphe.
@@ -68,10 +82,124 @@ class TubeShape extends CylinderShape {
 class TextShape extends RectangleShape {}
 class GroupShape extends RectangleShape {}
 
+export function cellText(cell: Cell | null | undefined): string {
+  const value: unknown = cell?.getValue();
+  return typeof value === 'string' ? value : '';
+}
+
+function isMeriseLink(source: Cell | null, target: Cell | null): boolean {
+  const shapes = [source, target].map((cell) => String(cell?.getStyle().shape)).sort();
+  const merise = shapes.filter((shape) => shape === ENTITY_SHAPE || shape === ASSOCIATION_SHAPE);
+  return merise.length < 2 || (shapes[0] === ASSOCIATION_SHAPE && shapes[1] === ENTITY_SHAPE);
+}
+
+function isAssociation(cell: Cell): boolean {
+  return cell.isVertex() && cell.getStyle().shape === ASSOCIATION_SHAPE;
+}
+
+// Donne à une association la taille de son nom et de ses attributs, sans déplacer son centre.
+export function fitAssociation(graph: Graph, cell: Cell): void {
+  const geometry = cell.getGeometry();
+  if (!geometry) {
+    return;
+  }
+  const { attributes, textSize } = nodeFields(cell.getStyle());
+  const size = associationSize(cellText(cell), attributes, textSize);
+  const fitted = geometry.clone();
+  fitted.x = Math.round(geometry.x + (geometry.width - size.width) / 2);
+  fitted.y = Math.round(geometry.y + (geometry.height - size.height) / 2);
+  fitted.width = size.width;
+  fitted.height = size.height;
+  graph.getDataModel().setGeometry(cell, fitted);
+}
+
+const ATTRIBUTE_MARGIN = 12;
+const ATTRIBUTES_TOP = 8;
+// Largeur moyenne d'un caractère, en proportion du corps : sert quand le navigateur ne sait
+// pas mesurer un texte.
+const CHARACTER_WIDTH = 0.58;
+const UNDERLINE_OFFSET = 0.62;
+let measurer: CanvasRenderingContext2D | null | undefined;
+
+function textWidth(text: string, fontSize: number, fontFamily: string): number {
+  measurer ??= document.createElement('canvas').getContext('2d');
+  if (!measurer) {
+    return text.length * fontSize * CHARACTER_WIDTH;
+  }
+  measurer.font = `${fontSize}px ${fontFamily}`;
+  return measurer.measureText(text).width;
+}
+
+// Entité ou association : sous le nom, un trait puis une ligne par attribut. L'identifiant
+// est souligné d'un trait dessiné, que tous les formats d'export rendent.
+class MeriseShape extends RectangleShape {
+  override paintForeground(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    super.paintForeground(c, x, y, w, h);
+    const style = this.style as MeriseStyle | null;
+    const attributes = style?.attributes ?? [];
+    if (!style || attributes.length === 0) {
+      return;
+    }
+    const fontSize = style.fontSize ?? 13;
+    const fontFamily = style.fontFamily ?? 'sans-serif';
+    // Le bandeau d'une association grandit d'une ligne quand son nom est coupé en deux.
+    const title =
+      style.shape === ASSOCIATION_SHAPE
+        ? associationTitleHeight(cellText(this.state?.cell), nodeFields(style).textSize)
+        : MERISE_TITLE_HEIGHT;
+    c.begin();
+    c.moveTo(x, y + title);
+    c.lineTo(x + w, y + title);
+    c.stroke();
+    c.setFontColor(style.fontColor ?? null);
+    c.setFontFamily(fontFamily);
+    c.setFontSize(fontSize);
+    c.setFontStyle(0);
+    c.setStrokeColor(style.fontColor ?? null);
+    c.setStrokeWidth(1);
+    c.setDashed(false);
+    const left = x + ATTRIBUTE_MARGIN;
+    for (const [index, attribute] of attributes.entries()) {
+      const middle = y + title + ATTRIBUTES_TOP + (index + 0.5) * MERISE_ATTRIBUTE_HEIGHT;
+      c.text(
+        left,
+        middle,
+        0,
+        0,
+        attribute.name,
+        'left',
+        'middle',
+        false,
+        '',
+        'visible',
+        false,
+        0,
+        '',
+      );
+      if (attribute.identifier === true) {
+        const under = middle + fontSize * UNDERLINE_OFFSET;
+        c.begin();
+        c.moveTo(left, under);
+        c.lineTo(left + textWidth(attribute.name, fontSize, fontFamily), under);
+        c.stroke();
+      }
+    }
+  }
+}
+
+// Mode du schéma dessiné dans chaque graphe : il n'est porté par aucune cellule.
+const MODES = new WeakMap<Graph, DiagramMode>();
+
+export function graphMode(graph: Graph): DiagramMode {
+  return MODES.get(graph) ?? 'free';
+}
+
 export function createGraph(container: HTMLElement, plugins?: GraphPluginConstructor[]): Graph {
   ShapeRegistry.add(NOTE_SHAPE, NoteShape);
   ShapeRegistry.add(TEXT_SHAPE, TextShape);
   ShapeRegistry.add(GROUP_SHAPE, GroupShape);
+  ShapeRegistry.add(ENTITY_SHAPE, MeriseShape);
+  ShapeRegistry.add(ASSOCIATION_SHAPE, MeriseShape);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
   // remplace son cylindre.
@@ -84,12 +212,62 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   const stylesheet = graph.getStylesheet();
   Object.assign(stylesheet.getDefaultVertexStyle(), nodeStyle({ shape: 'rectangle' }));
   Object.assign(stylesheet.getDefaultEdgeStyle(), edgeStyle({}));
+  // Un lien Merise affiche sa cardinalité et son rôle, qui ne sont pas dans son étiquette.
+  const cellLabel = graph.getLabel.bind(graph);
+  graph.getLabel = (cell) => {
+    const label = cellLabel(cell);
+    if (cell?.isEdge()) {
+      return linkLabel(cell.getStyle(), label ?? '');
+    }
+    // Le nom d'une association trop long pour sa largeur maximale s'écrit sur deux lignes.
+    return cell && isAssociation(cell)
+      ? wrapAssociationName(label ?? '', nodeFields(cell.getStyle()).textSize).join('\n')
+      : label;
+  };
+  // Une association renommée reprend la taille de son nom, autour de son centre.
+  const renameCell = graph.cellLabelChanged.bind(graph);
+  graph.cellLabelChanged = (cell, value, autoSize) => {
+    renameCell(cell, value, autoSize);
+    if (isAssociation(cell)) {
+      fitAssociation(graph, cell);
+    }
+  };
+  // Dans un MCD, un lien relie une entité et une association ; une note ou un texte se
+  // relie à tout, pour annoter.
+  const canConnect = graph.isValidConnection.bind(graph);
+  graph.isValidConnection = (source, target) =>
+    canConnect(source, target) && (graphMode(graph) !== 'merise' || isMeriseLink(source, target));
   spreadAnchors(graph);
   // Une forme déplacée ou redimensionnée fait recalculer ses liens : les coudes posés à
   // la main ne correspondent plus à sa place.
   graph.resetEdgesOnMove = true;
   graph.resetEdgesOnResize = true;
+  graph.addListener(InternalEvent.CELLS_MOVED, (_sender: unknown, event: EventObject) =>
+    moveLoops(
+      graph,
+      event.getProperty('cells') as Cell[],
+      event.getProperty('dx') as number,
+      event.getProperty('dy') as number,
+    ),
+  );
   return graph;
+}
+
+// Un lien qui part d'une forme et y revient la suit quand elle se déplace : la
+// bibliothèque laisserait ses coudes sur place.
+function moveLoops(graph: Graph, cells: Cell[], dx: number, dy: number): void {
+  const loops = new Set(
+    cells.flatMap((cell) =>
+      cell.edges.filter((edge) => edge.source === cell && edge.target === cell),
+    ),
+  );
+  for (const edge of loops) {
+    const geometry = edge.getGeometry()?.clone();
+    if (geometry?.points?.length) {
+      geometry.points = geometry.points.map((point) => new Point(point.x + dx, point.y + dy));
+      graph.getDataModel().setGeometry(edge, geometry);
+    }
+  }
 }
 
 function absolutePosition(cell: Cell | null): DiagramPoint {
@@ -120,18 +298,32 @@ function insertNode(graph: Graph, node: DiagramNode, cells: Map<string, Cell>): 
   );
 }
 
-function insertEdge(graph: Graph, edge: DiagramEdge, cells: Map<string, Cell>): void {
+// Place de la cardinalité le long du lien, comptée du milieu (0) vers un bout (1) : près
+// de l'entité qu'elle concerne.
+export const CARDINALITY_PLACE = 0.6;
+
+function insertEdge(
+  graph: Graph,
+  edge: DiagramEdge,
+  cells: Map<string, Cell>,
+  mode: DiagramMode,
+): void {
+  const source = cells.get(edge.source);
   const cell = graph.insertEdge({
     parent: graph.getDefaultParent(),
     id: edge.id,
     value: edge.label ?? '',
-    source: cells.get(edge.source),
+    source,
     target: cells.get(edge.target),
-    style: edgeStyle(edge),
+    style: edgeStyle(edge, defaultEndArrow(mode)),
   });
   const geometry = cell.getGeometry();
   if (geometry && edge.points) {
     geometry.points = edge.points.map((point) => new Point(point.x, point.y));
+  }
+  if (geometry && edge.cardinality) {
+    const fromEntity = source?.getStyle().shape === ENTITY_SHAPE;
+    geometry.x = fromEntity ? -CARDINALITY_PLACE : CARDINALITY_PLACE;
   }
 }
 
@@ -145,31 +337,66 @@ function parentsFirst(nodes: DiagramNode[]): DiagramNode[] {
   return [...nodes].sort((a, b) => depth(a) - depth(b));
 }
 
+// Règle le mode du schéma dessiné : un lien tracé à la main y prend la pointe du mode.
+export function setGraphMode(graph: Graph, mode: DiagramMode): void {
+  MODES.set(graph, mode);
+  Object.assign(graph.getStylesheet().getDefaultEdgeStyle(), edgeStyle({}, defaultEndArrow(mode)));
+}
+
 export function drawDiagram(graph: Graph, diagram: Diagram): void {
   const cells = new Map<string, Cell>();
+  setGraphMode(graph, diagram.mode);
   graph.batchUpdate(() => {
     for (const node of parentsFirst(diagram.nodes)) {
       insertNode(graph, node, cells);
     }
     for (const edge of diagram.edges) {
-      insertEdge(graph, edge, cells);
+      insertEdge(graph, edge, cells, diagram.mode);
     }
   });
-}
-
-function text(cell: Cell): string {
-  const value: unknown = cell.getValue();
-  return typeof value === 'string' ? value : '';
 }
 
 function descendants(parent: Cell): Cell[] {
   return parent.getChildren().flatMap((cell) => [cell, ...descendants(cell)]);
 }
 
+// Identifiants que le schéma ne doit pas donner : ceux que portent déjà d'autres éléments
+// du modèle dont il est une vue.
+const RESERVED = new WeakMap<Graph, Set<string>>();
+
+// Peut être rappelé quand le modèle change : les identifiants créés entre-temps ailleurs,
+// ou libérés ici, restent hors d'atteinte.
+export function reserveIds(graph: Graph, ids: Iterable<string>): void {
+  const known = RESERVED.get(graph);
+  if (known) {
+    for (const id of ids) {
+      known.add(id);
+    }
+    return;
+  }
+  const reserved = new Set(ids);
+  RESERVED.set(graph, reserved);
+  // La bibliothèque numérote elle-même les formes et les liens qu'on lui ajoute : elle
+  // saute les numéros déjà pris ailleurs dans le modèle.
+  const model = graph.getDataModel();
+  const createId = model.createId.bind(model);
+  model.createId = (cell) => {
+    let id = createId(cell);
+    while (reserved.has(id)) {
+      id = createId(cell);
+    }
+    return id;
+  };
+}
+
+export function reservedIds(graph: Graph): ReadonlySet<string> {
+  return RESERVED.get(graph) ?? new Set();
+}
+
 // Donne un identifiant aux formes et aux liens créés à la main, qui n'en ont pas. Il est
 // posé sur la cellule : elle le garde aux lectures suivantes.
-function nameCells(cells: Cell[]): void {
-  const taken = new Set(cells.map((cell) => cell.getId()));
+function nameCells(cells: Cell[], reserved: ReadonlySet<string>): void {
+  const taken = new Set<string | null>([...reserved, ...cells.map((cell) => cell.getId())]);
   let next = 1;
   for (const cell of cells) {
     if (!cell.getId()) {
@@ -183,6 +410,45 @@ function nameCells(cells: Cell[]): void {
   }
 }
 
+// Une forme copiée emporte les identifiants de ses attributs : le doublon en reçoit de
+// nouveaux, posés sur la cellule comme les identifiants des formes.
+function nameAttributes(cells: Cell[], reserved: ReadonlySet<string>): void {
+  // Un attribut garde son identifiant, même réservé : c'est le sien dans le modèle. Seul
+  // un second attribut du même identifiant, venu d'une copie, en reçoit un nouveau, pris
+  // hors de tout ce qui existe déjà.
+  const seen = new Set<string | null>(cells.map((cell) => cell.getId()));
+  const used = new Set<string | null>([
+    ...reserved,
+    ...seen,
+    ...cells.flatMap((cell) =>
+      ((cell.getStyle() as MeriseStyle).attributes ?? []).map((attribute) => attribute.id),
+    ),
+  ]);
+  let next = 1;
+  for (const cell of cells) {
+    const style = cell.getStyle() as MeriseStyle;
+    if (!style.attributes) {
+      continue;
+    }
+    const attributes = style.attributes.map((attribute) => {
+      if (!seen.has(attribute.id)) {
+        seen.add(attribute.id);
+        return attribute;
+      }
+      while (used.has(`attr-${next}`)) {
+        next += 1;
+      }
+      const id = `attr-${next}`;
+      used.add(id);
+      seen.add(id);
+      return { ...attribute, id };
+    });
+    if (attributes.some((attribute, index) => attribute !== style.attributes?.[index])) {
+      cell.setStyle({ ...style, attributes } as MeriseStyle);
+    }
+  }
+}
+
 function readNode(cell: Cell, position: DiagramPoint, parent: string | undefined): DiagramNode {
   const geometry = cell.getGeometry();
   return {
@@ -192,13 +458,13 @@ function readNode(cell: Cell, position: DiagramPoint, parent: string | undefined
     y: Math.round(position.y),
     width: Math.max(1, Math.round(geometry?.width ?? 1)),
     height: Math.max(1, Math.round(geometry?.height ?? 1)),
-    ...(text(cell) === '' ? {} : { text: text(cell) }),
+    ...(cellText(cell) === '' ? {} : { text: cellText(cell) }),
     ...(parent === undefined ? {} : { parent }),
   };
 }
 
 // Un lien dont un bout n'est pas accroché n'a pas de place dans le format : il est ignoré.
-function readEdge(cell: Cell, offset: DiagramPoint): DiagramEdge | null {
+function readEdge(cell: Cell, offset: DiagramPoint, mode: DiagramMode): DiagramEdge | null {
   const source = cell.getTerminal(true)?.getId();
   const target = cell.getTerminal(false)?.getId();
   if (!source || !target) {
@@ -212,8 +478,8 @@ function readEdge(cell: Cell, offset: DiagramPoint): DiagramEdge | null {
     id: cell.getId() ?? '',
     source,
     target,
-    ...edgeFields(cell.getStyle()),
-    ...(text(cell) === '' ? {} : { label: text(cell) }),
+    ...edgeFields(cell.getStyle(), defaultEndArrow(mode)),
+    ...(cellText(cell) === '' ? {} : { label: cellText(cell) }),
     ...(points.length > 0 ? { points } : {}),
   };
 }
@@ -223,7 +489,7 @@ function readCells(parent: Cell, offset: DiagramPoint, diagram: Diagram, parentI
   for (const cell of parent.getChildren()) {
     const geometry = cell.getGeometry();
     if (cell.isEdge()) {
-      const edge = readEdge(cell, offset);
+      const edge = readEdge(cell, offset, diagram.mode);
       if (edge) {
         diagram.edges.push(edge);
       }
@@ -236,8 +502,10 @@ function readCells(parent: Cell, offset: DiagramPoint, diagram: Diagram, parentI
 }
 
 export function readDiagram(graph: Graph): Diagram {
-  const diagram: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
-  nameCells(descendants(graph.getDefaultParent()));
+  const diagram: Diagram = { version: 1, mode: graphMode(graph), nodes: [], edges: [] };
+  const cells = descendants(graph.getDefaultParent());
+  nameCells(cells, reservedIds(graph));
+  nameAttributes(cells, reservedIds(graph));
   readCells(graph.getDefaultParent(), { x: 0, y: 0 }, diagram);
   return diagram;
 }

@@ -6,17 +6,21 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-// Fichier déposé dans une UE. Son contenu est sur disque ; « StoredFile » évite la
+// Fichier déposé dans une UE ou dans un projet. Son contenu est sur disque ; « StoredFile » évite la
 // confusion avec le type File de la plateforme.
 @Entity('files')
 export class StoredFile {
   @PrimaryGeneratedColumn('identity', { generatedIdentity: 'ALWAYS' })
   id!: number;
 
-  @Column({ name: 'ue_id', type: 'integer' })
-  ueId!: number;
+  // Propriétaire : une UE ou un projet, jamais les deux.
+  @Column({ name: 'ue_id', type: 'integer', nullable: true })
+  ueId!: number | null;
 
-  // Absent pour un fichier placé à la racine de l'UE.
+  @Column({ name: 'project_id', type: 'integer', nullable: true })
+  projectId!: number | null;
+
+  // Absent pour un fichier placé à la racine de son propriétaire.
   @Column({ name: 'folder_id', type: 'integer', nullable: true })
   folderId!: number | null;
 

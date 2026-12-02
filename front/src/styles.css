@@ -740,3 +740,17 @@ input[type='radio'] {
   --tone: var(--color-text-muted);
   --tone-soft: var(--color-raised);
 }
+
+/* Impression : toujours en clair, quel que soit le thème, et les aplats de couleur (cases
+   d'une grille à cocher, fonds de tableau) sont gardés. */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff;
+    print-color-adjust: exact;
+  }
+}

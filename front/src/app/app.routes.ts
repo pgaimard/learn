@@ -52,6 +52,14 @@ export const routes: Routes = [
           import('./features/outils/outils.routes').then((module) => module.outilsRoutes),
       },
       {
+        path: 'modelisation',
+        title: 'Modélisation',
+        loadChildren: () =>
+          import('./features/modelisation/modelisation.routes').then(
+            (module) => module.modelisationRoutes,
+          ),
+      },
+      {
         path: 'ue/:code/termes',
         loadChildren: () =>
           import('./features/termes/termes.routes').then((module) => module.termesRoutes),

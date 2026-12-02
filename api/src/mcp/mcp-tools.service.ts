@@ -316,9 +316,27 @@ const diagramOperation = z.strictObject({
     .string()
     .optional()
     .describe(
-      'Forme : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Requis pour add_node.',
+      'Forme. Schéma libre : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Schéma Merise : entity, association, note ou text. Requis pour add_node.',
     ),
-  text: z.string().optional().describe('Texte de la forme.'),
+  text: z
+    .string()
+    .optional()
+    .describe('Texte de la forme ; nom d’une entité ou d’une association.'),
+  attributes: z
+    .array(
+      z.strictObject({
+        id: z.string().describe('Identifiant de l’attribut, unique.'),
+        name: z.string().describe('Nom de l’attribut.'),
+        identifier: z
+          .boolean()
+          .optional()
+          .describe('Fait partie de l’identifiant de l’entité.'),
+      }),
+    )
+    .optional()
+    .describe(
+      'Schéma Merise : attributs d’une entité ou d’une association, dans l’ordre. La liste donnée remplace la précédente.',
+    ),
   x: z
     .number()
     .optional()
@@ -366,6 +384,22 @@ const diagramOperation = z.strictObject({
     .describe('Pointe à l’arrivée, mêmes valeurs.'),
   dashed: z.boolean().optional().describe('Trait pointillé.'),
   label: z.string().optional().describe('Étiquette du lien.'),
+  cardinality: z
+    .string()
+    .optional()
+    .describe(
+      'Schéma Merise, lien entre une entité et une association : 0,1, 1,1, 0,n ou 1,n.',
+    ),
+  role: z
+    .string()
+    .optional()
+    .describe('Schéma Merise : rôle de l’entité dans l’association.'),
+  relative: z
+    .boolean()
+    .optional()
+    .describe(
+      'Schéma Merise : identification relative, avec la cardinalité 1,1.',
+    ),
   color: z
     .string()
     .optional()

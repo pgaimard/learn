@@ -1,18 +1,25 @@
 import {
   ARROW_KINDS,
+  ATTRIBUTE_SHAPES,
+  CARDINALITIES,
   Diagram,
   DiagramDraft,
   DIAGRAM_COLORS,
   DIAGRAM_MODES,
   DIAGRAM_VERSION,
+  DiagramMode,
   EDGE_ROUTINGS,
   MAX_COORDINATE,
   MAX_DIAGRAM_EDGES,
+  MAX_ATTRIBUTE_NAME,
   MAX_DIAGRAM_NODES,
   MAX_EDGE_LABEL,
   MAX_EDGE_POINTS,
+  MAX_EDGE_ROLE,
+  MAX_NODE_ATTRIBUTES,
   MAX_NODE_SIZE,
   MAX_NODE_TEXT,
+  MODE_SHAPES,
   NODE_SHAPES,
   PARENT_SHAPES,
   STROKE_WIDTHS,
@@ -89,8 +96,21 @@ const NODE_FIELDS: Record<string, Field> = {
   height: { check: isSize, required: true },
   text: { check: isTextUpTo(MAX_NODE_TEXT) },
   parent: { check: isId },
+  attributes: {
+    check: (value) =>
+      Array.isArray(value) && value.length <= MAX_NODE_ATTRIBUTES,
+  },
   ...STYLE_FIELDS,
 };
+
+const ATTRIBUTE_FIELDS: Record<string, Field> = {
+  id: { check: isId, required: true },
+  name: { check: isTextUpTo(MAX_ATTRIBUTE_NAME), required: true },
+  identifier: { check: isBoolean },
+};
+
+// Propriétés d'un lien réservées au mode Merise.
+const MERISE_EDGE_KEYS = ['cardinality', 'role', 'relative'];
 
 const EDGE_FIELDS: Record<string, Field> = {
   id: { check: isId, required: true },
@@ -102,6 +122,9 @@ const EDGE_FIELDS: Record<string, Field> = {
   dashed: { check: isBoolean },
   label: { check: isTextUpTo(MAX_EDGE_LABEL) },
   points: { check: isPoints },
+  cardinality: { check: isOneOf(CARDINALITIES) },
+  role: { check: isTextUpTo(MAX_EDGE_ROLE) },
+  relative: { check: isBoolean },
   ...STYLE_FIELDS,
 };
 
@@ -129,12 +152,17 @@ interface Kind {
 
 const NODE_KIND: Kind = { the: 'la forme', one: 'Un élément « nodes »' };
 const EDGE_KIND: Kind = { the: 'le lien', one: 'Un élément « edges »' };
+const ATTRIBUTE_KIND: Kind = {
+  the: 'l’attribut',
+  one: 'Un élément « attributes »',
+};
 
 class DiagramValidator {
   readonly errors = new Set<string>();
   // Formes bien formées, par identifiant.
   private readonly nodes = new Map<string, Element>();
   private readonly ids = new Set<string>();
+  private mode: DiagramMode = 'free';
 
   // draft : ébauche de schéma, dont les formes peuvent ne pas être placées.
   constructor(private readonly draft = false) {}
@@ -147,6 +175,7 @@ class DiagramValidator {
       this.errors.add('Le schéma est mal formé.');
       return;
     }
+    this.mode = value['mode'] as DiagramMode;
     const nodes = value['nodes'] as unknown[];
     const edges = value['edges'] as unknown[];
     if (nodes.length > MAX_DIAGRAM_NODES || edges.length > MAX_DIAGRAM_EDGES) {
@@ -159,6 +188,8 @@ class DiagramValidator {
     }
     for (const [id, node] of this.nodes) {
       this.checkPlacement(id, node);
+      this.checkShape(id, node);
+      this.checkAttributes(id, node);
     }
     for (const [id, node] of this.nodes) {
       this.checkParent(id, node);
@@ -248,6 +279,43 @@ class DiagramValidator {
     }
   }
 
+  // La forme appartient au mode du schéma.
+  private checkShape(id: string, node: Element): void {
+    const shape = String(node['shape']);
+    if (!MODE_SHAPES[this.mode].some((allowed) => allowed === shape)) {
+      this.errors.add(
+        `La forme « ${id} » est de type « ${shape} », qui n’existe pas dans un schéma de mode « ${this.mode} ».`,
+      );
+    }
+  }
+
+  // Seules une entité et une association portent des attributs ; seul l'attribut d'une
+  // entité peut faire partie d'un identifiant.
+  private checkAttributes(id: string, node: Element): void {
+    const attributes = node['attributes'] as unknown[] | undefined;
+    if (attributes === undefined) {
+      return;
+    }
+    if (!ATTRIBUTE_SHAPES.includes(String(node['shape']))) {
+      this.errors.add(
+        `La forme « ${id} » ne peut pas porter d’attributs : ce n’est ni une entité ni une association.`,
+      );
+      return;
+    }
+    for (const value of attributes) {
+      const attribute = this.checkElement(
+        value,
+        ATTRIBUTE_FIELDS,
+        ATTRIBUTE_KIND,
+      );
+      if (attribute?.['identifier'] === true && node['shape'] !== 'entity') {
+        this.errors.add(
+          `L’attribut « ${String(attribute['id'])} » ne peut pas être un identifiant : « ${id} » n’est pas une entité.`,
+        );
+      }
+    }
+  }
+
   // Une forme est placée ou ne l'est pas : une abscisse sans ordonnée ne dit rien.
   private checkPlacement(id: string, node: Element): void {
     if ((node['x'] === undefined) !== (node['y'] === undefined)) {
@@ -267,7 +335,34 @@ class DiagramValidator {
         this.errors.add(
           `Le lien « ${String(edge['id'])} » est relié à une forme absente du schéma : « ${String(edge[end])} ».`,
         );
+        return;
       }
+    }
+    this.checkMeriseEdge(edge);
+  }
+
+  // Cardinalité, rôle et identification relative : seulement dans un schéma Merise, sur un
+  // lien entre une entité et une association.
+  private checkMeriseEdge(edge: Element): void {
+    if (MERISE_EDGE_KEYS.every((key) => edge[key] === undefined)) {
+      return;
+    }
+    const id = String(edge['id']);
+    const shapes = ['source', 'target']
+      .map((end) => String(this.nodes.get(edge[end] as string)?.['shape']))
+      .sort();
+    if (
+      this.mode !== 'merise' ||
+      shapes[0] !== 'association' ||
+      shapes[1] !== 'entity'
+    ) {
+      this.errors.add(
+        `Le lien « ${id} » porte une cardinalité, un rôle ou une identification relative : il doit relier une entité et une association d’un schéma Merise.`,
+      );
+    } else if (edge['relative'] === true && edge['cardinality'] !== '1,1') {
+      this.errors.add(
+        `Le lien « ${id} » est une identification relative : sa cardinalité doit être « 1,1 ».`,
+      );
     }
   }
 }

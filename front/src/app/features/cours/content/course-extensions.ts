@@ -23,6 +23,7 @@ import { TermMentions } from './term-mentions';
 import { TextAlign } from './text-align';
 
 const lowlight = createLowlight(common);
+const MIN_COLUMN_WIDTH = 12;
 
 // Blocs et marques d'un cours. Cette liste doit rester alignée sur la liste blanche
 // de l'API (api/src/courses/content/content-schema.ts).
@@ -50,7 +51,9 @@ export function createCourseExtensions(tools?: EditingTools): Extensions {
       dropcursor: { color: false, width: 4, class: 'drop-slot' },
     }),
     CodeBlockLowlight.configure({ lowlight }),
-    TableKit.configure({ table: { resizable: false } }),
+    // cellMinWidth : la bibliothèque impose 25 px par colonne ; une grille à cocher en veut
+    // moins pour montrer beaucoup de colonnes. Le contenu des cellules fixe le reste.
+    TableKit.configure({ table: { resizable: false, cellMinWidth: MIN_COLUMN_WIDTH } }),
     Figure,
     DiagramBlock,
     Callout,

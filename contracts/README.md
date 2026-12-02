@@ -505,8 +505,9 @@ Ce que fait l'import :
 ## Schéma
 
 `diagram.example.json` est un schéma d'exemple, en mode libre, qui utilise toutes les formes et
-toutes les propriétés du format. L'API vérifie que sa liste blanche l'accepte
-(`validate-diagram.spec.ts`).
+toutes les propriétés du format. `diagram-merise.example.json` en est un en mode Merise : un
+modèle conceptuel de données, avec une association réflexive et une identification relative.
+L'API vérifie que sa liste blanche accepte les deux (`validate-diagram.spec.ts`).
 
 Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
 format et son contenu est la légende, comme pour une image. `course-content.example.json` en
@@ -559,7 +560,7 @@ d'une section ou d'un cours), se lit avec `read_blocks`, et se retouche sans le 
 
 Le format ne dépend pas de la bibliothèque de dessin :
 
-- `version` vaut 1 ; `mode` vaut `free` (schéma libre) ;
+- `version` vaut 1 ; `mode` vaut `free` (schéma libre) ou `merise` (voir « Schéma Merise ») ;
 - `nodes` : les formes, dans leur ordre d'empilement (la dernière est au-dessus). Chacune a un
   `id` unique dans le schéma (lettres, chiffres, `-` et `_`, 40 caractères au plus), une `shape`
   (`rectangle`, `rounded`, `ellipse`, `diamond`, `cylinder`, `note`, `text`, `container`, `group`),
@@ -579,3 +580,50 @@ Le format ne dépend pas de la bibliothèque de dessin :
 
 Toute autre propriété fait refuser le schéma. Limites : 500 formes, 1000 liens, 1000 caractères
 par texte, 200 par étiquette, 20 points de passage par lien.
+
+### Schéma Merise
+
+Avec `"mode": "merise"`, le schéma est un modèle conceptuel de données. Dans un cours, c'est un
+dessin : il illustre, sans dictionnaire ni dérivation.
+
+````markdown
+```schema Figure 3 : un client passe des commandes
+{
+  "version": 1,
+  "mode": "merise",
+  "nodes": [
+    {"id":"client","shape":"entity","text":"Client","attributes":[
+      {"id":"client-numero","name":"numéro","identifier":true},
+      {"id":"client-nom","name":"nom"}]},
+    {"id":"passe","shape":"association","text":"passe"},
+    {"id":"commande","shape":"entity","text":"Commande","attributes":[
+      {"id":"commande-numero","name":"numéro","identifier":true},
+      {"id":"commande-date","name":"date"}]}
+  ],
+  "edges": [
+    {"id":"l1","source":"client","target":"passe","cardinality":"0,n"},
+    {"id":"l2","source":"commande","target":"passe","cardinality":"1,1"}
+  ]
+}
+```
+````
+
+- les formes sont `entity` (entité), `association`, et pour annoter `note` et `text`. Les autres
+  formes du schéma libre sont refusées, comme `entity` et `association` dans un schéma libre ;
+- `text` est le nom de l'entité ou de l'association ; `attributes` liste ses attributs dans
+  l'ordre d'affichage. Un attribut a un `id`, unique dans tout le schéma comme celui d'une forme,
+  un `name`, et `identifier: true` s'il fait partie de l'identifiant de l'entité : il est alors
+  souligné. Une association porte des attributs, jamais d'identifiant. Le MCD ne montre pas les
+  types ;
+- un lien relie une entité et une association. `cardinality` vaut `0,1`, `1,1`, `0,n` ou `1,n` :
+  c'est la cardinalité de l'entité dans l'association, écrite près de l'entité. `role` nomme le
+  rôle de l'entité, utile pour une association réflexive, que deux liens relient à la même
+  entité. `relative: true` marque une identification relative : la cardinalité, qui doit être
+  `1,1`, s'affiche entre parenthèses ;
+- une association entre plus de deux entités a simplement un lien par entité ;
+- un lien Merise n'a pas de pointe, sauf si `endArrow` en demande une. Un lien depuis une note
+  ou un texte ne porte ni cardinalité ni rôle ;
+- une association sans attribut est un rectangle bas, à la hauteur de son nom ;
+- la taille d'une entité ou d'une association suit ses attributs : elle n'est jamais gardée plus
+  petite que ce qu'il faut pour les montrer. 60 attributs au plus par forme, 100 caractères par
+  nom d'attribut et par rôle.

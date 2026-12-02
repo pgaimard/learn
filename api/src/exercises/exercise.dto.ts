@@ -53,6 +53,15 @@ export class SubmitAttemptDto {
   @Min(1, { message: 'Un QCM a au moins une question.' })
   @Max(QUIZ_MAX_SCORE, { message: 'Le nombre de questions est trop grand.' })
   maxScore?: number;
+
+  // Cases cochées du QCM validé : gardées pour pouvoir relire et exporter ses réponses.
+  @ValidateIf(
+    (attempt: SubmitAttemptDto) =>
+      attempt.kind === 'quiz' && attempt.checked !== undefined,
+  )
+  @IsArray({ message: 'Les cases cochées sont une liste par question.' })
+  @ArrayMaxSize(QUIZ_MAX_SCORE, { message: 'Le QCM a trop de questions.' })
+  checked?: unknown[];
 }
 
 export class GradeAttemptDto {

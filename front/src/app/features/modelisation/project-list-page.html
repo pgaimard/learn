@@ -1,0 +1,111 @@
+<div class="page-header">
+  <h1>Modélisation</h1>
+  <button type="button" class="button button-primary" (click)="open('new')">
+    <app-icon name="plus" />Nouveau projet
+  </button>
+</div>
+
+<div role="alert">
+  @for (error of pageErrors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (editing(); as target) {
+  <app-modal
+    [heading]="target === 'new' ? 'Nouveau projet' : 'Modifier le projet'"
+    (closed)="close()"
+  >
+    <app-project-form
+      [project]="target === 'new' ? null : target"
+      [errors]="formErrors()"
+      [isSaving]="isSaving()"
+      (saved)="save($event)"
+      (cancelled)="close()"
+    />
+  </app-modal>
+}
+
+@if (isLoading()) {
+  <p>Chargement…</p>
+} @else {
+  @if (current().length === 0) {
+    <p class="empty">Aucun projet en cours. Commencez par en créer un.</p>
+  } @else {
+    <ul class="project-grid">
+      @for (project of current(); track project.id) {
+        <li class="card project">
+          <div class="project-top">
+            <h2>
+              <a [routerLink]="['/modelisation', project.id]">{{ project.name }}</a>
+            </h2>
+            <span class="project-actions">
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Modifier le projet ' + project.name"
+                title="Modifier"
+                (click)="open(project)"
+              >
+                <app-icon name="pencil" />
+              </button>
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Archiver le projet ' + project.name"
+                title="Archiver"
+                (click)="setArchived(project, true)"
+              >
+                <app-icon name="archive" />
+              </button>
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                [attr.aria-label]="'Supprimer le projet ' + project.name"
+                title="Supprimer"
+                (click)="remove(project)"
+              >
+                <app-icon name="trash" />
+              </button>
+            </span>
+          </div>
+          @if (project.description) {
+            <p class="meta project-description">{{ project.description }}</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (archived().length > 0) {
+    <section class="archived" aria-labelledby="archived-title">
+      <h2 id="archived-title" class="archived-title">Projets archivés</h2>
+      <ul class="list">
+        @for (project of archived(); track project.id) {
+          <li class="list-row">
+            <a class="list-row-title" [routerLink]="['/modelisation', project.id]">{{
+              project.name
+            }}</a>
+            <button
+              type="button"
+              class="button"
+              [attr.aria-label]="'Rétablir le projet ' + project.name"
+              (click)="setArchived(project, false)"
+            >
+              Rétablir
+            </button>
+            <button
+              type="button"
+              class="button button-icon button-ghost"
+              [attr.aria-label]="'Supprimer le projet ' + project.name"
+              title="Supprimer"
+              (click)="remove(project)"
+            >
+              <app-icon name="trash" />
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

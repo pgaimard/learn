@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Project } from '../projects/project.entity.js';
 import { UeModule } from '../ue/ue.module.js';
+import { FileOwnersService } from './file-owners.service.js';
 import { FileStorageService } from './file-storage.service.js';
 import { FilesController } from './files.controller.js';
 import { FilesService } from './files.service.js';
@@ -11,11 +13,12 @@ import { FoldersService } from './folders/folders.service.js';
 import { StoredFile } from './stored-file.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Folder, StoredFile]), UeModule],
+  imports: [TypeOrmModule.forFeature([Folder, StoredFile, Project]), UeModule],
   controllers: [FoldersController, FilesController],
   providers: [
     FoldersService,
     FilesService,
+    FileOwnersService,
     FileStorageService,
     CourseFoldersService,
   ],

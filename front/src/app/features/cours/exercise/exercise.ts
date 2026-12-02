@@ -15,7 +15,7 @@ export interface OpenedExercise {
 // Blocs admis dans l'énoncé et le corrigé : tout bloc du cours sauf un titre, qui
 // entrerait dans le sommaire. La même liste que dans l'API.
 const BODY =
-  '(paragraph | bulletList | orderedList | blockquote | codeBlock | table | figure | callout)+';
+  '(paragraph | bulletList | orderedList | blockquote | codeBlock | table | figure | diagram | callout)+';
 
 // Clé d'un exercice créé dans l'éditeur : elle le désigne dans le cours et rattachera ses
 // réponses. Même forme que dans l'API (minuscules, chiffres, tirets).

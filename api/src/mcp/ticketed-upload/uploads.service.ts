@@ -68,7 +68,7 @@ export class UploadsService {
       this.courseFolders.attach(manager, course),
     );
     const file = await this.filesService.upload(
-      course.ue?.code ?? '',
+      { ueId: course.ueId, projectId: null },
       folder.id,
       {
         ...upload,

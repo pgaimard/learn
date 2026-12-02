@@ -1,0 +1,128 @@
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (project(); as project) {
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/modelisation">Modélisation</a>
+    <span aria-hidden="true">/</span>
+    <span>{{ project.name }}</span>
+  </nav>
+
+  <div class="page-header">
+    <h1>{{ project.name }}</h1>
+    @if (project.archivedAt) {
+      <span class="pill">Archivé</span>
+    }
+  </div>
+  @if (project.description) {
+    <p class="meta description">{{ project.description }}</p>
+  }
+
+  <section class="rubric" aria-labelledby="notes-title">
+    <div class="page-header rubric-header">
+      <h2 id="notes-title">Documents</h2>
+      <button type="button" class="button" (click)="addNote()">
+        <app-icon name="plus" />Nouveau document
+      </button>
+    </div>
+
+    @if (notes().length === 0) {
+      <p class="empty">Aucun document pour l’instant.</p>
+    } @else {
+      <ol
+        class="note-grid"
+        cdkDropList
+        cdkDropListOrientation="mixed"
+        (cdkDropListDropped)="reorder({ from: $event.previousIndex, to: $event.currentIndex })"
+      >
+        @for (note of notes(); track note.id) {
+          <li class="card note" cdkDrag>
+            <div class="note-top">
+              <button
+                type="button"
+                class="sort-handle"
+                cdkDragHandle
+                [appSortKeys]="$index"
+                (sorted)="reorder($event)"
+                [attr.aria-label]="
+                  'Déplacer le document ' + note.title + ' : faire glisser, ou flèches haut et bas'
+                "
+                title="Glisser pour réordonner"
+              >
+                <app-icon name="grip" />
+              </button>
+              <h3>
+                <a [routerLink]="['/modelisation', project.id, 'documents', note.id]">{{
+                  note.title
+                }}</a>
+              </h3>
+              <span class="note-actions">
+                <a
+                  class="button button-icon button-ghost"
+                  [routerLink]="['/modelisation', project.id, 'documents', note.id, 'edition']"
+                  [attr.aria-label]="'Modifier le document ' + note.title"
+                  title="Modifier"
+                >
+                  <app-icon name="pencil" />
+                </a>
+                <button
+                  type="button"
+                  class="button button-icon button-ghost"
+                  [attr.aria-label]="'Supprimer le document ' + note.title"
+                  title="Supprimer"
+                  (click)="remove(note)"
+                >
+                  <app-icon name="trash" />
+                </button>
+              </span>
+            </div>
+            @if (note.excerpt) {
+              <p class="meta note-excerpt">{{ note.excerpt }}</p>
+            }
+            <p class="meta note-date">modifié le {{ note.updatedAt | date: 'dd/MM/yyyy' }}</p>
+          </li>
+        }
+      </ol>
+    }
+  </section>
+
+  <section class="rubric" aria-labelledby="diagrams-title">
+    <app-project-diagrams [projectId]="project.id" />
+  </section>
+
+  <section class="rubric" aria-labelledby="models-title">
+    <div class="page-header rubric-header">
+      <h2 id="models-title">Modélisation</h2>
+    </div>
+    <ul class="data-grid">
+      <li class="card data-card">
+        <h3>
+          <a [routerLink]="['/modelisation', project.id, 'dictionnaire']"
+            >Dictionnaire de données</a
+          >
+        </h3>
+        <p class="meta">Les données du projet : nom, type, longueur, règles.</p>
+      </li>
+      <li class="card data-card">
+        <h3><a [routerLink]="['/modelisation', project.id, 'mcd']">MCD</a></h3>
+        <p class="meta">Les entités et les associations, dessinées en vues.</p>
+      </li>
+      <li class="card data-card">
+        <h3><a [routerLink]="['/modelisation', project.id, 'mld']">MLD</a></h3>
+        <p class="meta">Les tables et leurs clés, calculées à partir du MCD.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="rubric" aria-labelledby="attachments-title">
+    <div class="page-header rubric-header">
+      <h2 id="attachments-title">Pièces jointes</h2>
+    </div>
+    <app-file-browser [projectId]="project.id" [folderId]="folderId()" />
+  </section>
+} @else if (errors().length === 0) {
+  <p>Chargement…</p>
+}

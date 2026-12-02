@@ -374,7 +374,7 @@ export const QuizExplanation = Node.create({
   name: 'quizExplanation',
   // Tout bloc du cours sauf un titre, qui entrerait dans le sommaire.
   content:
-    '(paragraph | bulletList | orderedList | blockquote | codeBlock | table | figure | callout)+',
+    '(paragraph | bulletList | orderedList | blockquote | codeBlock | table | figure | diagram | callout)+',
   defining: true,
 
   parseHTML() {

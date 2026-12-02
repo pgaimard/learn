@@ -44,6 +44,115 @@ describe('DiagramEditor', () => {
     expect(finish()).toEqual(DIAGRAM);
   });
 
+  it('signale chaque modification du dessin, annulation comprise', async () => {
+    const changes: Diagram[] = [];
+    fixture.componentInstance.changed.subscribe((diagram) => changes.push(diagram));
+
+    button('Ajouter : Losange').click();
+    expect(changes.at(-1)?.nodes).toHaveLength(3);
+    // Le bouton « Annuler » s'active au rendu suivant.
+    await fixture.whenStable();
+
+    button('Annuler').click();
+    expect(changes.at(-1)?.nodes).toHaveLength(2);
+  });
+
+  it('propose les formes du schéma libre, dans l’ordre de la palette', () => {
+    const labels = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'button[aria-label^="Ajouter : "]',
+      ),
+    ].map((entry) => entry.getAttribute('aria-label'));
+
+    expect(labels).toEqual([
+      'Ajouter : Rectangle',
+      'Ajouter : Rectangle arrondi',
+      'Ajouter : Ellipse',
+      'Ajouter : Losange',
+      'Ajouter : Cylindre',
+      'Ajouter : Note',
+      'Ajouter : Texte libre',
+      'Ajouter : Conteneur',
+    ]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.kind')?.textContent).toBe(
+      'Schéma',
+    );
+  });
+
+  it('pose chaque forme de la palette à sa taille, avec son texte de départ', () => {
+    for (const label of ['Cylindre', 'Texte libre', 'Conteneur']) {
+      button(`Ajouter : ${label}`).click();
+    }
+
+    const added = finish().nodes.slice(2);
+
+    expect(added.map(({ shape, width, height, text }) => ({ shape, width, height, text }))).toEqual(
+      [
+        { shape: 'cylinder', width: 80, height: 90, text: undefined },
+        { shape: 'text', width: 120, height: 30, text: 'Texte' },
+        { shape: 'container', width: 260, height: 180, text: 'Zone' },
+      ],
+    );
+  });
+
+  describe('schéma vide', () => {
+    const EMPTY: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
+
+    function pressed(): string[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+          '.modes button[aria-pressed="true"]',
+        ),
+      ].map((entry) => entry.textContent.trim());
+    }
+
+    function choose(label: string): void {
+      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.modes button',
+      );
+      [...buttons].find((entry) => entry.textContent.trim() === label)?.click();
+    }
+
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(DiagramEditor);
+      fixture.componentRef.setInput('diagram', EMPTY);
+      closed = [];
+      fixture.componentInstance.closed.subscribe((diagram) => closed.push(diagram));
+      await fixture.whenStable();
+    });
+
+    it('propose de choisir entre schéma libre et MCD, puis prend la palette du mode', async () => {
+      expect(pressed()).toEqual(['Schéma libre']);
+
+      choose('MCD (Merise)');
+      await fixture.whenStable();
+
+      expect(pressed()).toEqual(['MCD (Merise)']);
+      button('Ajouter : Entité').click();
+      const diagram = finish();
+      expect(diagram.mode).toBe('merise');
+      expect(diagram.nodes[0]).toMatchObject({ shape: 'entity', text: 'Entité' });
+    });
+
+    it('ne propose plus le choix dès qu’une forme est posée', async () => {
+      button('Ajouter : Rectangle').click();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.modes')).toBeNull();
+    });
+
+    it('ne propose pas le choix à un schéma qui ne peut être que libre', async () => {
+      fixture.componentRef.setInput('modeChoice', false);
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.modes')).toBeNull();
+    });
+  });
+
+  it('ne propose pas de changer le mode d’un schéma qui a des formes', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('.modes')).toBeNull();
+  });
+
   it('ajoute la forme choisie dans la palette', () => {
     button('Ajouter : Losange').click();
 
@@ -162,5 +271,34 @@ describe('DiagramEditor', () => {
     await fixture.whenStable();
     expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('false');
     expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  describe('dessin verrouillé', () => {
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(DiagramEditor);
+      fixture.componentRef.setInput('diagram', DIAGRAM);
+      fixture.componentRef.setInput('locked', true);
+      fixture.componentInstance.closed.subscribe((diagram) => closed.push(diagram));
+      await fixture.whenStable();
+    });
+
+    it('ne propose ni forme, ni lien, ni style, ni action', () => {
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('.palette')).toBeNull();
+      expect(element.querySelector('app-diagram-style-bar')).toBeNull();
+      expect(element.querySelector('button[aria-label="Actions sur la sélection"]')).toBeNull();
+      expect(element.querySelector('.kind')).toBeNull();
+    });
+
+    it('ne supprime ni ne duplique rien au clavier, mais déplace aux flèches', () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true }));
+      expect(finish()).toEqual(DIAGRAM);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      expect(finish().nodes.map((node) => node.x)).toEqual([10, 210]);
+    });
   });
 });

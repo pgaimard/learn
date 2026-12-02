@@ -33,6 +33,12 @@ import { CreateObjectSnapshots1796600000000 } from './1796600000000-create-objec
 import { AllowCourseCreationSnapshots1796700000000 } from './1796700000000-allow-course-creation-snapshots.js';
 import { CreateUploadTickets1796800000000 } from './1796800000000-create-upload-tickets.js';
 import { AddUploadTicketAltText1796900000000 } from './1796900000000-add-upload-ticket-alt-text.js';
+import { CreateProjects1797000000000 } from './1797000000000-create-projects.js';
+import { CreateProjectNotes1797100000000 } from './1797100000000-create-project-notes.js';
+import { CreateProjectNoteImages1797200000000 } from './1797200000000-create-project-note-images.js';
+import { AddProjectFiles1797300000000 } from './1797300000000-add-project-files.js';
+import { CreateProjectDiagrams1797400000000 } from './1797400000000-create-project-diagrams.js';
+import { CreateProjectModels1797500000000 } from './1797500000000-create-project-models.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -70,4 +76,10 @@ export const migrations = [
   AllowCourseCreationSnapshots1796700000000,
   CreateUploadTickets1796800000000,
   AddUploadTicketAltText1796900000000,
+  CreateProjects1797000000000,
+  CreateProjectNotes1797100000000,
+  CreateProjectNoteImages1797200000000,
+  AddProjectFiles1797300000000,
+  CreateProjectDiagrams1797400000000,
+  CreateProjectModels1797500000000,
 ];

@@ -213,7 +213,8 @@ export class ExerciseWorkspace {
       await firstValueFrom(
         this.attemptsService.saveDraft(this.courseId(), this.exercise().key, answer),
       );
-      this.answer.set(answer);
+      // L'éditeur garde la main sur la réponse : la lui redonner ici le rechargerait, et le
+      // curseur quitterait l'endroit où l'on écrit.
       // Une frappe pendant l'envoi a relancé l'attente : elle garde la main.
       if (this.draftTimer === null) {
         this.draftState.set('saved');

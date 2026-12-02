@@ -1,6 +1,14 @@
 import { Cell, Graph } from '@maxgraph/core';
 import { ArrowKind, DiagramColor, DiagramEdge, TextSize } from './diagram';
-import { edgeFields, edgeStyle, GROUP_SHAPE, nodeFields, nodeStyle } from './diagram-style';
+import { graphMode } from './diagram-graph';
+import {
+  defaultEndArrow,
+  edgeFields,
+  edgeStyle,
+  GROUP_SHAPE,
+  nodeFields,
+  nodeStyle,
+} from './diagram-style';
 
 // Style de la sélection dans l'éditeur de schémas : ce que la barre de styles montre, et ce
 // qu'elle change. Tout passe par le format des schémas, traduit par diagram-style.
@@ -34,12 +42,17 @@ function targets(cells: Cell[]): Cell[] {
   return cells.flatMap((cell) => (isGroup(cell) ? targets(cell.getChildren()) : [cell]));
 }
 
-function linkStyle(edge: Cell): NonNullable<SelectionStyle['link']> {
-  const fields = edgeFields(edge.getStyle());
+// Pointe d'arrivée d'un lien qui n'en donne pas, selon le mode du schéma dessiné.
+function defaultEnd(graph: Graph): ArrowKind {
+  return defaultEndArrow(graphMode(graph));
+}
+
+function linkStyle(graph: Graph, edge: Cell): NonNullable<SelectionStyle['link']> {
+  const fields = edgeFields(edge.getStyle(), defaultEnd(graph));
   return {
     routing: fields.routing ?? 'straight',
     startArrow: fields.startArrow ?? 'none',
-    endArrow: fields.endArrow ?? 'arrow',
+    endArrow: fields.endArrow ?? defaultEnd(graph),
     dashed: fields.dashed ?? false,
   };
 }
@@ -50,13 +63,15 @@ export function selectionStyle(graph: Graph): SelectionStyle | null {
   if (!first) {
     return null;
   }
-  const fields = first.isEdge() ? edgeFields(first.getStyle()) : nodeFields(first.getStyle());
+  const fields = first.isEdge()
+    ? edgeFields(first.getStyle(), defaultEnd(graph))
+    : nodeFields(first.getStyle());
   const edge = cells.find((cell) => cell.isEdge());
   return {
     color: fields.color ?? 'neutral',
     strokeWidth: fields.strokeWidth ?? 1,
     textSize: fields.textSize ?? 'medium',
-    ...(edge ? { link: linkStyle(edge) } : {}),
+    ...(edge ? { link: linkStyle(graph, edge) } : {}),
   };
 }
 
@@ -73,7 +88,8 @@ function restyleNode(graph: Graph, cell: Cell, change: StyleChange): void {
 
 function restyleEdge(graph: Graph, cell: Cell, change: StyleChange): void {
   const model = graph.getDataModel();
-  model.setStyle(cell, edgeStyle({ ...edgeFields(cell.getStyle()), ...change }));
+  const end = defaultEnd(graph);
+  model.setStyle(cell, edgeStyle({ ...edgeFields(cell.getStyle(), end), ...change }, end));
   const geometry = cell.getGeometry();
   // Un lien redevenu droit perd ses coudes : ses points de passage n'ont plus de sens.
   if (change.routing === 'straight' && geometry?.points?.length) {

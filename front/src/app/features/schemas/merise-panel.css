@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 17.5rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+}
+
+.attributes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attribute {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.attribute-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.cardinalities {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.cardinalities .button {
+  flex: 1;
+  justify-content: center;
+  font-family: var(--font-mono);
+}
+
+.cardinalities .button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}

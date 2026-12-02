@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { FileOwnersService } from '../file-owners.service.js';
 import { CreateFolderDto, UpdateFolderDto } from './folder.dto.js';
 import { FolderSummary, FoldersService } from './folders.service.js';
 
@@ -19,21 +20,46 @@ const parseId = new ParseIntPipe({
   exceptionFactory: () => new NotFoundException('Ce dossier n’existe pas.'),
 });
 
+const parseProjectId = new ParseIntPipe({
+  exceptionFactory: () => new NotFoundException('Ce projet n’existe pas.'),
+});
+
 @Controller()
 export class FoldersController {
-  constructor(private readonly foldersService: FoldersService) {}
+  constructor(
+    private readonly foldersService: FoldersService,
+    private readonly owners: FileOwnersService,
+  ) {}
 
   @Get('ues/:code/folders')
-  findAllByUe(@Param('code') code: string): Promise<FolderSummary[]> {
-    return this.foldersService.findAllByUe(code);
+  async findAllByUe(@Param('code') code: string): Promise<FolderSummary[]> {
+    return this.foldersService.findAll(await this.owners.ofUe(code));
   }
 
   @Post('ues/:code/folders')
-  create(
+  async createInUe(
     @Param('code') code: string,
     @Body() input: CreateFolderDto,
   ): Promise<FolderSummary> {
-    return this.foldersService.create(code, input);
+    return this.foldersService.create(await this.owners.ofUe(code), input);
+  }
+
+  @Get('projects/:projectId/folders')
+  async findAllByProject(
+    @Param('projectId', parseProjectId) projectId: number,
+  ): Promise<FolderSummary[]> {
+    return this.foldersService.findAll(await this.owners.ofProject(projectId));
+  }
+
+  @Post('projects/:projectId/folders')
+  async createInProject(
+    @Param('projectId', parseProjectId) projectId: number,
+    @Body() input: CreateFolderDto,
+  ): Promise<FolderSummary> {
+    return this.foldersService.create(
+      await this.owners.ofProject(projectId),
+      input,
+    );
   }
 
   @Patch('folders/:id')

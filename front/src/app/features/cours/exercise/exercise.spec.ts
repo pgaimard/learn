@@ -74,6 +74,26 @@ describe('exercice', () => {
     expect(opened?.solution.content?.[0].content?.[0].text).toBe('42.');
   });
 
+  it('garde un schéma placé dans l’énoncé ou le corrigé, comme l’API le permet', () => {
+    const diagram: ContentNode = {
+      type: 'diagram',
+      attrs: { diagram: { version: 1, mode: 'merise', nodes: [], edges: [] } },
+    };
+    const { editor: created } = setup(true, {
+      ...EXERCISE,
+      content: [
+        { type: 'exerciseStatement', content: [paragraph('Dessinez le MCD.'), diagram] },
+        { type: 'exerciseSolution', content: [diagram] },
+      ],
+    });
+    const exercise = created.state.doc.child(0);
+
+    // Le document respecte le schéma de l'éditeur : le schéma est à sa place.
+    expect(() => created.state.doc.check()).not.toThrow();
+    expect(exercise.child(0).child(1).type.name).toBe('diagram');
+    expect(exercise.child(1).child(0).attrs['diagram']).toMatchObject({ mode: 'merise' });
+  });
+
   it('en lecture, montre le titre et le bouton qui ouvre l’exercice', () => {
     const { host } = setup(false, EXERCISE);
 

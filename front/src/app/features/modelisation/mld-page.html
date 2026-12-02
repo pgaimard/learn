@@ -1,0 +1,89 @@
+@if (project(); as project) {
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/modelisation">Modélisation</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/modelisation', project.id]">{{ project.name }}</a>
+    <span aria-hidden="true">/</span>
+    <span>MLD</span>
+  </nav>
+}
+
+<div class="page-header">
+  <h1>MLD</h1>
+</div>
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (isLoading()) {
+  <p>Chargement…</p>
+} @else if (errors().length > 0) {
+  <!-- La lecture a échoué : l'erreur est affichée plus haut. -->
+} @else if (relations().length === 0) {
+  <p class="empty">
+    Le MCD ne donne encore aucune table. Le MLD se calcule à partir de ses entités et de ses
+    associations.
+  </p>
+} @else {
+  <p class="meta legend">
+    Calculé à partir du MCD, en lecture seule. Clé primaire <span class="primary">soulignée</span>,
+    clé étrangère précédée de #. Dans le diagramme, les tables se déplacent et leur disposition est
+    conservée.
+  </p>
+  <section aria-labelledby="diagram-title">
+    <h2 id="diagram-title">Diagramme relationnel</h2>
+    <button
+      type="button"
+      class="card preview"
+      aria-label="Ouvrir le diagramme relationnel"
+      (click)="open()"
+    >
+      <app-diagram-preview [diagram]="diagram()" />
+    </button>
+  </section>
+
+  <h2 id="notation-title">Notation textuelle</h2>
+  <ul class="relations" aria-labelledby="notation-title">
+    @for (relation of relations(); track relation.id) {
+      <li>
+        <!-- Chaque morceau a sa balise : aucun blanc du gabarit ne se glisse dans la notation. -->
+        <p class="relation">
+          <strong>{{ relation.name }}</strong>
+          <span>(</span>
+          @for (column of relation.columns; track column.id) {
+            <span [class.primary]="column.primary"
+              >{{ column.foreign ? '#' : '' }}{{ column.name }}</span
+            >
+            @if (!$last) {
+              <span>{{ ', ' }}</span>
+            }
+          }
+          <span>)</span>
+        </p>
+        @for (reference of relation.references; track reference.id) {
+          <p class="meta reference">
+            {{ reference.columns }} désigne {{ reference.target
+            }}{{ reference.unique ? ', unique' : '' }}
+          </p>
+        }
+      </li>
+    }
+  </ul>
+}
+
+@if (edited(); as target) {
+  <!-- L'éditeur de schémas et sa bibliothèque de dessin ne sont chargés qu'à la demande. -->
+  @defer {
+    <app-diagram-editor
+      [diagram]="target"
+      heading="MLD – diagramme relationnel"
+      [status]="status()"
+      [locked]="true"
+      (changed)="onChanged($event)"
+      (closed)="onClosed($event)"
+    />
+  }
+}

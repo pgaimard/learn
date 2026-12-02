@@ -1,0 +1,142 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.625rem;
+}
+
+.search {
+  box-sizing: border-box;
+  width: 16.25rem;
+  max-width: 100%;
+  height: 1.875rem;
+  padding: 0 0.5625rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.search:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+/* Le tableau défile dans son cadre quand il est plus large que l'écran. */
+.table-frame {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+th,
+td {
+  padding: 0.4375rem 0.75rem;
+  border-top: 1px solid var(--color-border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  border-top: 0;
+  background: var(--color-raised);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+tbody th {
+  /* Assez large pour qu'un nom courant tienne sur une ligne. */
+  min-width: 11rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sort:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.type {
+  white-space: nowrap;
+}
+
+.owner {
+  white-space: nowrap;
+}
+
+.description {
+  width: 38%;
+  white-space: pre-line;
+}
+
+.rule {
+  display: block;
+}
+
+.actions {
+  width: 1%;
+  padding-block: 0.125rem;
+  white-space: nowrap;
+}
+
+.pending {
+  margin-bottom: 1.5rem;
+}
+
+h2 {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pending .meta {
+  margin: 0 0 0.625rem;
+}
+
+/* La teinte du tableau du dictionnaire, à demi transparente : ces données attendent. */
+.pending .table-frame {
+  background: color-mix(in srgb, var(--color-surface) 50%, transparent);
+}
+
+.pending thead th {
+  background: color-mix(in srgb, var(--color-raised) 50%, transparent);
+}
+
+/* Le bouton « Qualifier » et la corbeille se suivent sur la même ligne. */
+.pending .actions .button {
+  vertical-align: middle;
+}
+
+/* Plus bas que la ligne, pour ne pas toucher ses bords. */
+.pending .actions .button:not(.button-icon) {
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+}

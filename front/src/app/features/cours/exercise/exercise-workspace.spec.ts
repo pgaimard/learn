@@ -129,6 +129,20 @@ describe('ExerciseWorkspace', () => {
     expect(closed).toBe(1);
   });
 
+  it('ne recharge pas l’éditeur quand le brouillon s’enregistre : le curseur reste en place', async () => {
+    await setup({ draft: { ...attempt(9, 'Mon brouillon'), submittedAt: null }, attempts: [] });
+    const editor = fixture.debugElement.query(By.directive(ContentEditor))
+      .componentInstance as ContentEditor;
+    const loaded = editor.content();
+    edit();
+
+    host.querySelector<HTMLButtonElement>('[aria-label="Fermer l’exercice"]')?.click();
+    await settle();
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(editor.content()).toBe(loaded);
+  });
+
   it('ferme sans enregistrer quand rien n’a été saisi', async () => {
     await setup({ draft: null, attempts: [] });
 

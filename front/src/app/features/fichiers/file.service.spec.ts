@@ -18,8 +18,8 @@ describe('FileService', () => {
   afterEach(() => http.verify());
 
   it('gère les dossiers d’une UE', () => {
-    service.listFolders('UTC502').subscribe();
-    service.createFolder('UTC502', 'TD', 4).subscribe();
+    service.listFolders({ ueCode: 'UTC502' }).subscribe();
+    service.createFolder({ ueCode: 'UTC502' }, 'TD', 4).subscribe();
     service.renameFolder(4, 'Travaux dirigés').subscribe();
     service.removeFolder(4).subscribe();
 
@@ -34,8 +34,8 @@ describe('FileService', () => {
   });
 
   it('liste les fichiers de la racine ou d’un dossier', () => {
-    service.listFiles('UTC502', null).subscribe();
-    service.listFiles('UTC502', 4).subscribe();
+    service.listFiles({ ueCode: 'UTC502' }, null).subscribe();
+    service.listFiles({ ueCode: 'UTC502' }, 4).subscribe();
 
     http.expectOne('/api/ues/UTC502/files');
     http.expectOne('/api/ues/UTC502/files?folder=4');
@@ -44,7 +44,7 @@ describe('FileService', () => {
   it('envoie un fichier dans un dossier en formulaire multipart', () => {
     const file = new File(['x'], 'notes.txt');
 
-    service.upload('UTC502', 4, file).subscribe();
+    service.upload({ ueCode: 'UTC502' }, 4, file).subscribe();
 
     const body = http.expectOne({ method: 'POST', url: '/api/ues/UTC502/files' }).request
       .body as FormData;
@@ -53,7 +53,7 @@ describe('FileService', () => {
   });
 
   it('n’indique pas de dossier pour un envoi à la racine', () => {
-    service.upload('UTC502', null, new File(['x'], 'notes.txt')).subscribe();
+    service.upload({ ueCode: 'UTC502' }, null, new File(['x'], 'notes.txt')).subscribe();
 
     const body = http.expectOne('/api/ues/UTC502/files').request.body as FormData;
     expect(body.has('folderId')).toBe(false);

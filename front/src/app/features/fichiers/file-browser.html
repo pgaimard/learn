@@ -8,7 +8,7 @@
       [class.is-drop-target]="dropTarget() === null"
       [attr.aria-current]="folderId() === null ? 'page' : null"
     >
-      {{ ueCode() }}
+      {{ rootName() }}
     </a>
     @for (folder of path() ?? []; track folder.id; let last = $last) {
       <span class="meta" aria-hidden="true">/</span>
@@ -46,7 +46,7 @@
     <p class="form-error">{{ error }}</p>
   }
   @if (path() === null && !isLoading()) {
-    <p class="form-error">Ce dossier n’existe pas ou plus dans cette UE.</p>
+    <p class="form-error">Ce dossier n’existe pas ou plus.</p>
   }
 </div>
 
@@ -229,7 +229,7 @@
 @if (moving(); as file) {
   <app-folder-picker
     [fileName]="file.name"
-    [rootName]="ueCode()"
+    [rootName]="rootName()"
     [folders]="folders()"
     [currentFolderId]="file.folderId"
     (picked)="moveTo($event)"

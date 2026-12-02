@@ -10,7 +10,24 @@ export type NodeShape =
   | 'note'
   | 'text'
   | 'container'
-  | 'group';
+  | 'group'
+  // Mode Merise.
+  | 'entity'
+  | 'association';
+
+// « free » est le schéma libre, « merise » le modèle conceptuel de données.
+export type DiagramMode = 'free' | 'merise';
+
+// Cardinalité d'une entité dans une association : minimum, maximum.
+export type Cardinality = '0,1' | '1,1' | '0,n' | '1,n';
+
+// Attribut d'une entité ou d'une association ; son identifiant est unique dans le schéma.
+export interface DiagramAttribute {
+  id: string;
+  name: string;
+  // Fait partie de l'identifiant de l'entité ; absent : non.
+  identifier?: boolean;
+}
 
 // Noms de couleur : leur teinte dépend du thème.
 export type DiagramColor = 'neutral' | 'teal' | 'blue' | 'amber' | 'purple' | 'pink' | 'green';
@@ -44,6 +61,8 @@ export interface DiagramNode extends DiagramStyle {
   text?: string;
   // Conteneur ou groupe qui porte la forme ; absent au premier niveau.
   parent?: string;
+  // Mode Merise : attributs d'une entité ou d'une association, dans l'ordre d'affichage.
+  attributes?: DiagramAttribute[];
 }
 
 export interface DiagramEdge extends DiagramStyle {
@@ -51,7 +70,8 @@ export interface DiagramEdge extends DiagramStyle {
   source: string;
   target: string;
   // Absents : tracé droit, pas de pointe au départ (« none »), une flèche pleine à
-  // l'arrivée (« arrow »), trait plein.
+  // l'arrivée (« arrow »), trait plein. Dans un schéma Merise, un lien sans « endArrow »
+  // n'a pas de pointe.
   routing?: 'straight' | 'orthogonal';
   startArrow?: ArrowKind;
   endArrow?: ArrowKind;
@@ -59,12 +79,17 @@ export interface DiagramEdge extends DiagramStyle {
   label?: string;
   // Points de passage posés à la main, de la source vers la cible.
   points?: DiagramPoint[];
+  // Mode Merise, entre une entité et une association : la cardinalité, le rôle de l'entité
+  // et l'identification relative, qui demande la cardinalité 1,1.
+  cardinality?: Cardinality;
+  role?: string;
+  relative?: boolean;
 }
 
 // L'ordre des formes est leur ordre d'empilement : la dernière est au-dessus.
 export interface Diagram {
   version: 1;
-  mode: 'free';
+  mode: DiagramMode;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
 }
