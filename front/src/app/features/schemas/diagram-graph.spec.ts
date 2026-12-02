@@ -1,3 +1,4 @@
+import { Cell } from '@maxgraph/core';
 import meriseExample from '../../../../../contracts/diagram-merise.example.json';
 import example from '../../../../../contracts/diagram.example.json';
 import { Diagram } from './diagram';
@@ -102,6 +103,41 @@ describe('readDiagram', () => {
     const pointed = { ...diagram, edges: [{ ...first, endArrow: 'arrow' as const }, ...others] };
 
     expect(roundTrip(pointed).edges[0]).toEqual(pointed.edges[0]);
+  });
+});
+
+describe('lien en boucle', () => {
+  it('suit sa forme quand elle se déplace', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const graph = createGraph(container);
+    drawDiagram(graph, {
+      version: 1,
+      mode: 'free',
+      nodes: [{ id: 'a', shape: 'rectangle', x: 0, y: 0, width: 100, height: 60 }],
+      edges: [
+        {
+          id: 'boucle',
+          source: 'a',
+          target: 'a',
+          points: [
+            { x: 130, y: 10 },
+            { x: 130, y: 50 },
+          ],
+        },
+      ],
+    });
+
+    graph.moveCells([graph.getDataModel().getCell('a') as Cell], 40, 20);
+    const moved = readDiagram(graph);
+    graph.destroy();
+    container.remove();
+
+    expect(moved.nodes[0]).toMatchObject({ x: 40, y: 20 });
+    expect(moved.edges[0].points).toEqual([
+      { x: 170, y: 30 },
+      { x: 170, y: 70 },
+    ]);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   DataItem,
   DataItemInput,
   DataModel,
+  LogicalLayout,
   ModelAssociation,
   ModelEntity,
   ModelLink,
@@ -50,7 +51,9 @@ export type DataModelOperation =
   | ElementOperations<'entity', ModelEntity>
   | ElementOperations<'association', ModelAssociation>
   | ElementOperations<'link', ModelLink>
-  | ElementOperations<'view', ModelView>;
+  | ElementOperations<'view', ModelView>
+  // La disposition du diagramme du MLD se remplace d'un bloc.
+  | { op: 'set_logical_layout'; layout: LogicalLayout };
 
 @Injectable({ providedIn: 'root' })
 export class ProjectModelService {

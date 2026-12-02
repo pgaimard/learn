@@ -175,26 +175,36 @@ function linkOperations(model: DataModel, view: ModelView, diagram: Diagram): Da
   return operations;
 }
 
-// Ce que la vue garde du dessin : la place de chaque forme, et le tracé des liens coudés.
-function viewOperation(view: ModelView, diagram: Diagram): DataModelOperation[] {
-  const shapes = new Map(diagram.nodes.map((node) => [node.id, node.shape]));
-  const nodes: ViewNode[] = diagram.nodes
-    .filter((node) => node.shape === 'entity' || node.shape === 'association')
-    .map(({ id, x, y, width, height, color }) => ({
-      id,
-      x,
-      y,
-      width,
-      height,
-      ...(color ? { color } : {}),
-    }));
-  const links: ViewLink[] = diagram.edges
-    .filter((edge) => linkEnds(edge, shapes) && (edge.routing === 'orthogonal' || edge.points))
+// Place de chaque forme d'un dessin.
+export function nodePlaces(nodes: DiagramNode[]): ViewNode[] {
+  return nodes.map(({ id, x, y, width, height, color }) => ({
+    id,
+    x,
+    y,
+    width,
+    height,
+    ...(color ? { color } : {}),
+  }));
+}
+
+// Tracé des liens d'un dessin qui ne sont pas droits.
+export function linkTraces(edges: DiagramEdge[]): ViewLink[] {
+  return edges
+    .filter((edge) => edge.routing === 'orthogonal' || edge.points)
     .map(({ id, routing, points }) => ({
       id,
       ...(routing ? { routing } : {}),
       ...(points?.length ? { points } : {}),
     }));
+}
+
+// Ce que la vue garde du dessin : la place de chaque forme, et le tracé des liens coudés.
+function viewOperation(view: ModelView, diagram: Diagram): DataModelOperation[] {
+  const shapes = new Map(diagram.nodes.map((node) => [node.id, node.shape]));
+  const nodes = nodePlaces(
+    diagram.nodes.filter((node) => node.shape === 'entity' || node.shape === 'association'),
+  );
+  const links = linkTraces(diagram.edges.filter((edge) => linkEnds(edge, shapes)));
   return same(view.nodes, nodes) && same(view.links, links)
     ? []
     : [{ op: 'update_view', id: view.id, changes: { nodes, links } }];

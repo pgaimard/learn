@@ -139,6 +139,9 @@ export class DiagramEditor {
 
   // Faux pour un schéma dont le mode est imposé : le choix n'est pas proposé.
   readonly modeChoice = input(true);
+  // Vrai pour un dessin calculé, comme le diagramme du MLD : on y déplace les formes et on
+  // y retrace les liens, sans rien créer, écrire ni supprimer.
+  readonly locked = input(false);
   // Faux pour une vue d'un modèle, qui ne porte ni note ni texte libre.
   readonly annotations = input(true);
   // Identifiants déjà pris ailleurs dans le modèle dont le schéma est une vue : ceux des
@@ -246,7 +249,7 @@ export class DiagramEditor {
     graph.isToggleEvent = (event: MouseEvent) => event.shiftKey || isToggle(event);
     // Option (Alt) tenue pendant un glisser, avec ou sans Cmd : la sélection est dupliquée
     // et c'est la copie qui se déplace. La touche ne coupe plus l'aimantation à la grille.
-    graph.isCloneEvent = (event: MouseEvent) => event.altKey;
+    graph.isCloneEvent = (event: MouseEvent) => event.altKey && !this.locked();
     graph.isGridEnabledEvent = () => true;
     // Sans cela, Option lancerait une sélection au lasso même au-dessus d'une forme.
     const lasso = graph.getPlugin<RubberBandHandler>('RubberBandHandler');
@@ -257,12 +260,25 @@ export class DiagramEditor {
     graph.setDisconnectOnMove(false);
     // Une forme déposée sur un conteneur y entre.
     graph.setDropEnabled(true);
+    if (this.locked()) {
+      this.lock(graph);
+    }
     graph.setGridSize(GRID);
     reserveIds(graph, this.reservedIds());
     drawDiagram(graph, this.diagram());
     this.center(graph);
     this.watch(graph, container);
     return graph;
+  }
+
+  // Dessin verrouillé : ce qui est dessiné ne change pas, seule sa disposition bouge.
+  private lock(graph: Graph): void {
+    graph.setCellsEditable(false);
+    graph.setCellsDeletable(false);
+    graph.setCellsResizable(false);
+    graph.setCellsCloneable(false);
+    graph.setCellsDisconnectable(false);
+    graph.setDropEnabled(false);
   }
 
   // Tient à jour l'historique, les boutons et le zoom affichés.
@@ -500,6 +516,9 @@ export class DiagramEditor {
   // partie ; dans le vide, la sélection est levée.
   private openMenuAt(graph: Graph, event: MouseEvent): void {
     event.preventDefault();
+    if (this.locked()) {
+      return;
+    }
     const canvas = this.canvas().nativeElement.getBoundingClientRect();
     const cell = graph.getCellAt(event.clientX - canvas.left, event.clientY - canvas.top);
     if (!cell) {
@@ -583,7 +602,11 @@ export class DiagramEditor {
     }
     const command = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
-    const action = command ? COMMAND_KEYS[event.shiftKey ? `shift+${key}` : key] : PLAIN_KEYS[key];
+    const keyAction = command
+      ? COMMAND_KEYS[event.shiftKey ? `shift+${key}` : key]
+      : PLAIN_KEYS[key];
+    // Verrouillé, aucun raccourci ne coupe, ne colle ni ne supprime.
+    const action = this.locked() ? undefined : keyAction;
     const step = ARROW_STEPS[event.key];
     if (action) {
       runAction(graph, action);

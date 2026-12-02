@@ -99,6 +99,13 @@ export interface ModelView {
   links: ViewLink[];
 }
 
+// Disposition du diagramme du MLD : la place des tables, désignées par leur entité ou leur
+// association d'origine, et le tracé des clés étrangères, désignées par leur lien.
+export interface LogicalLayout {
+  nodes: ViewNode[];
+  links: ViewLink[];
+}
+
 export interface DataModel {
   version: 1;
   data: DataItem[];
@@ -106,6 +113,8 @@ export interface DataModel {
   associations: ModelAssociation[];
   links: ModelLink[];
   views: ModelView[];
+  // Absente tant que le diagramme du MLD n'a pas été arrangé à la main.
+  logical?: LogicalLayout;
 }
 
 // Donnée décrite, qui figure au dictionnaire.

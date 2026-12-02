@@ -97,6 +97,17 @@ function apply(model: DataModel, operation: unknown): void {
       detachData(model, removed.id);
       break;
     }
+    // La disposition du diagramme du MLD se remplace d'un bloc.
+    case 'set_logical_layout': {
+      const layout = operation['layout'];
+      if (!isRecord(layout)) {
+        throw new DataModelEditError(
+          '« layout » doit décrire la disposition du MLD.',
+        );
+      }
+      model.logical = layout as unknown as DataModel['logical'];
+      break;
+    }
     default:
       if (!applyConceptual(model, operation)) {
         throw new DataModelEditError(

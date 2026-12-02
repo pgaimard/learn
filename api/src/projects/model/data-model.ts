@@ -1,4 +1,5 @@
 import type {
+  LogicalLayout,
   ModelAssociation,
   ModelEntity,
   ModelLink,
@@ -64,6 +65,8 @@ export interface DataModel {
   associations: ModelAssociation[];
   links: ModelLink[];
   views: ModelView[];
+  // Absente tant que le diagramme du MLD n'a pas été arrangé à la main.
+  logical?: LogicalLayout;
 }
 
 export const EMPTY_DATA_MODEL: DataModel = {

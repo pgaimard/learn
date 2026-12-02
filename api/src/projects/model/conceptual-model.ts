@@ -62,6 +62,14 @@ export interface ViewLink {
   points?: DiagramPoint[];
 }
 
+// Disposition du diagramme du MLD : la place des tables, désignées par leur entité ou leur
+// association d'origine, et le tracé des clés étrangères, désignées par leur lien. Le MLD
+// lui-même n'est pas enregistré.
+export interface LogicalLayout {
+  nodes: ViewNode[];
+  links: ViewLink[];
+}
+
 // Vue nommée du MCD : elle ne montre que ce qu'on y pose. Un lien y apparaît dès que son
 // entité et son association y sont toutes deux.
 export interface ModelView {

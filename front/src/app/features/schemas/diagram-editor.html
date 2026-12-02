@@ -1,7 +1,9 @@
 <!-- (cancel) : fermeture par Échap, qui garde le schéma comme le bouton « Terminer ». -->
 <dialog #dialog class="workspace" aria-labelledby="diagram-editor-title" (cancel)="finish($event)">
   <header class="workspace-header">
-    @if (modeChoice() && isEmpty()) {
+    @if (locked()) {
+      <!-- Un dessin calculé n'a pas de mode à montrer : son titre le nomme. -->
+    } @else if (modeChoice() && isEmpty()) {
       <div class="modes" role="group" aria-label="Type de schéma">
         @for (entry of modes; track entry.name) {
           <button
@@ -90,66 +92,73 @@
     >
       PDF
     </button>
-    <button
-      type="button"
-      class="button button-icon button-ghost"
-      title="Actions sur la sélection (ou clic droit)"
-      aria-label="Actions sur la sélection"
-      aria-haspopup="menu"
-      (click)="openMenu()"
-    >
-      <app-icon name="dots" [size]="15" />
-    </button>
+    @if (!locked()) {
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        title="Actions sur la sélection (ou clic droit)"
+        aria-label="Actions sur la sélection"
+        aria-haspopup="menu"
+        (click)="openMenu()"
+      >
+        <app-icon name="dots" [size]="15" />
+      </button>
+    }
     <button type="button" class="button button-primary" (click)="finish()">Terminer</button>
   </header>
-  <app-diagram-style-bar [selection]="style()" (changed)="restyle($event)" />
+  @if (!locked()) {
+    <app-diagram-style-bar [selection]="style()" (changed)="restyle($event)" />
+  }
   <div #work class="work">
-    <div class="palette" role="toolbar" aria-label="Outils et formes" aria-orientation="vertical">
-      <!-- Les deux outils : l'un des deux est toujours actif. -->
-      <button
-        type="button"
-        class="button button-icon button-ghost"
-        [class.is-active]="!isLinking()"
-        title="Sélection : choisir, déplacer et redimensionner"
-        aria-label="Outil Sélection"
-        [attr.aria-pressed]="!isLinking()"
-        (click)="useTool(false)"
-      >
-        <app-icon name="pointer" [size]="18" />
-      </button>
-      <button
-        type="button"
-        class="button button-icon button-ghost"
-        [class.is-active]="isLinking()"
-        title="Lien : glisser d’une forme à une autre (Échap pour revenir à la sélection)"
-        aria-label="Outil Lien"
-        [attr.aria-pressed]="isLinking()"
-        (click)="useTool(true)"
-      >
-        <app-icon name="connector" [size]="18" />
-      </button>
-      <span class="palette-separator" aria-hidden="true"></span>
-      @for (entry of palette(); track entry.shape) {
+    @if (!locked()) {
+      <div class="palette" role="toolbar" aria-label="Outils et formes" aria-orientation="vertical">
+        <!-- Les deux outils : l'un des deux est toujours actif. -->
         <button
           type="button"
           class="button button-icon button-ghost"
-          [title]="entry.label"
-          [attr.aria-label]="'Ajouter : ' + entry.label"
-          (click)="add(entry)"
+          [class.is-active]="!isLinking()"
+          title="Sélection : choisir, déplacer et redimensionner"
+          aria-label="Outil Sélection"
+          [attr.aria-pressed]="!isLinking()"
+          (click)="useTool(false)"
         >
-          <app-icon [name]="entry.icon" [size]="18" />
+          <app-icon name="pointer" [size]="18" />
         </button>
-      }
-    </div>
+        <button
+          type="button"
+          class="button button-icon button-ghost"
+          [class.is-active]="isLinking()"
+          title="Lien : glisser d’une forme à une autre (Échap pour revenir à la sélection)"
+          aria-label="Outil Lien"
+          [attr.aria-pressed]="isLinking()"
+          (click)="useTool(true)"
+        >
+          <app-icon name="connector" [size]="18" />
+        </button>
+        <span class="palette-separator" aria-hidden="true"></span>
+        @for (entry of palette(); track entry.shape) {
+          <button
+            type="button"
+            class="button button-icon button-ghost"
+            [title]="entry.label"
+            [attr.aria-label]="'Ajouter : ' + entry.label"
+            (click)="add(entry)"
+          >
+            <app-icon [name]="entry.icon" [size]="18" />
+          </button>
+        }
+      </div>
+    }
     <div
       #canvas
       class="canvas"
       [class.is-linking]="isLinking()"
       [class.is-panning]="isPanning()"
+      [class.is-locked]="locked()"
       tabindex="0"
       aria-label="Zone de dessin"
     ></div>
-    @if (merise(); as selected) {
+    @if (!locked() && merise(); as selected) {
       <app-merise-panel
         [selection]="selected"
         [suggestions]="attributeSuggestions()"
@@ -173,8 +182,15 @@
   @if (exportError()) {
     <p class="hint error" role="alert">L’export a échoué. Réessayez.</p>
   }
-  <p class="hint">
-    Double-clic : écrire. Maj + clic : ajouter à la sélection. Option + glisser : dupliquer. Clic
-    droit : actions. Espace + glisser ou molette : déplacer la zone ; Ctrl + molette : zoomer.
-  </p>
+  @if (locked()) {
+    <p class="hint">
+      Glisser une table : la déplacer. Espace + glisser ou molette : déplacer la zone ; Ctrl +
+      molette : zoomer. La disposition est enregistrée.
+    </p>
+  } @else {
+    <p class="hint">
+      Double-clic : écrire. Maj + clic : ajouter à la sélection. Option + glisser : dupliquer. Clic
+      droit : actions. Espace + glisser ou molette : déplacer la zone ; Ctrl + molette : zoomer.
+    </p>
+  }
 </dialog>

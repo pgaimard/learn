@@ -272,4 +272,33 @@ describe('DiagramEditor', () => {
     expect(button('Outil Lien').getAttribute('aria-pressed')).toBe('false');
     expect(button('Outil Sélection').getAttribute('aria-pressed')).toBe('true');
   });
+
+  describe('dessin verrouillé', () => {
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(DiagramEditor);
+      fixture.componentRef.setInput('diagram', DIAGRAM);
+      fixture.componentRef.setInput('locked', true);
+      fixture.componentInstance.closed.subscribe((diagram) => closed.push(diagram));
+      await fixture.whenStable();
+    });
+
+    it('ne propose ni forme, ni lien, ni style, ni action', () => {
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('.palette')).toBeNull();
+      expect(element.querySelector('app-diagram-style-bar')).toBeNull();
+      expect(element.querySelector('button[aria-label="Actions sur la sélection"]')).toBeNull();
+      expect(element.querySelector('.kind')).toBeNull();
+    });
+
+    it('ne supprime ni ne duplique rien au clavier, mais déplace aux flèches', () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true }));
+      expect(finish()).toEqual(DIAGRAM);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      expect(finish().nodes.map((node) => node.x)).toEqual([10, 210]);
+    });
+  });
 });
