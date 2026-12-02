@@ -126,6 +126,36 @@
       </div>
     </section>
   }
+  <!-- Repliées par défaut : les alertes sont nombreuses tant que le MCD n'est pas fini. -->
+  <details class="checks">
+    <summary>
+      <h2 id="checks-title">Vérifications</h2>
+      <span class="counts">
+        <span class="count" [class.is-error]="errorCount() > 0"
+          >{{ errorCount() }} {{ errorCount() > 1 ? 'erreurs' : 'erreur' }}</span
+        >
+        <span class="count" [class.is-warning]="warningCount() > 0"
+          >{{ warningCount() }} {{ warningCount() > 1 ? 'avertissements' : 'avertissement' }}</span
+        >
+      </span>
+    </summary>
+    @if (alerts().length === 0) {
+      <p class="meta">Aucune alerte.</p>
+    } @else {
+      <ul class="alerts">
+        @for (alert of alerts(); track alert.code + alert.target.id) {
+          <li>
+            <button type="button" class="alert" (click)="show(alert)">
+              <span class="severity" [class.is-error]="alert.severity === 'error'">{{
+                alert.severity === 'error' ? 'Erreur' : 'Avertissement'
+              }}</span>
+              {{ alert.message }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </details>
 }
 
 @if (edited(); as target) {

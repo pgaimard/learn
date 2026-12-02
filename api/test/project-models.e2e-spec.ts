@@ -54,6 +54,7 @@ describe('Modèle de données d’un projet', () => {
         views: [],
       },
       revision: 0,
+      alerts: [],
     });
   });
 
@@ -155,6 +156,19 @@ describe('Modèle de données d’un projet', () => {
       ],
       views: [{ id: 'view-1', name: 'Stock', nodes: [], links: [] }],
     });
+  });
+
+  it('rend les alertes du modèle avec lui', async () => {
+    const response = await client('get', '/api/projects/1/model');
+
+    expect((response.body as ProjectModelState).alerts).toEqual([
+      {
+        code: 'entity-without-identifier',
+        severity: 'error',
+        message: 'L’entité « Article » n’a pas d’identifiant.',
+        target: { kind: 'entity', id: 'entity-1' },
+      },
+    ]);
   });
 
   it('supprime le modèle avec le projet', async () => {

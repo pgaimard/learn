@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
@@ -19,7 +19,7 @@ import { DiagramPreview } from '../schemas/diagram-preview';
 import { associationSize, entitySize } from '../schemas/merise-geometry';
 import { DataModel, ModelView } from './data-model';
 import { viewDiagram, viewOperations } from './model-view';
-import { DataModelOperation, ProjectModelService } from './project-model.service';
+import { DataModelOperation, ModelAlert, ProjectModelService } from './project-model.service';
 import { Project, ProjectService } from './project.service';
 
 // Délai sans modification avant d'enregistrer le dessin d'une vue.
@@ -74,10 +74,17 @@ export class McdPage {
   private readonly modelService = inject(ProjectModelService);
   private readonly dialog = inject(DialogService);
   private readonly title = inject(Title);
+  private readonly router = inject(Router);
 
   protected readonly project = signal<Project | null>(null);
   protected readonly model = signal<DataModel>(EMPTY_MODEL);
   private revision = 0;
+  // Vérifications du modèle, mises à jour à chaque enregistrement.
+  protected readonly alerts = signal<ModelAlert[]>([]);
+  protected readonly errorCount = computed(
+    () => this.alerts().filter((alert) => alert.severity === 'error').length,
+  );
+  protected readonly warningCount = computed(() => this.alerts().length - this.errorCount());
   protected readonly isLoading = signal(true);
   protected readonly errors = signal<string[]>([]);
 
@@ -263,6 +270,26 @@ export class McdPage {
     }
   }
 
+  // Mène à ce qu'une alerte désigne : une donnée au dictionnaire, un élément du MCD dans
+  // la première vue qui le montre.
+  protected show(alert: ModelAlert): void {
+    const { kind, id } = alert.target;
+    if (kind === 'data') {
+      void this.router.navigate(['/modelisation', this.projectId(), 'dictionnaire']);
+      return;
+    }
+    const link = this.model().links.find((entry) => entry.id === id);
+    const shown = link ? [link.entity, link.association] : [id];
+    const view = this.model().views.find((entry) =>
+      shown.every((element) => entry.nodes.some((node) => node.id === element)),
+    );
+    if (view) {
+      this.open(view);
+    } else {
+      this.errors.set(['Cet élément n’est dans aucune vue : placez-le d’abord dans une vue.']);
+    }
+  }
+
   // Envoie l'écart entre le dernier dessin et le modèle. Un enregistrement à la fois : ce
   // qui arrive pendant un envoi part à sa suite, comparé au modèle qu'il a rendu.
   private flush(viewId = this.edited()?.id): void {
@@ -295,9 +322,10 @@ export class McdPage {
   private apply(operations: DataModelOperation[], then?: () => void, failed?: () => void): void {
     this.errors.set([]);
     this.modelService.edit(Number(this.projectId()), this.revision, operations).subscribe({
-      next: ({ model, revision }) => {
+      next: ({ model, revision, alerts }) => {
         this.model.set(model);
         this.revision = revision;
+        this.alerts.set(alerts);
         then?.();
       },
       error: (error: ApiError) => {
@@ -316,9 +344,10 @@ export class McdPage {
       error: (error: ApiError) => this.errors.set(error.messages),
     });
     this.modelService.get(projectId).subscribe({
-      next: ({ model, revision }) => {
+      next: ({ model, revision, alerts }) => {
         this.model.set(model);
         this.revision = revision;
+        this.alerts.set(alerts);
         this.isLoading.set(false);
       },
       error: (error: ApiError) => {

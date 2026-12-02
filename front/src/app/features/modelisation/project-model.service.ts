@@ -12,9 +12,20 @@ import {
 } from './data-model';
 
 // Modèle d'un projet et sa révision ; 0 tant que rien n'a été enregistré.
+// Vérification du modèle : ce que le format permet mais qui ne tient pas comme MCD.
+export interface ModelAlert {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  // Élément concerné, pour y mener d'un clic.
+  target: { kind: 'entity' | 'association' | 'link' | 'data'; id: string };
+}
+
 export interface ProjectModelState {
   model: DataModel;
   revision: number;
+  // Recalculées par l'API à chaque lecture et à chaque écriture.
+  alerts: ModelAlert[];
 }
 
 // Propriétés à changer sur une donnée ; null retire une propriété facultative.
