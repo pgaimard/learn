@@ -2,6 +2,7 @@ import {
   AbstractCanvas2D,
   Cell,
   CylinderShape,
+  EllipseShape,
   EventObject,
   Graph,
   GraphPluginConstructor,
@@ -16,6 +17,7 @@ import { Diagram, DiagramEdge, DiagramMode, DiagramNode, DiagramPoint } from './
 import { spreadAnchors } from './diagram-anchors';
 import {
   ASSOCIATION_SHAPE,
+  CONSTRAINT_SHAPE,
   defaultEndArrow,
   edgeFields,
   edgeStyle,
@@ -81,6 +83,8 @@ class TubeShape extends CylinderShape {
 // pour être reconnus à la relecture.
 class TextShape extends RectangleShape {}
 class GroupShape extends RectangleShape {}
+// Contrainte Merise : une ellipse, inscrite sous son propre nom pour la même raison.
+class ConstraintShape extends EllipseShape {}
 
 export function cellText(cell: Cell | null | undefined): string {
   const value: unknown = cell?.getValue();
@@ -91,6 +95,10 @@ function isMeriseLink(source: Cell | null, target: Cell | null): boolean {
   const shapes = [source, target].map((cell) => String(cell?.getStyle().shape)).sort();
   const merise = shapes.filter((shape) => shape === ENTITY_SHAPE || shape === ASSOCIATION_SHAPE);
   return merise.length < 2 || (shapes[0] === ASSOCIATION_SHAPE && shapes[1] === ENTITY_SHAPE);
+}
+
+function isConstraint(cell: Cell | null | undefined): boolean {
+  return cell?.getStyle().shape === CONSTRAINT_SHAPE;
 }
 
 function isAssociation(cell: Cell): boolean {
@@ -200,6 +208,7 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   ShapeRegistry.add(GROUP_SHAPE, GroupShape);
   ShapeRegistry.add(ENTITY_SHAPE, MeriseShape);
   ShapeRegistry.add(ASSOCIATION_SHAPE, MeriseShape);
+  ShapeRegistry.add(CONSTRAINT_SHAPE, ConstraintShape);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
   // remplace son cylindre.
@@ -242,6 +251,15 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   // la main ne correspondent plus à sa place.
   graph.resetEdgesOnMove = true;
   graph.resetEdgesOnResize = true;
+  // Un lien tracé depuis ou vers une contrainte Merise est en pointillé. Seul un lien
+  // nouveau, encore sans style, est concerné : celui d'un schéma relu garde le sien.
+  const addEdge = graph.addEdge.bind(graph);
+  graph.addEdge = (edge, parent, source, target, index) => {
+    if (edge.getStyle().dashed === undefined && [source, target].some(isConstraint)) {
+      edge.setStyle({ ...edge.getStyle(), dashed: true });
+    }
+    return addEdge(edge, parent, source, target, index);
+  };
   graph.addListener(InternalEvent.CELLS_MOVED, (_sender: unknown, event: EventObject) =>
     moveLoops(
       graph,

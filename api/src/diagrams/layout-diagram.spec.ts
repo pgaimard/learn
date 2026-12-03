@@ -312,6 +312,17 @@ describe('layoutDiagram', () => {
     });
   });
 
+  it('donne à une contrainte Merise la taille d’un petit rond', () => {
+    const placed = layoutDiagram({
+      version: 1,
+      mode: 'merise',
+      nodes: [{ id: 'x', shape: 'constraint', text: 'XT' }],
+      edges: [],
+    });
+
+    expect(placed.nodes[0]).toMatchObject({ width: 40, height: 40 });
+  });
+
   it('rend un schéma vide tel quel', () => {
     expect(layoutDiagram(draft([]))).toEqual(draft([]));
   });

@@ -13,7 +13,9 @@ export type NodeShape =
   | 'group'
   // Mode Merise.
   | 'entity'
-  | 'association';
+  | 'association'
+  // Contrainte entre associations : un rond qui porte son sigle.
+  | 'constraint';
 
 // « free » est le schéma libre, « merise » le modèle conceptuel de données.
 export type DiagramMode = 'free' | 'merise';

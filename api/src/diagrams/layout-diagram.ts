@@ -57,6 +57,8 @@ const MINIMUM_SIZE = { width: 120, height: 60 };
 // Un cylindre trop plat ne se lit plus comme un cylindre.
 const MINIMUM_CYLINDER_SIZE = { width: 100, height: 80 };
 const EMPTY_PARENT_SIZE = { width: 200, height: 120 };
+const CONSTRAINT_SIZE = 40;
+const CONSTRAINT_PADDING = 16;
 // Place gardée autour du texte ; une ellipse ou un losange en demande davantage.
 const TEXT_PADDING = { width: 32, height: 24 };
 const ROUND_SHAPES = ['ellipse', 'diamond'];
@@ -193,6 +195,14 @@ function textSize(node: DiagramNodeDraft): { width: number; height: number } {
     (lines.length * font * LINE_HEIGHT + TEXT_PADDING.height) * ratio;
   if (node.shape === 'text') {
     return { width: snapUp(width), height: snapUp(height) };
+  }
+  // Une contrainte Merise est un petit rond autour de son sigle.
+  if (node.shape === 'constraint') {
+    const sigle = longest * font * CHARACTER_WIDTH + CONSTRAINT_PADDING;
+    return {
+      width: snapUp(Math.max(sigle, CONSTRAINT_SIZE)),
+      height: CONSTRAINT_SIZE,
+    };
   }
   const minimum =
     node.shape === 'cylinder' ? MINIMUM_CYLINDER_SIZE : MINIMUM_SIZE;

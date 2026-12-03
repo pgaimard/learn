@@ -101,6 +101,15 @@
       "text": "parraine"
     },
     {
+      "id": "exclusion",
+      "shape": "constraint",
+      "x": 220,
+      "y": 180,
+      "width": 40,
+      "height": 40,
+      "text": "X"
+    },
+    {
       "id": "remarque",
       "shape": "note",
       "x": 540,
@@ -156,6 +165,18 @@
       "id": "remarque-ligne",
       "source": "remarque",
       "target": "contient",
+      "dashed": true
+    },
+    {
+      "id": "exclusion-passe",
+      "source": "exclusion",
+      "target": "passe",
+      "dashed": true
+    },
+    {
+      "id": "exclusion-parraine",
+      "source": "exclusion",
+      "target": "parraine",
       "dashed": true
     }
   ]

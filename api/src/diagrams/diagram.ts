@@ -21,10 +21,13 @@ export const NODE_SHAPES = [
   'group',
   'entity',
   'association',
+  'constraint',
 ] as const;
 type NodeShape = (typeof NODE_SHAPES)[number];
 
 // Formes de chaque mode. Un schéma Merise garde la note et le texte libre, pour l'annoter.
+// « constraint » est une contrainte entre associations : un rond qui porte son sigle (X, T,
+// XT, I, S, =), relié aux associations concernées et à leur entité pivot.
 export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
   free: [
     'rectangle',
@@ -37,7 +40,7 @@ export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
     'container',
     'group',
   ],
-  merise: ['entity', 'association', 'note', 'text'],
+  merise: ['entity', 'association', 'constraint', 'note', 'text'],
 };
 
 // Formes Merise qui portent des attributs.

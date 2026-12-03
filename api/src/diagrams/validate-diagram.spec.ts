@@ -251,6 +251,22 @@ describe('validateDiagram en mode Merise', () => {
     ]);
   });
 
+  it('accepte une contrainte entre associations, reliée en pointillé, dans un schéma Merise seulement', () => {
+    const constraint = node('x', { shape: 'constraint', text: 'X' });
+
+    expect(
+      validateDiagram(
+        merise(
+          [client, passe, constraint],
+          [{ ...edge('l1', 'x', 'passe'), dashed: true }],
+        ),
+      ),
+    ).toEqual([]);
+    expect(validateDiagram(diagram([constraint]))).toEqual([
+      'La forme « x » est de type « constraint », qui n’existe pas dans un schéma de mode « free ».',
+    ]);
+  });
+
   it('refuse des attributs sur une forme qui n’en porte pas', () => {
     const note = node('n', { shape: 'note', attributes: [] });
 
