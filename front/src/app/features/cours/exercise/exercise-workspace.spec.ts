@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
+import { DialogService } from '../../../core/dialog/dialog.service';
 import { ContentNode } from '../content/content-node';
 import { ContentEditor } from '../editor/content-editor';
 import { OpenedExercise } from './exercise';
@@ -53,7 +54,10 @@ describe('ExerciseWorkspace', () => {
     submitExercise: ReturnType<typeof vi.fn>;
     find: ReturnType<typeof vi.fn>;
     grade: ReturnType<typeof vi.fn>;
+    reopen: ReturnType<typeof vi.fn>;
   };
+  // Réponse donnée à la confirmation de « Valider ».
+  let confirm: ReturnType<typeof vi.fn<DialogService['confirm']>>;
 
   // Les enregistrements s'enchaînent sur plusieurs tours : on les laisse tous aboutir.
   async function settle(): Promise<void> {
@@ -73,13 +77,18 @@ describe('ExerciseWorkspace', () => {
       submitExercise: vi.fn(() => of(attempt(4, 'Ma réponse'))),
       find: vi.fn(() => of(attempt(3, 'Ancienne réponse', 12))),
       grade: vi.fn((_id: number, score: number | null) => of(attempt(4, 'Ma réponse', score))),
+      reopen: vi.fn(() => of({ ...attempt(3, 'Ancienne réponse'), submittedAt: null })),
     };
+    confirm = vi.fn<DialogService['confirm']>().mockResolvedValue(true);
     // jsdom ne sait pas ouvrir une fenêtre modale.
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement): void {
       this.setAttribute('open', '');
     };
     TestBed.configureTestingModule({
-      providers: [{ provide: ExerciseAttemptsService, useValue: service }],
+      providers: [
+        { provide: ExerciseAttemptsService, useValue: service },
+        { provide: DialogService, useValue: { confirm } },
+      ],
     });
     fixture = TestBed.createComponent(ExerciseWorkspace);
     fixture.componentRef.setInput('courseId', 7);
@@ -218,10 +227,42 @@ describe('ExerciseWorkspace', () => {
     expect(host.textContent).toContain('Ancienne réponse');
     expect(host.textContent).toContain('La moyenne vaut 4,67.');
 
-    button('Refaire').click();
+    progress = { draft: null, attempts: [] };
+    button('Modifier ma réponse').click();
     await settle();
-    // On repart de l'ancienne réponse, et le corrigé se cache de nouveau.
+    // La réponse redevient le brouillon : elle quitte l'historique, et le corrigé se cache.
+    expect(service.reopen).toHaveBeenCalledWith(3);
     expect(host.querySelector('app-content-editor')?.textContent).toContain('Ancienne réponse');
     expect(button('Corrigé').disabled).toBe(true);
+    expect(button('Historique').textContent.trim()).toBe('Historique (0)');
+  });
+
+  it('demande confirmation avant de valider, et ne valide pas si on renonce', async () => {
+    await setup({ draft: null, attempts: [] });
+    confirm.mockResolvedValue(false);
+
+    button('Valider').click();
+    await settle();
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Valider ma réponse', confirmLabel: 'Valider' }),
+    );
+    expect(service.submitExercise).not.toHaveBeenCalled();
+    expect(host.querySelector('app-content-editor')).not.toBeNull();
+  });
+
+  it('place « Fermer » dans la barre de la réponse et « Valider » sous elle', async () => {
+    await setup({ draft: null, attempts: [] });
+    edit();
+
+    expect(button('Valider').closest('.pane-footer')).not.toBeNull();
+    expect(button('Fermer').closest('app-content-editor')).not.toBeNull();
+
+    button('Fermer').click();
+    await settle();
+    // Fermer garde le brouillon et ne valide rien.
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submitExercise).not.toHaveBeenCalled();
+    expect(closed).toBe(1);
   });
 });

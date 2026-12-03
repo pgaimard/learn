@@ -160,6 +160,29 @@ export class ExercisesService {
     return this.attempts.save(attempt);
   }
 
+  // Rouvre une réponse validée pour la continuer : elle redevient le brouillon de son
+  // exercice, sans doublon dans l'historique. Sa note est retirée ; un brouillon commencé
+  // entre-temps lui laisse la place.
+  async reopen(id: number): Promise<ExerciseAttempt> {
+    const attempt = await this.findById(id);
+    if (attempt.kind !== 'exercise' || attempt.submittedAt === null) {
+      throw new BadRequestException(
+        'Seule une réponse validée à un exercice se rouvre.',
+      );
+    }
+    return this.attempts.manager.transaction(async (manager) => {
+      await manager.delete(ExerciseAttempt, {
+        courseId: attempt.courseId,
+        exerciseKey: attempt.exerciseKey,
+        submittedAt: IsNull(),
+      });
+      attempt.submittedAt = null;
+      attempt.score = null;
+      attempt.maxScore = null;
+      return manager.save(attempt);
+    });
+  }
+
   // Le QCM validé remplace son brouillon : son score est gardé, avec ses cases cochées
   // quand elles sont données.
   private async submitQuiz(

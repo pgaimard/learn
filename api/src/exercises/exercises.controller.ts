@@ -78,6 +78,12 @@ export class ExercisesController {
     return this.exercisesService.findById(id);
   }
 
+  @Post('exercise-attempts/:id/reopen')
+  @HttpCode(HttpStatus.OK)
+  reopen(@Param('id', parseAttemptId) id: number): Promise<ExerciseAttempt> {
+    return this.exercisesService.reopen(id);
+  }
+
   @Patch('exercise-attempts/:id')
   grade(
     @Param('id', parseAttemptId) id: number,

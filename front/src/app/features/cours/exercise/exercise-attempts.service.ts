@@ -97,6 +97,11 @@ export class ExerciseAttemptsService {
     return this.http.get<Attempt>(`/api/exercise-attempts/${id}`);
   }
 
+  // Rouvre une réponse validée : elle redevient le brouillon de son exercice.
+  reopen(id: number): Observable<Attempt> {
+    return this.http.post<Attempt>(`/api/exercise-attempts/${id}/reopen`, {});
+  }
+
   grade(id: number, score: number | null): Observable<Attempt> {
     return this.http.patch<Attempt>(`/api/exercise-attempts/${id}`, { score });
   }

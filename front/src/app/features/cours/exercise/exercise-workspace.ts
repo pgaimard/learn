@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { DialogService } from '../../../core/dialog/dialog.service';
 import { Icon } from '../../../core/ui/icon';
 import { ContentNode } from '../content/content-node';
 import { CourseContent } from '../content/course-content';
@@ -35,8 +36,9 @@ type Side = 'statement' | 'solution';
 type DraftState = 'idle' | 'pending' | 'saved' | 'failed';
 
 // Fenêtre où l'on fait un exercice : l'énoncé à gauche, la réponse à droite. Le brouillon
-// s'enregistre au fil de la saisie. Une fois la réponse validée, elle se fige, le corrigé
-// s'affiche à côté d'elle et on se donne une note ; les tentatives restent dans l'historique.
+// s'enregistre au fil de la saisie ; « Fermer » l'interrompt sans rien perdre. Une fois la
+// réponse validée, elle se fige, le corrigé s'affiche à côté d'elle et on se donne une
+// note ; les tentatives restent dans l'historique, et une réponse validée se rouvre.
 @Component({
   selector: 'app-exercise-workspace',
   imports: [ContentEditor, CourseContent, DatePipe, Icon],
@@ -54,6 +56,7 @@ export class ExerciseWorkspace {
   readonly termOpened = output<number>();
 
   private readonly attemptsService = inject(ExerciseAttemptsService);
+  private readonly dialogService = inject(DialogService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly editor = viewChild(ContentEditor);
 
@@ -107,8 +110,19 @@ export class ExerciseWorkspace {
     this.editor()?.imageFailed();
   }
 
-  // Valide la réponse : elle se fige, entre dans l'historique, et le corrigé s'affiche.
+  // Valide la réponse, après confirmation : elle se fige, entre dans l'historique, et le
+  // corrigé s'affiche.
   protected async check(): Promise<void> {
+    const confirmed = await this.dialogService.confirm({
+      title: 'Valider ma réponse',
+      message:
+        'La réponse sera figée et le corrigé affiché. Pour seulement interrompre l’exercice, utilisez « Fermer » : le brouillon est gardé.',
+      confirmLabel: 'Valider',
+      isDestructive: false,
+    });
+    if (!confirmed) {
+      return;
+    }
     this.cancelTimer();
     const answer = this.editor()?.getContent() ?? this.answer();
     try {
@@ -144,12 +158,24 @@ export class ExerciseWorkspace {
     }
   }
 
-  // Repart de la réponse affichée pour en rédiger une nouvelle ; le corrigé se cache.
-  protected retry(): void {
-    this.answer.set(writtenAnswer(this.shownAttempt()) ?? EMPTY_ANSWER);
-    this.shownAttempt.set(null);
-    this.side.set('statement');
-    this.message.set('');
+  // Rouvre la réponse affichée pour la continuer : elle redevient le brouillon et quitte
+  // l'historique ; le corrigé se cache.
+  protected async modify(): Promise<void> {
+    const attempt = this.shownAttempt();
+    if (!attempt) {
+      return;
+    }
+    try {
+      const reopened = await firstValueFrom(this.attemptsService.reopen(attempt.id));
+      this.answer.set(writtenAnswer(reopened) ?? EMPTY_ANSWER);
+      this.draftState.set('idle');
+      this.shownAttempt.set(null);
+      this.side.set('statement');
+      this.message.set('');
+      await this.refreshHistory();
+    } catch {
+      this.message.set('La réponse n’a pas pu être rouverte. Réessayez.');
+    }
   }
 
   protected async open(summary: AttemptSummary): Promise<void> {
