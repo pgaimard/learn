@@ -608,7 +608,8 @@ dessin : il illustre, sans dictionnaire ni dérivation.
 ```
 ````
 
-- les formes sont `entity` (entité), `association`, et pour annoter `note` et `text`. Les autres
+- les formes sont `entity` (entité), `association`, `constraint` (contrainte entre associations),
+  et pour annoter `note` et `text`. Les autres
   formes du schéma libre sont refusées, comme `entity` et `association` dans un schéma libre ;
 - `text` est le nom de l'entité ou de l'association ; `attributes` liste ses attributs dans
   l'ordre d'affichage. Un attribut a un `id`, unique dans tout le schéma comme celui d'une forme,
@@ -621,6 +622,11 @@ dessin : il illustre, sans dictionnaire ni dérivation.
   entité. `relative: true` marque une identification relative : la cardinalité, qui doit être
   `1,1`, s'affiche entre parenthèses ;
 - une association entre plus de deux entités a simplement un lien par entité ;
+- une contrainte est un rond dont le `text` est le sigle : `X` (exclusion), `T` (totalité), `XT`
+  (partition), `I` (inclusion), `S` (simultanéité) ou `=` (égalité). Des liens en pointillé
+  (`dashed: true`) la relient aux associations concernées, et à l'entité pivot s'il y en a une ;
+  pour une inclusion, `endArrow` donne le sens. Ces liens ne portent ni cardinalité ni rôle.
+  C'est un dessin : rien n'en vérifie le sens ;
 - un lien Merise n'a pas de pointe, sauf si `endArrow` en demande une. Un lien depuis une note
   ou un texte ne porte ni cardinalité ni rôle ;
 - une association sans attribut est un rectangle bas, à la hauteur de son nom ;

@@ -88,4 +88,30 @@ describe('MerisePanel', () => {
 
     expect(changes).toHaveLength(1);
   });
+
+  it('propose les sigles d’une contrainte et émet celui qu’on choisit', () => {
+    setup();
+    const picked: string[] = [];
+    fixture.componentInstance.constraintChanged.subscribe((sigle) => picked.push(sigle));
+    fixture.componentRef.setInput('selection', { kind: 'constraint', sigle: 'X' });
+    fixture.detectChanges();
+    const buttons = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[aria-label="Type de contrainte"] button',
+      ),
+    ];
+
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      'X',
+      'T',
+      'XT',
+      'I',
+      'S',
+      '=',
+    ]);
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+
+    buttons[2].click();
+    expect(picked).toEqual(['XT']);
+  });
 });

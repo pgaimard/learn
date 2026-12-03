@@ -29,6 +29,26 @@
     <input type="checkbox" [checked]="target.relative" (change)="setRelative($event)" />
     Identification relative
   </label>
+} @else if (target.kind === 'constraint') {
+  <h3>Contrainte</h3>
+  <div class="cardinalities" role="group" aria-label="Type de contrainte">
+    @for (entry of sigles; track entry.sigle) {
+      <button
+        type="button"
+        class="button"
+        [title]="entry.meaning"
+        [attr.aria-label]="entry.sigle + ' : ' + entry.meaning"
+        [attr.aria-pressed]="target.sigle === entry.sigle"
+        (click)="constraintChanged.emit(entry.sigle)"
+      >
+        {{ entry.sigle }}
+      </button>
+    }
+  </div>
+  <p class="meta">
+    Reliez la contrainte aux associations concernées avec l’outil Lien : le trait est en pointillé.
+    Pour une inclusion, donnez une pointe au lien pour indiquer le sens.
+  </p>
 } @else {
   <h3>{{ target.kind === 'entity' ? 'Entité' : 'Association' }} « {{ target.name }} »</h3>
   @if (target.attributes.length === 0) {

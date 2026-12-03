@@ -61,8 +61,8 @@ export interface DiagramModeDefinition {
   palette: PaletteShape[];
 }
 
-// Un MCD se dessine avec des entités et des associations ; la note et le texte libre du
-// schéma libre servent à l'annoter.
+// Un MCD se dessine avec des entités, des associations et des contraintes entre
+// associations ; la note et le texte libre du schéma libre servent à l'annoter.
 const MERISE_PALETTE: PaletteShape[] = [
   {
     shape: 'entity',
@@ -79,6 +79,14 @@ const MERISE_PALETTE: PaletteShape[] = [
     width: 130,
     height: 40,
     text: 'association',
+  },
+  {
+    shape: 'constraint',
+    label: 'Contrainte (X, T, XT, I, S, =)',
+    icon: 'shape-ellipse',
+    width: 40,
+    height: 40,
+    text: 'X',
   },
   ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
 ];

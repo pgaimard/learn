@@ -21,6 +21,7 @@ export const TEXT_SHAPE = 'diagramText';
 export const GROUP_SHAPE = 'diagramGroup';
 export const ENTITY_SHAPE = 'diagramEntity';
 export const ASSOCIATION_SHAPE = 'diagramAssociation';
+export const CONSTRAINT_SHAPE = 'diagramConstraint';
 const BOLD = 1;
 
 // Ce que le style d'une cellule porte en plus pour un schéma Merise. La bibliothèque garde
@@ -96,6 +97,8 @@ const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
     verticalAlign: 'top',
     spacingTop: 4,
   },
+  // Un rond autour du sigle de la contrainte, auquel les liens s'accrochent.
+  constraint: { shape: CONSTRAINT_SHAPE, perimeter: 'ellipsePerimeter', fontStyle: BOLD },
 };
 
 // Nom de forme de la bibliothèque → forme du format ; sans nom, un rectangle.
@@ -109,6 +112,7 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [GROUP_SHAPE]: 'group',
   [ENTITY_SHAPE]: 'entity',
   [ASSOCIATION_SHAPE]: 'association',
+  [CONSTRAINT_SHAPE]: 'constraint',
 };
 
 // Pointe de la bibliothèque pour chaque pointe du format : son nom, si elle est pleine, sa taille.

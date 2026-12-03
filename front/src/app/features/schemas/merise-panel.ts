@@ -9,12 +9,13 @@ import {
 } from '@angular/core';
 import { Icon } from '../../core/ui/icon';
 import { Cardinality, DiagramAttribute } from './diagram';
-import { LinkChange, MeriseSelection } from './merise-editing';
+import { CONSTRAINT_SIGLES, LinkChange, MeriseSelection } from './merise-editing';
 
 const CARDINALITIES: Cardinality[] = ['0,1', '1,1', '0,n', '1,n'];
 
 // Panneau de propriétés d'un MCD : les attributs de l'entité ou de l'association
-// sélectionnée, ou la cardinalité du lien sélectionné. Il montre et émet ; l'éditeur applique.
+// sélectionnée, la cardinalité du lien sélectionné, ou le sigle de la contrainte
+// sélectionnée. Il montre et émet ; l'éditeur applique.
 @Component({
   selector: 'app-merise-panel',
   imports: [Icon],
@@ -43,8 +44,11 @@ export class MerisePanel {
   // Attribut à ajouter : l'éditeur lui donne son identifiant.
   readonly attributeAdded = output();
   readonly linkChanged = output<LinkChange>();
+  // Sigle choisi pour la contrainte sélectionnée.
+  readonly constraintChanged = output<string>();
 
   protected readonly cardinalities = CARDINALITIES;
+  protected readonly sigles = CONSTRAINT_SIGLES;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -91,7 +95,7 @@ export class MerisePanel {
     const twice = attributes.some(
       (other, rank) => rank !== index && other.name.toLowerCase() === lower,
     );
-    return this.uniqueNames() && twice && selection.kind !== 'link' ? selection.name : null;
+    return this.uniqueNames() && twice && 'name' in selection ? selection.name : null;
   }
 
   protected setIdentifier(attributes: DiagramAttribute[], index: number, event: Event): void {
