@@ -102,7 +102,14 @@
             <span aria-hidden="true">/ {{ maxScore }}</span>
             <button type="submit" class="button">Noter</button>
           </form>
-          <button type="button" class="button" (click)="retry()">Refaire l’exercice</button>
+          <button
+            type="button"
+            class="button"
+            title="Rouvrir cette réponse pour la continuer ; elle quitte l’historique"
+            (click)="modify()"
+          >
+            Modifier ma réponse
+          </button>
         </div>
         @if (message()) {
           <p class="form-error pane-message" role="alert">{{ message() }}</p>
@@ -125,13 +132,19 @@
             <span editorDocument class="document-title">Ma réponse</span>
             <ng-container editorActions>
               <span class="draft-state" aria-live="polite">{{ draftLabel() }}</span>
-              <button type="button" class="button button-primary" (click)="check()">Valider</button>
+              <!-- Interrompre l'exercice, pour consulter un cours par exemple : le brouillon
+                   est gardé. « Valider » est en bas, loin de ce bouton. -->
+              <button type="button" class="button" (click)="close()">Fermer</button>
             </ng-container>
             @if (message()) {
               <p class="form-error" role="alert">{{ message() }}</p>
             }
           </app-content-editor>
         </div>
+        <footer class="pane-footer">
+          <span class="meta">Valider fige la réponse et affiche le corrigé.</span>
+          <button type="button" class="button button-primary" (click)="check()">Valider</button>
+        </footer>
       } @else {
         <p class="pane-body">Chargement…</p>
       }

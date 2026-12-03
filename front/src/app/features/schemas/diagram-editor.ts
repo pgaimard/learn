@@ -44,6 +44,7 @@ import {
   meriseSelection,
   MeriseSelection,
   setAttributes,
+  setConstraint,
   setLink,
 } from './merise-editing';
 import { MerisePanel } from './merise-panel';
@@ -398,13 +399,20 @@ export class DiagramEditor {
   protected addAttribute(): void {
     const graph = this.graph;
     const selection = this.merise();
-    if (!graph || !selection || selection.kind === 'link') {
+    if (!graph || !selection || selection.kind === 'link' || selection.kind === 'constraint') {
       return;
     }
     setAttributes(graph, [...selection.attributes, { id: freshAttributeId(graph), name: '' }]);
     this.refresh();
     // Le champ du nouvel attribut n'existe qu'au rendu suivant.
     setTimeout(() => this.panel()?.focusLastAttribute());
+  }
+
+  protected changeConstraint(sigle: string): void {
+    if (this.graph) {
+      setConstraint(this.graph, sigle);
+      this.refresh();
+    }
   }
 
   protected changeLink(change: LinkChange): void {

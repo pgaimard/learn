@@ -3,6 +3,7 @@ import { Cardinality, DiagramAttribute } from './diagram';
 import { CARDINALITY_PLACE, cellText, fitAssociation, reservedIds } from './diagram-graph';
 import {
   ASSOCIATION_SHAPE,
+  CONSTRAINT_SHAPE,
   edgeFields,
   edgeStyle,
   ENTITY_SHAPE,
@@ -12,11 +13,22 @@ import {
 import { entitySize } from './merise-geometry';
 
 // Ce que le panneau de propriétés d'un MCD montre et change : les attributs d'une entité ou
-// d'une association, la cardinalité, le rôle et l'identification relative d'un lien. Tout
-// passe par le style de la cellule, comme le reste de l'éditeur.
+// d'une association, la cardinalité, le rôle et l'identification relative d'un lien, le
+// sigle d'une contrainte. Tout passe par la cellule, comme le reste de l'éditeur.
+
+// Sigles des contraintes entre associations, avec ce qu'ils disent.
+export const CONSTRAINT_SIGLES = [
+  { sigle: 'X', meaning: 'Exclusion' },
+  { sigle: 'T', meaning: 'Totalité' },
+  { sigle: 'XT', meaning: 'Partition (exclusion et totalité)' },
+  { sigle: 'I', meaning: 'Inclusion' },
+  { sigle: 'S', meaning: 'Simultanéité' },
+  { sigle: '=', meaning: 'Égalité' },
+] as const;
 
 export type MeriseSelection =
   | { kind: 'entity' | 'association'; name: string; attributes: DiagramAttribute[] }
+  | { kind: 'constraint'; sigle: string }
   | {
       kind: 'link';
       cardinality: Cardinality | null;
@@ -69,6 +81,9 @@ export function meriseSelection(graph: Graph): MeriseSelection | null {
       : null;
   }
   const shape = shapeOf(cell);
+  if (shape === CONSTRAINT_SHAPE) {
+    return { kind: 'constraint', sigle: cellText(cell) };
+  }
   if (shape !== ENTITY_SHAPE && shape !== ASSOCIATION_SHAPE) {
     return null;
   }
@@ -120,10 +135,19 @@ function fit(graph: Graph, cell: Cell): void {
   graph.getDataModel().setGeometry(cell, fitted);
 }
 
+// Donne son sigle à la contrainte sélectionnée.
+export function setConstraint(graph: Graph, sigle: string): void {
+  const cell = graph.getSelectionCell();
+  if (cell && shapeOf(cell) === CONSTRAINT_SHAPE) {
+    graph.getDataModel().setValue(cell, sigle);
+  }
+}
+
 // Remplace les attributs de la forme sélectionnée, en une seule étape de l'historique.
 export function setAttributes(graph: Graph, attributes: DiagramAttribute[]): void {
   const cell = graph.getSelectionCell();
-  if (!cell || !meriseSelection(graph) || cell.isEdge()) {
+  const shape = cell ? shapeOf(cell) : '';
+  if (!cell || (shape !== ENTITY_SHAPE && shape !== ASSOCIATION_SHAPE)) {
     return;
   }
   const isEntity = shapeOf(cell) === ENTITY_SHAPE;

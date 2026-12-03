@@ -316,7 +316,7 @@ const diagramOperation = z.strictObject({
     .string()
     .optional()
     .describe(
-      'Forme. Schéma libre : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Schéma Merise : entity, association, note ou text. Requis pour add_node.',
+      'Forme. Schéma libre : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Schéma Merise : entity, association, constraint (contrainte entre associations : son texte est le sigle X, T, XT, I, S ou =, et des liens en pointillé la relient aux associations concernées), note ou text. Requis pour add_node.',
     ),
   text: z
     .string()

@@ -287,6 +287,63 @@ describe('Réponses aux exercices', () => {
     expect(unknown.status).toBe(404);
   });
 
+  it('rouvre une réponse validée : elle redevient le brouillon, sans sa note', async () => {
+    const key = 'exercice-reprise';
+    await client('post', `${base}/${key}/attempts`).send({
+      kind: 'exercise',
+      answer: answer('Validée trop tôt'),
+    });
+    const [validated] = (await progress(key)).attempts;
+    await client('patch', `/api/exercise-attempts/${validated.id}`).send({
+      score: 12,
+    });
+    // Un brouillon commencé entre-temps laisse la place à la réponse rouverte.
+    await client('put', `${base}/${key}/draft`).send({
+      answer: answer('Autre brouillon'),
+    });
+
+    const reopened = await client(
+      'post',
+      `/api/exercise-attempts/${validated.id}/reopen`,
+    );
+    const again = await client(
+      'post',
+      `/api/exercise-attempts/${validated.id}/reopen`,
+    );
+
+    expect(reopened.status).toBe(200);
+    expect(reopened.body).toMatchObject({
+      id: validated.id,
+      submittedAt: null,
+      score: null,
+      maxScore: null,
+      answer: answer('Validée trop tôt'),
+    });
+    const after = await progress(key);
+    expect(after.attempts).toEqual([]);
+    expect(after.draft?.id).toBe(validated.id);
+    // Un brouillon ne se rouvre pas.
+    expect(again.status).toBe(400);
+  });
+
+  it('ne rouvre ni un QCM, ni une tentative inconnue, ni sans session', async () => {
+    const quiz = (await progress('qcm-3')).attempts[0];
+
+    expect(
+      (await client('post', `/api/exercise-attempts/${quiz.id}/reopen`)).status,
+    ).toBe(400);
+    expect(
+      (await client('post', '/api/exercise-attempts/99999/reopen')).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app.getHttpServer()).post(
+          `/api/exercise-attempts/${quiz.id}/reopen`,
+        )
+      ).status,
+    ).toBe(401);
+  });
+
   it('supprime les réponses avec le cours', async () => {
     const dataSource = app.get(DataSource);
     const count = async (): Promise<number> =>
@@ -297,7 +354,7 @@ describe('Réponses aux exercices', () => {
           )
         )[0].count,
       );
-    expect(await count()).toBe(6);
+    expect(await count()).toBe(7);
 
     await client('delete', `/api/courses/${courseId}`);
 

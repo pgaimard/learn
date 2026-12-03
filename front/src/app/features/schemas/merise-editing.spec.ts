@@ -2,7 +2,13 @@ import { Graph } from '@maxgraph/core';
 import example from '../../../../../contracts/diagram-merise.example.json';
 import { Diagram } from './diagram';
 import { createGraph, drawDiagram, readDiagram, reserveIds } from './diagram-graph';
-import { freshAttributeId, meriseSelection, setAttributes, setLink } from './merise-editing';
+import {
+  freshAttributeId,
+  meriseSelection,
+  setAttributes,
+  setConstraint,
+  setLink,
+} from './merise-editing';
 
 describe('édition d’un MCD', () => {
   let container: HTMLElement;
@@ -162,6 +168,35 @@ describe('édition d’un MCD', () => {
     expect(freshAttributeId(graph)).toBe('attr-2');
     // La bibliothèque numérote à la suite : le numéro pris par le modèle est sauté.
     expect(added.getId()).toBe(String(Number(taken) + 1));
+  });
+
+  it('décrit la contrainte sélectionnée et change son sigle', () => {
+    select('exclusion');
+    expect(meriseSelection(graph)).toEqual({ kind: 'constraint', sigle: 'X' });
+
+    setConstraint(graph, 'XT');
+
+    expect(node('exclusion')).toMatchObject({ shape: 'constraint', text: 'XT' });
+    // Une contrainte ne porte pas d'attributs.
+    setAttributes(graph, [{ id: 'a', name: 'a' }]);
+    expect(node('exclusion').attributes).toBeUndefined();
+  });
+
+  it('trace en pointillé un lien entre une contrainte et une association', () => {
+    const model = graph.getDataModel();
+    const constraint = model.getCell('exclusion');
+    const association = model.getCell('contient');
+
+    expect(graph.isValidConnection(constraint, association)).toBe(true);
+    const created = graph.insertEdge({
+      parent: graph.getDefaultParent(),
+      source: constraint,
+      target: association,
+    });
+
+    expect(edge(created.getId() ?? '')).toMatchObject({ dashed: true });
+    // Le lien d'un schéma relu garde son trait.
+    expect(edge('client-passe').dashed).toBeUndefined();
   });
 
   it('ne relie qu’une entité et une association, sauf pour annoter', () => {
