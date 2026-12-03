@@ -49,6 +49,12 @@ describe('ExerciseAttemptsService', () => {
     expect(request.body).toEqual({ kind: 'quiz', score: 6, maxScore: 8, checked: [[true]] });
   });
 
+  it('rouvre une réponse validée', () => {
+    service.reopen(12).subscribe();
+
+    expect(http.expectOne('/api/exercise-attempts/12/reopen').request.method).toBe('POST');
+  });
+
   it('lit la réponse à exporter pour chaque exercice du cours', () => {
     service.answers(7).subscribe();
 
