@@ -10,6 +10,7 @@ import {
   createAuthenticatedClient,
 } from './authenticated-client.js';
 import { createTestApp } from './create-test-app.js';
+import { createPdf } from './create-pdf.js';
 import { resetDatabase } from './reset-database.js';
 
 const NOTE = `## Contexte
@@ -81,6 +82,25 @@ describe('Serveur MCP : lecture des projets de modélisation', () => {
     await client('post', '/api/projects/1/files')
       .field('folderId', '1')
       .attach('file', Buffer.from('contenu'), 'cahier.txt');
+    await client('post', '/api/projects/1/files').attach(
+      'file',
+      createPdf('Contrat de maintenance'),
+      'contrat.pdf',
+    );
+    await client('post', '/api/projects/1/files').attach(
+      'file',
+      Buffer.from([1, 2, 3]),
+      'logo.png',
+    );
+    await client('post', '/api/ues').send({
+      code: 'UTC502',
+      title: 'Systèmes',
+    });
+    await client('post', '/api/ues/UTC502/files').attach(
+      'file',
+      Buffer.from('fichier d’UE'),
+      'ue.txt',
+    );
     await client('patch', '/api/projects/1/model').send({
       revision: 0,
       operations: [
@@ -120,7 +140,11 @@ describe('Serveur MCP : lecture des projets de modélisation', () => {
       name: 'Gestion de stock',
       documents: [{ id: 1, title: 'Besoin' }],
       diagrams: [{ id: 1, name: 'Architecture', mode: 'free' }],
-      attachments: [{ id: 1, folder: 'Client', name: 'cahier.txt', size: 7 }],
+      attachments: [
+        { id: 1, folder: 'Client', name: 'cahier.txt', size: 7 },
+        { id: 2, folder: '', name: 'contrat.pdf' },
+        { id: 3, folder: '', name: 'logo.png' },
+      ],
       model: { revision: 1, data: 2, entities: 0, associations: 0, alerts: 2 },
     });
   });
@@ -138,6 +162,51 @@ describe('Serveur MCP : lecture des projets de modélisation', () => {
       expect.any(Number),
     );
     expect(result.content[1].text).toBe(NOTE);
+  });
+
+  it('rend le texte d’une pièce jointe, texte ou PDF', async () => {
+    const text = await call('read_project_attachment', { attachment: 1 });
+    const pdf = await call('read_project_attachment', { attachment: 2 });
+
+    expect(json(text)).toMatchObject({
+      id: 1,
+      project: 1,
+      name: 'cahier.txt',
+      length: 7,
+      offset: 0,
+      next: null,
+    });
+    expect(text.content[1].text).toBe('contenu');
+    expect(pdf.content[1].text).toBe('Contrat de maintenance');
+  });
+
+  it('rend un long texte par tranches, en disant où reprendre', async () => {
+    const first = await call('read_project_attachment', {
+      attachment: 1,
+      limit: 3,
+    });
+    const second = await call('read_project_attachment', {
+      attachment: 1,
+      offset: 3,
+      limit: 10,
+    });
+
+    expect(json(first)).toMatchObject({ length: 7, offset: 0, next: 3 });
+    expect(first.content[1].text).toBe('con');
+    expect(json(second)).toMatchObject({ offset: 3, next: null });
+    expect(second.content[1].text).toBe('tenu');
+  });
+
+  it('refuse un format sans texte, un fichier d’UE et une pièce jointe inconnue', async () => {
+    const image = await call('read_project_attachment', { attachment: 3 });
+    const ueFile = await call('read_project_attachment', { attachment: 4 });
+    const missing = await call('read_project_attachment', { attachment: 99 });
+
+    expect(image.isError).toBe(true);
+    expect(image.content[0].text).toContain('.png');
+    expect(ueFile.isError).toBe(true);
+    expect(ueFile.content[0].text).toBe('Cette pièce jointe n’existe pas.');
+    expect(missing.isError).toBe(true);
   });
 
   it('donne le dictionnaire, le MCD, la révision et les alertes, sans les vues', async () => {

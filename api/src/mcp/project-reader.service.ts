@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
 import { FilesService } from '../files/files.service.js';
+import { extractText } from '../files/text/extract-text.js';
 import { FoldersService } from '../files/folders/folders.service.js';
 import { ProjectDiagramsService } from '../projects/diagrams/project-diagrams.service.js';
 import type { LogicalModel } from '../projects/model/logical-model.js';
@@ -62,6 +63,9 @@ function folderPaths(
   folders.forEach((folder) => pathOf(folder.id));
   return paths;
 }
+
+// Ce qui situe la tranche lue, puis son texte.
+export type AttachmentReading = MarkdownReading;
 
 // Ce que l'IA lit d'un projet de modélisation : ses documents en Markdown, son modèle de
 // données tel qu'il se modifie, et le MLD qui en découle.
@@ -134,6 +138,34 @@ export class ProjectReaderService {
 
   readLogical(projectId: number): Promise<LogicalModel> {
     return this.models.findLogical(projectId);
+  }
+
+  // Texte d'une pièce jointe, par tranches : un long document se lit en plusieurs appels.
+  async readAttachment(
+    fileId: number,
+    offset: number,
+    limit: number,
+  ): Promise<AttachmentReading> {
+    const { file, data } = await this.files.readProjectFile(fileId);
+    const extracted = await extractText(file.name, data);
+    if (!extracted.readable) {
+      throw new UnprocessableEntityException(extracted.reason);
+    }
+    const text = extracted.text.slice(offset, offset + limit);
+    const end = offset + text.length;
+    return {
+      about: {
+        id: file.id,
+        project: file.projectId,
+        name: file.name,
+        length: extracted.text.length,
+        offset,
+        // Où reprendre la lecture ; null quand le texte est rendu jusqu'au bout.
+        next: end < extracted.text.length ? end : null,
+        note: extracted.note,
+      },
+      markdown: text,
+    };
   }
 
   private async attachments(projectId: number): Promise<object[]> {
