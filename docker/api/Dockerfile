@@ -4,16 +4,7 @@
 FROM node:26.13.0-alpine AS deps
 WORKDIR /app
 COPY api/package.json api/package-lock.json ./
-# Sans les dépendances facultatives : la seule de poids est le moteur de rendu que pdfjs-dist
-# propose pour dessiner les pages (28 Mo), alors que l'application n'en lit que le texte.
-# De pdfjs-dist ne restent que les deux fichiers chargés pour cette lecture : le reste
-# (visionneuse, variantes, cartes de source) pèse plus de 30 Mo.
-RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --omit=optional \
-    && cd node_modules/pdfjs-dist \
-    && find . -type f \
-        ! -path ./legacy/build/pdf.mjs ! -path ./legacy/build/pdf.worker.mjs \
-        ! -path ./package.json ! -path ./LICENSE -delete \
-    && find . -type d -empty -delete
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
 
 FROM node:26.13.0-alpine AS build
 WORKDIR /app

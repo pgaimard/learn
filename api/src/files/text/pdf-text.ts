@@ -1,4 +1,4 @@
-import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 
 // Au-delà, les pages suivantes ne sont pas lues.
 export const MAX_PDF_PAGES = 500;
@@ -13,8 +13,8 @@ export interface PdfText {
 // Texte d'un PDF, page par page. Un PDF scanné n'a pas de texte : le résultat est vide.
 // Le fichier vient de l'extérieur : aucune police du système, aucun chargement annexe.
 export async function pdfText(file: Buffer): Promise<PdfText> {
-  const task = getDocument({
-    data: new Uint8Array(file),
+  const { VerbosityLevel } = await getResolvedPDFJS();
+  const document = await getDocumentProxy(new Uint8Array(file), {
     useSystemFonts: false,
     useWorkerFetch: false,
     useWasm: false,
@@ -22,7 +22,6 @@ export async function pdfText(file: Buffer): Promise<PdfText> {
     verbosity: VerbosityLevel.ERRORS,
   });
   try {
-    const document = await task.promise;
     const readPages = Math.min(document.numPages, MAX_PDF_PAGES);
     const pages: string[] = [];
     for (let number = 1; number <= readPages; number++) {
@@ -43,6 +42,6 @@ export async function pdfText(file: Buffer): Promise<PdfText> {
       readPages,
     };
   } finally {
-    await task.destroy();
+    await document.loadingTask.destroy();
   }
 }
