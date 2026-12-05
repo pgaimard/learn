@@ -11,7 +11,8 @@ import {
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
-import { Diagram } from '../schemas/diagram';
+import { Diagram, DiagramMode } from '../schemas/diagram';
+import { DIAGRAM_MODES } from '../schemas/diagram-modes';
 import { DiagramEditor } from '../schemas/diagram-editor';
 import { DiagramPreview } from '../schemas/diagram-preview';
 import { ProjectDiagram, ProjectDiagramService } from './project-diagram.service';
@@ -29,8 +30,30 @@ const STATUS: Record<SaveState, string> = {
   failed: 'Enregistrement impossible',
 };
 
+// Diagrammes UML proposés, dans l'ordre où la rubrique les range.
+const UML_MODES: DiagramMode[] = ['use-case'];
+
+// Ce qui change entre les deux rubriques qui montrent des schémas d'un projet.
+const KINDS = {
+  schemas: {
+    id: 'diagrams-title',
+    title: 'Schémas',
+    add: 'Nouveau schéma',
+    empty: 'Aucun schéma pour l’instant.',
+    one: 'schéma',
+  },
+  uml: {
+    id: 'uml-title',
+    title: 'UML',
+    add: 'Nouveau diagramme',
+    empty: 'Aucun diagramme UML pour l’instant.',
+    one: 'diagramme',
+  },
+} as const;
+
 // Rubrique « Schémas » d'un projet : ses schémas libres, dessinés avec l'éditeur des cours
-// et enregistrés au fil de l'eau.
+// et enregistrés au fil de l'eau. La rubrique « UML » est la même, pour ses diagrammes UML,
+// créés avec leur type et rangés par type.
 @Component({
   selector: 'app-project-diagrams',
   imports: [DiagramEditor, DiagramPreview, Icon],
@@ -40,11 +63,23 @@ const STATUS: Record<SaveState, string> = {
 })
 export class ProjectDiagrams {
   readonly projectId = input.required<number>();
+  readonly kind = input<keyof typeof KINDS>('schemas');
+
+  protected readonly texts = computed(() => KINDS[this.kind()]);
 
   private readonly diagramService = inject(ProjectDiagramService);
   private readonly dialog = inject(DialogService);
 
-  protected readonly diagrams = signal<ProjectDiagram[]>([]);
+  private readonly all = signal<ProjectDiagram[]>([]);
+  // Schémas de la rubrique : les diagrammes UML d'un côté, par type puis par nom, tous les
+  // autres schémas de l'autre.
+  protected readonly diagrams = computed(() => {
+    const isUml = this.kind() === 'uml';
+    const rank = (diagram: ProjectDiagram): number => UML_MODES.indexOf(diagram.diagram.mode);
+    return this.all()
+      .filter((diagram) => rank(diagram) >= 0 === isUml)
+      .sort((a, b) => rank(a) - rank(b));
+  });
   protected readonly errors = signal<string[]>([]);
   // Schéma ouvert dans l'éditeur, tel qu'il a été lu ; null si l'éditeur est fermé.
   protected readonly edited = signal<ProjectDiagram | null>(null);
@@ -64,16 +99,18 @@ export class ProjectDiagrams {
   // Un schéma se crée par son nom, puis s'ouvre aussitôt dans l'éditeur.
   protected async add(): Promise<void> {
     const name = await this.dialog.prompt({
-      title: 'Nouveau schéma',
+      title: this.texts().add,
       label: 'Nom',
       initialValue: '',
     });
     if (!name?.trim()) {
       return;
     }
-    this.diagramService.create(this.projectId(), name.trim()).subscribe({
+    // Un seul type de diagramme UML existe pour l'instant : il n'y a pas à le choisir.
+    const mode = this.kind() === 'uml' ? UML_MODES[0] : undefined;
+    this.diagramService.create(this.projectId(), name.trim(), mode).subscribe({
       next: (created) => {
-        this.diagrams.update((diagrams) => [...diagrams, created]);
+        this.all.update((diagrams) => [...diagrams, created]);
         this.open(created);
       },
       error: (error: ApiError) => this.errors.set(error.messages),
@@ -113,7 +150,7 @@ export class ProjectDiagrams {
 
   protected async rename(diagram: ProjectDiagram): Promise<void> {
     const name = await this.dialog.prompt({
-      title: 'Renommer le schéma',
+      title: `Renommer le ${this.texts().one}`,
       label: 'Nom',
       initialValue: diagram.name,
     });
@@ -128,8 +165,8 @@ export class ProjectDiagrams {
 
   protected async remove(diagram: ProjectDiagram): Promise<void> {
     const confirmed = await this.dialog.confirmDeletion(
-      'Supprimer le schéma',
-      `Le schéma « ${diagram.name} » sera supprimé définitivement.`,
+      `Supprimer le ${this.texts().one}`,
+      `Le ${this.texts().one} « ${diagram.name} » sera supprimé définitivement.`,
     );
     if (!confirmed) {
       return;
@@ -153,7 +190,7 @@ export class ProjectDiagrams {
       next: (saved) => {
         this.revision = saved.revision;
         this.saveState.set('saved');
-        this.diagrams.update((diagrams) =>
+        this.all.update((diagrams) =>
           diagrams.map((entry) => (entry.id === saved.id ? saved : entry)),
         );
         this.flush(id);
@@ -167,9 +204,14 @@ export class ProjectDiagrams {
     });
   }
 
+  // Type d'un diagramme UML, écrit sur sa carte.
+  protected typeOf(diagram: ProjectDiagram): string {
+    return DIAGRAM_MODES[diagram.diagram.mode].label;
+  }
+
   private load(projectId: number): void {
     this.diagramService.list(projectId).subscribe({
-      next: (diagrams) => this.diagrams.set(diagrams),
+      next: (diagrams) => this.all.set(diagrams),
       error: (error: ApiError) => this.errors.set(error.messages),
     });
   }

@@ -1,7 +1,7 @@
 import { IsInt, IsObject, IsOptional } from 'class-validator';
-import { CreateProjectDiagramDto } from './create-project-diagram.dto.js';
+import { ProjectDiagramNameDto } from './create-project-diagram.dto.js';
 
-export class UpdateProjectDiagramDto extends CreateProjectDiagramDto {
+export class UpdateProjectDiagramDto extends ProjectDiagramNameDto {
   @IsOptional()
   declare name: string;
 

@@ -148,6 +148,27 @@ describe('Schémas de projet', () => {
     ]);
   });
 
+  it('crée un diagramme du type demandé, et refuse un type inconnu', async () => {
+    const created = await client('post', '/api/projects/1/diagrams').send({
+      name: 'Acteurs',
+      mode: 'use-case',
+    });
+    const unknown = await client('post', '/api/projects/1/diagrams').send({
+      name: 'Inconnu',
+      mode: 'gantt',
+    });
+
+    expect(created.status).toBe(201);
+    expect((created.body as { diagram: { mode: string } }).diagram.mode).toBe(
+      'use-case',
+    );
+    expect(unknown.status).toBe(400);
+    await client(
+      'delete',
+      `/api/project-diagrams/${(created.body as { id: number }).id}`,
+    );
+  });
+
   it('supprime un schéma, et les autres avec le projet', async () => {
     const removed = await client('delete', '/api/project-diagrams/2');
     await client('delete', '/api/projects/1');

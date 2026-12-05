@@ -64,7 +64,7 @@ export class ProjectDiagramsService {
       this.diagrams.create({
         projectId,
         name: input.name,
-        diagram: EMPTY_DIAGRAM,
+        diagram: { ...EMPTY_DIAGRAM, mode: input.mode ?? 'free' },
         plainText: '',
       }),
     );

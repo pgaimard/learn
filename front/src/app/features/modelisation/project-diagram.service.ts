@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Diagram } from '../schemas/diagram';
+import { Diagram, DiagramMode } from '../schemas/diagram';
 
 export interface ProjectDiagram {
   id: number;
@@ -19,8 +19,9 @@ export class ProjectDiagramService {
     return this.http.get<ProjectDiagram[]>(`/api/projects/${projectId}/diagrams`);
   }
 
-  create(projectId: number, name: string): Observable<ProjectDiagram> {
-    return this.http.post<ProjectDiagram>(`/api/projects/${projectId}/diagrams`, { name });
+  // mode : type du schéma créé ; absent, un schéma libre.
+  create(projectId: number, name: string, mode?: DiagramMode): Observable<ProjectDiagram> {
+    return this.http.post<ProjectDiagram>(`/api/projects/${projectId}/diagrams`, { name, mode });
   }
 
   rename(id: number, name: string): Observable<ProjectDiagram> {

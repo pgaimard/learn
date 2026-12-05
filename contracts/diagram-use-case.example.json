@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "mode": "use-case",
+  "nodes": [
+    { "id": "client", "shape": "actor", "x": 44, "y": 128, "width": 32, "height": 64, "text": "Client" },
+    { "id": "boutique", "shape": "system", "x": 180, "y": 40, "width": 420, "height": 300, "text": "Boutique en ligne" },
+    { "id": "commander", "shape": "use-case", "x": 220, "y": 100, "width": 150, "height": 60, "text": "Passer une commande", "parent": "boutique" },
+    { "id": "payer", "shape": "use-case", "x": 420, "y": 100, "width": 150, "height": 60, "text": "Payer", "parent": "boutique" },
+    { "id": "coupon", "shape": "use-case", "x": 220, "y": 240, "width": 150, "height": 60, "text": "Saisir un code promo", "parent": "boutique" },
+    { "id": "membre", "shape": "actor", "x": 44, "y": 268, "width": 32, "height": 64, "text": "Membre" },
+    { "id": "remarque", "shape": "note", "x": 640, "y": 100, "width": 140, "height": 70, "text": "Paiement par carte seulement" }
+  ],
+  "edges": [
+    { "id": "e2", "source": "commander", "target": "payer", "relation": "include" },
+    { "id": "e3", "source": "coupon", "target": "commander", "relation": "extend" },
+    { "id": "e1", "source": "client", "target": "commander" },
+    { "id": "e4", "source": "membre", "target": "client", "relation": "generalization" },
+    { "id": "e5", "source": "remarque", "target": "payer", "dashed": true }
+  ]
+}

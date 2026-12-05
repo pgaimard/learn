@@ -1,5 +1,6 @@
 import { Cell } from '@maxgraph/core';
 import meriseExample from '../../../../../contracts/diagram-merise.example.json';
+import useCaseExample from '../../../../../contracts/diagram-use-case.example.json';
 import example from '../../../../../contracts/diagram.example.json';
 import { Diagram } from './diagram';
 import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
@@ -97,12 +98,55 @@ describe('readDiagram', () => {
     expect(roundTrip(diagram)).toEqual(diagram);
   });
 
+  it('relit à l’identique le diagramme de cas d’utilisation d’exemple partagé avec l’API', () => {
+    const diagram = useCaseExample as Diagram;
+
+    expect(roundTrip(diagram)).toEqual(diagram);
+  });
+
   it('garde une pointe demandée sur un lien Merise, qui n’en a pas par défaut', () => {
     const diagram = meriseExample as Diagram;
     const [first, ...others] = diagram.edges;
     const pointed = { ...diagram, edges: [{ ...first, endArrow: 'arrow' as const }, ...others] };
 
     expect(roundTrip(pointed).edges[0]).toEqual(pointed.edges[0]);
+  });
+});
+
+describe('note', () => {
+  function sizeAfter(text: string): { x: number; y: number; width: number; height: number } {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const graph = createGraph(container);
+    try {
+      drawDiagram(graph, {
+        version: 1,
+        mode: 'free',
+        nodes: [{ id: 'n', shape: 'note', x: 40, y: 60, width: 140, height: 70 }],
+        edges: [],
+      });
+      const cell = graph.getDataModel().getCell('n');
+      if (!cell) {
+        throw new Error('Note absente');
+      }
+      graph.cellLabelChanged(cell, text, false);
+      const { x, y, width, height } = readDiagram(graph).nodes[0];
+      return { x, y, width, height };
+    } finally {
+      graph.destroy();
+      container.remove();
+    }
+  }
+
+  it('prend la taille de son texte quand il change, sans bouger son coin', () => {
+    const short = sizeAfter('À revoir');
+    const long = sizeAfter('Paiement par carte seulement, sans frais supplémentaires');
+    const tall = sizeAfter('Un\nDeux\nTrois\nQuatre');
+
+    expect(short).toMatchObject({ x: 40, y: 60 });
+    expect(long.width).toBeGreaterThan(short.width);
+    expect(long.height).toBe(short.height);
+    expect(tall.height).toBeGreaterThan(short.height);
   });
 });
 

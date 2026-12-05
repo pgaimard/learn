@@ -56,8 +56,9 @@ const FREE_PALETTE: PaletteShape[] = [
 export interface DiagramModeDefinition {
   // Nom du mode, affiché dans l'en-tête de l'éditeur.
   label: string;
-  // Nom du mode quand on le choisit, pour un schéma encore vide.
-  choice: string;
+  // Nom du mode quand on le choisit, pour un schéma encore vide ; absent : le mode ne se
+  // choisit pas dans l'éditeur, le schéma est créé avec.
+  choice?: string;
   palette: PaletteShape[];
 }
 
@@ -91,7 +92,31 @@ const MERISE_PALETTE: PaletteShape[] = [
   ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
 ];
 
+// Un diagramme de cas d'utilisation : des acteurs, des cas, la frontière du système qui
+// contient les cas, et de quoi annoter.
+const USE_CASE_PALETTE: PaletteShape[] = [
+  { shape: 'actor', label: 'Acteur', icon: 'shape-actor', width: 32, height: 64, text: 'Acteur' },
+  {
+    shape: 'use-case',
+    label: 'Cas d’utilisation',
+    icon: 'shape-ellipse',
+    width: 160,
+    height: 60,
+    text: 'Cas d’utilisation',
+  },
+  {
+    shape: 'system',
+    label: 'Frontière du système',
+    icon: 'shape-container',
+    width: 380,
+    height: 300,
+    text: 'Système',
+  },
+  ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
+];
+
 export const DIAGRAM_MODES: Record<Diagram['mode'], DiagramModeDefinition> = {
   free: { label: 'Schéma', choice: 'Schéma libre', palette: FREE_PALETTE },
   merise: { label: 'MCD', choice: 'MCD (Merise)', palette: MERISE_PALETTE },
+  'use-case': { label: 'Cas d’utilisation', palette: USE_CASE_PALETTE },
 };
