@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import { CoursesModule } from '../courses/courses.module.js';
+import { ExercisesModule } from '../exercises/exercises.module.js';
 import { FilesModule } from '../files/files.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { SearchModule } from '../search/search.module.js';
@@ -12,9 +13,11 @@ import { AiAccessToken } from './ai-access-token.entity.js';
 import { AiAccessController } from './ai-access.controller.js';
 import { AiAccessGuard } from './ai-access.guard.js';
 import { AiAccessService } from './ai-access.service.js';
+import { AnswerReaderService } from './answer-reader.service.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { CourseReaderService } from './course-reader.service.js';
 import { CourseWriterService } from './course-writer.service.js';
+import { ImageReaderService } from './image-reader.service.js';
 import { McpToolsService } from './mcp-tools.service.js';
 import { McpController } from './mcp.controller.js';
 import { ProjectReaderService } from './project-reader.service.js';
@@ -34,6 +37,7 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     AuthModule,
     UeModule,
     CoursesModule,
+    ExercisesModule,
     FilesModule,
     ProjectsModule,
     TermsModule,
@@ -44,9 +48,11 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
   providers: [
     AiAccessService,
     AiAccessGuard,
+    AnswerReaderService,
     CommandWriterService,
     CourseReaderService,
     CourseWriterService,
+    ImageReaderService,
     McpToolsService,
     ProjectReaderService,
     ProjectWriterService,
