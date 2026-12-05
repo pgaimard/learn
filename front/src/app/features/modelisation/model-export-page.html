@@ -1,0 +1,111 @@
+<div class="controls">
+  @if (project(); as project) {
+    <nav class="breadcrumb" aria-label="Fil d’Ariane">
+      <a routerLink="/modelisation">Modélisation</a>
+      <span aria-hidden="true">/</span>
+      <a [routerLink]="['/modelisation', project.id]">{{ project.name }}</a>
+      <span aria-hidden="true">/</span>
+      <span>Exporter le dictionnaire et le MLD</span>
+    </nav>
+  }
+
+  <div class="page-header">
+    <h1>Exporter le dictionnaire et le MLD</h1>
+    <button
+      type="button"
+      class="button button-primary"
+      [disabled]="isLoading() || errors().length > 0 || isEmpty()"
+      (click)="print()"
+    >
+      <app-icon name="download" />Imprimer ou enregistrer en PDF
+    </button>
+  </div>
+
+  <div role="alert">
+    @for (error of errors(); track error) {
+      <p class="form-error">{{ error }}</p>
+    }
+  </div>
+
+  @if (isLoading()) {
+    <p>Chargement…</p>
+  } @else if (errors().length === 0) {
+    @if (isEmpty()) {
+      <p class="empty">
+        Rien à exporter : le dictionnaire est vide et le MCD ne donne aucune table.
+      </p>
+    } @else {
+      <p class="meta">
+        Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ». Les diagrammes du
+        MCD et du MLD s’exportent en SVG ou en PDF depuis l’éditeur de schémas.
+      </p>
+    }
+  }
+</div>
+
+@if (project(); as project) {
+  @if (!isEmpty()) {
+    <article class="sheet" aria-label="Aperçu du document">
+      <header class="sheet-header">
+        <h1>{{ project.name }}</h1>
+        <p class="sheet-meta">Dictionnaire de données et MLD · {{ today | date: 'dd/MM/yyyy' }}</p>
+      </header>
+
+      <section>
+        <h2 id="export-dictionary">Dictionnaire de données</h2>
+        @if (data().length === 0) {
+          <p class="meta">Aucune donnée qualifiée.</p>
+        } @else {
+          <table aria-labelledby="export-dictionary">
+            <thead>
+              <tr>
+                <th scope="col">Nom</th>
+                <th scope="col">Type</th>
+                <th scope="col">Oblig.</th>
+                <th scope="col">Portée par</th>
+                <th scope="col">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of data(); track item.id) {
+                <tr>
+                  <th scope="row">{{ item.name }}</th>
+                  <td class="type">{{ describeType(item) }}</td>
+                  <td>{{ item.required ? 'Oui' : '' }}</td>
+                  <td>{{ owners().get(item.id) }}</td>
+                  <td>
+                    @if (item.description) {
+                      <p>{{ item.description }}</p>
+                    }
+                    @if (item.rule) {
+                      <p><span class="label">Règle :</span> {{ item.rule }}</p>
+                    }
+                    @if (item.computed) {
+                      <p><span class="label">Calculée :</span> {{ item.formula }}</p>
+                    }
+                    @if (item.note) {
+                      <p><span class="label">Remarque :</span> {{ item.note }}</p>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+        @if (pending().length > 0) {
+          <p class="pending"><span class="label">À qualifier :</span> {{ pending().join(', ') }}</p>
+        }
+      </section>
+
+      @if (relations().length > 0) {
+        <section>
+          <h2 id="export-mld">MLD</h2>
+          <p class="meta legend">
+            Clé primaire <span class="primary">soulignée</span>, clé étrangère précédée de #.
+          </p>
+          <app-relation-list [relations]="relations()" labelledBy="export-mld" />
+        </section>
+      }
+    </article>
+  }
+}

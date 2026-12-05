@@ -138,3 +138,19 @@ export function describeType(item: Pick<QualifiedDataItem, 'type' | 'length' | '
     ? `${label} (${item.length})`
     : `${label} (${item.length},${item.scale})`;
 }
+
+// Élément du MCD qui porte chaque donnée : « Client (entité) ».
+export function ownersOf(model: DataModel): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const entity of model.entities) {
+    for (const attribute of entity.attributes) {
+      owners.set(attribute.data, `${entity.name} (entité)`);
+    }
+  }
+  for (const association of model.associations) {
+    for (const data of association.attributes) {
+      owners.set(data, `${association.name} (association)`);
+    }
+  }
+  return owners;
+}
