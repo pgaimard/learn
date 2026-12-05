@@ -36,6 +36,25 @@ export function pathTo(folders: Folder[], folderId: number | null): Folder[] | n
   return path;
 }
 
+// Dossiers que l'explorateur montre. Dans une UE : ses dossiers, sans ceux des cours ni ce
+// qu'ils contiennent. Dans un cours (courseId) : ce que contient son dossier, dont les
+// sous-dossiers directs sont présentés comme étant à la racine.
+export function visibleFolders(folders: Folder[], courseId?: number): Folder[] {
+  const courseFolders = folders.filter((folder) => folder.courseId !== null);
+  if (courseId === undefined) {
+    return folders.filter(
+      (folder) => !courseFolders.some((course) => isInside(folders, folder.id, course.id)),
+    );
+  }
+  const root = courseFolders.find((folder) => folder.courseId === courseId);
+  if (!root) {
+    return [];
+  }
+  return folders
+    .filter((folder) => folder.id !== root.id && isInside(folders, folder.id, root.id))
+    .map((folder) => (folder.parentId === root.id ? { ...folder, parentId: null } : folder));
+}
+
 export interface TreeEntry {
   folder: Folder;
   // Profondeur dans l'arborescence : 0 pour un dossier de la racine.

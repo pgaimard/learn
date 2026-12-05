@@ -48,7 +48,10 @@
     </div>
 
     <article #article class="article">
-      @if (shownContent(); as content) {
+      @if (isFiles()) {
+        <p class="sheet-note" role="status">Fichiers du chapitre.</p>
+        <app-file-browser [ueCode]="code()" [courseId]="course.id" [folderId]="folderId()" />
+      } @else if (shownContent(); as content) {
         @if (isCompanion()) {
           <p class="sheet-note" role="status">
             {{ isExercises() ? 'Exercices du chapitre.' : 'Fiche de révision du chapitre.' }}
@@ -109,11 +112,18 @@
             <app-icon name="download" />Exporter mes réponses
           </a>
         }
-        <a class="button button-primary" [routerLink]="editLink()">
-          <app-icon name="pencil" />{{
-            isExercises() ? 'Modifier les exercices' : isSheet() ? 'Modifier la fiche' : 'Modifier'
-          }}
-        </a>
+        @if (!isFiles()) {
+          <a class="button" [routerLink]="[]" [queryParams]="{ vue: 'fichiers' }">Fichiers</a>
+          <a class="button button-primary" [routerLink]="editLink()">
+            <app-icon name="pencil" />{{
+              isExercises()
+                ? 'Modifier les exercices'
+                : isSheet()
+                  ? 'Modifier la fiche'
+                  : 'Modifier'
+            }}
+          </a>
+        }
         <a
           class="button button-icon button-ghost"
           [routerLink]="['/ue', code(), 'cours', course.id, 'versions']"
