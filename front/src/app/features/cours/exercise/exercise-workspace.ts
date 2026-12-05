@@ -14,10 +14,12 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../core/dialog/dialog.service';
+import { ApiError } from '../../../core/http/api-error';
 import { Icon } from '../../../core/ui/icon';
 import { ContentNode } from '../content/content-node';
 import { CourseContent } from '../content/course-content';
 import { MentionTerm } from '../content/term-mentions';
+import { CourseService } from '../course.service';
 import { ContentEditor } from '../editor/content-editor';
 import { OpenedExercise } from './exercise';
 import {
@@ -56,6 +58,7 @@ export class ExerciseWorkspace {
   readonly termOpened = output<number>();
 
   private readonly attemptsService = inject(ExerciseAttemptsService);
+  private readonly courseService = inject(CourseService);
   private readonly dialogService = inject(DialogService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly editor = viewChild(ContentEditor);
@@ -104,10 +107,17 @@ export class ExerciseWorkspace {
     this.draftTimer = setTimeout(() => void this.saveDraft(), DRAFT_DELAY_MS);
   }
 
-  // Une réponse se compose de texte, de tableaux, de grilles et de code.
-  protected refuseImage(): void {
-    this.message.set('Une réponse ne peut pas contenir d’image.');
-    this.editor()?.imageFailed();
+  // Envoie une image collée, déposée ou choisie (une capture de trame, un schéma) et
+  // l'insère à l'endroit du curseur. C'est une image du cours, comme celles de l'énoncé.
+  protected addImage(file: File): void {
+    this.message.set('');
+    this.courseService.uploadImage(this.courseId(), file).subscribe({
+      next: (image) => this.editor()?.insertFigure(image.src, image.altText),
+      error: (error: ApiError) => {
+        this.message.set(error.messages.join(' '));
+        this.editor()?.imageFailed();
+      },
+    });
   }
 
   // Valide la réponse, après confirmation : elle se fige, entre dans l'historique, et le

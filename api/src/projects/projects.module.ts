@@ -53,6 +53,7 @@ import { ProjectsService } from './projects.service.js';
   exports: [
     ProjectsService,
     ProjectNotesService,
+    ProjectNoteImagesService,
     ProjectDiagramsService,
     ProjectModelsService,
   ],

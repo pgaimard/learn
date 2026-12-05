@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { DialogService } from '../../../core/dialog/dialog.service';
 import { ContentNode } from '../content/content-node';
+import { CourseService } from '../course.service';
 import { ContentEditor } from '../editor/content-editor';
 import { OpenedExercise } from './exercise';
 import {
@@ -58,6 +59,7 @@ describe('ExerciseWorkspace', () => {
   };
   // Réponse donnée à la confirmation de « Valider ».
   let confirm: ReturnType<typeof vi.fn<DialogService['confirm']>>;
+  let uploadImage: ReturnType<typeof vi.fn<CourseService['uploadImage']>>;
 
   // Les enregistrements s'enchaînent sur plusieurs tours : on les laisse tous aboutir.
   async function settle(): Promise<void> {
@@ -80,6 +82,9 @@ describe('ExerciseWorkspace', () => {
       reopen: vi.fn(() => of({ ...attempt(3, 'Ancienne réponse'), submittedAt: null })),
     };
     confirm = vi.fn<DialogService['confirm']>().mockResolvedValue(true);
+    uploadImage = vi
+      .fn<CourseService['uploadImage']>()
+      .mockReturnValue(of({ id: 5, src: '/api/courses/7/images/5', altText: '' }));
     // jsdom ne sait pas ouvrir une fenêtre modale.
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement): void {
       this.setAttribute('open', '');
@@ -88,6 +93,7 @@ describe('ExerciseWorkspace', () => {
       providers: [
         { provide: ExerciseAttemptsService, useValue: service },
         { provide: DialogService, useValue: { confirm } },
+        { provide: CourseService, useValue: { uploadImage } },
       ],
     });
     fixture = TestBed.createComponent(ExerciseWorkspace);
@@ -235,6 +241,20 @@ describe('ExerciseWorkspace', () => {
     expect(host.querySelector('app-content-editor')?.textContent).toContain('Ancienne réponse');
     expect(button('Corrigé').disabled).toBe(true);
     expect(button('Historique').textContent.trim()).toBe('Historique (0)');
+  });
+
+  it('envoie une image ajoutée à la réponse et l’insère comme image du cours', async () => {
+    await setup({ draft: null, attempts: [] });
+    const editor = fixture.debugElement.query(By.directive(ContentEditor))
+      .componentInstance as ContentEditor;
+    const insertFigure = vi.spyOn(editor, 'insertFigure');
+    const file = new File(['x'], 'trame.png', { type: 'image/png' });
+
+    editor.imageAdded.emit(file);
+    await settle();
+
+    expect(uploadImage).toHaveBeenCalledWith(7, file);
+    expect(insertFigure).toHaveBeenCalledWith('/api/courses/7/images/5', '');
   });
 
   it('demande confirmation avant de valider, et ne valide pas si on renonce', async () => {

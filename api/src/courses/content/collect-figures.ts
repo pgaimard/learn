@@ -29,16 +29,25 @@ function readString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function collect(node: ContentNode, figures: FigureReference[]): void {
-  if (node.type === 'figure') {
-    const match = IMAGE_SOURCE.exec(readString(node.attrs?.['src']));
-    if (match) {
-      figures.push({
+// Ce que désigne l'adresse d'une image ; null si ce n'en est pas une.
+export function parseImageSource(
+  value: unknown,
+): Omit<FigureReference, 'altText'> | null {
+  const match = IMAGE_SOURCE.exec(readString(value));
+  return match
+    ? {
         owner: match[1] as ImageOwner,
         ownerId: Number(match[2]),
         imageId: Number(match[3]),
-        altText: readString(node.attrs?.['alt']),
-      });
+      }
+    : null;
+}
+
+function collect(node: ContentNode, figures: FigureReference[]): void {
+  if (node.type === 'figure') {
+    const source = parseImageSource(node.attrs?.['src']);
+    if (source) {
+      figures.push({ ...source, altText: readString(node.attrs?.['alt']) });
     }
     return;
   }

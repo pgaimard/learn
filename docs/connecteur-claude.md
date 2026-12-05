@@ -35,6 +35,9 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `list_tools` | Les outils, avec les UE où ils servent. |
 | `read_tool` | Un outil aux clés de `commandes.json`, la liste de ses commandes et sa fiche en Markdown. |
 | `read_commands` | Toutes les commandes d'un outil, aux clés de `commandes.json`. |
+| `list_exercise_answers` | Les réponses données aux exercices et aux QCM d'un cours : brouillons, tentatives validées, dates et notes. |
+| `read_exercise_answer` | Une réponse, en Markdown ; pour un QCM, les cases cochées et les choix attendus. Lecture seule. |
+| `view_image` | Une image d'un contenu (cours, réponse, terme, document de projet), à partir de son adresse dans le Markdown. |
 | `search` | La recherche de l'interface : cours, définitions, acronymes, fichiers, outils, commandes. |
 | `list_projects` | Les projets du module Modélisation, archivés compris. |
 | `read_project` | Un projet et ce qu'il contient, sans le contenu : documents, schémas, pièces jointes, résumé du modèle de données. |

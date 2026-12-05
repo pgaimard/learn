@@ -127,7 +127,7 @@
             [content]="answer()"
             label="Ma réponse"
             (edited)="markDirty()"
-            (imageAdded)="refuseImage()"
+            (imageAdded)="addImage($event)"
           >
             <span editorDocument class="document-title">Ma réponse</span>
             <ng-container editorActions>
