@@ -1,6 +1,6 @@
 import { Params } from '@angular/router';
 
-export type VersionKind = 'term' | 'tool' | 'command';
+export type VersionKind = 'term' | 'tool' | 'command' | 'project-note';
 
 // Paramètres de la route d'une page de versions.
 export interface VersionRoute {
@@ -9,6 +9,8 @@ export interface VersionRoute {
   code?: string;
   // Commande d'un outil.
   commandId?: string;
+  // Projet d'un document.
+  projectId?: string;
 }
 
 // Ce qu'il faut savoir de l'objet pour lister ses versions et y revenir.
@@ -56,6 +58,15 @@ export function versionTarget(kind: VersionKind, route: VersionRoute): VersionTa
         title: 'Versions précédentes de la commande',
         intro: `Une version de la commande est gardée avant chaque modification par l’IA, avant son remplacement par un import et avant chaque restauration : ${KEPT}. ${EDITOR}`,
         subject: 'La commande',
+      };
+    case 'project-note':
+      return {
+        api: `/api/project-notes/${route.id}/snapshots`,
+        back: ['/modelisation', route.projectId ?? '', 'documents', route.id],
+        backLabel: 'Retour au document',
+        title: 'Versions précédentes du document',
+        intro: `Une version du document est gardée avant chaque modification par l’IA et avant chaque restauration : ${KEPT}. ${EDITOR}`,
+        subject: 'Le document',
       };
   }
 }

@@ -93,12 +93,14 @@ export class ProjectNoteImagesService {
   }
 
   // Aligne les images sur le contenu enregistré : met à jour les textes alternatifs et
-  // supprime les lignes des images qui ne sont plus utilisées. Renvoie ces dernières, dont
+  // supprime les lignes des images qui ne sont plus utilisées, sauf celles à garder pour les
+  // instantanés. Renvoie ces dernières, dont
   // les fichiers restent à effacer une fois la transaction validée.
   async reconcile(
     manager: EntityManager,
     noteId: number,
     figures: FigureReference[],
+    keptIds: number[] = [],
   ): Promise<ProjectNoteImage[]> {
     for (const figure of figures) {
       await manager.update(
@@ -107,7 +109,7 @@ export class ProjectNoteImagesService {
         { altText: figure.altText },
       );
     }
-    const usedIds = figures.map((figure) => figure.imageId);
+    const usedIds = [...figures.map((figure) => figure.imageId), ...keptIds];
     const unused = await manager.findBy(ProjectNoteImage, {
       noteId,
       id: Not(In(usedIds)),

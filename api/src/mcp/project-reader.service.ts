@@ -10,7 +10,7 @@ import { Project } from '../projects/project.entity.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type { MarkdownReading } from './reference-reader.service.js';
 
-function projectAbout(project: Project): object {
+export function projectAbout(project: Project): object {
   return {
     id: project.id,
     name: project.name,

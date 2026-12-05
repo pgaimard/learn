@@ -18,6 +18,14 @@ export const modelisationRoutes: Routes = [
   { path: ':projectId/export', component: ModelExportPage },
   { path: ':projectId/documents/:noteId', component: NoteReadPage },
   {
+    path: ':projectId/documents/:id/versions',
+    data: { kind: 'project-note' },
+    loadComponent: () =>
+      import('../../core/versions/object-versions-page').then(
+        (module) => module.ObjectVersionsPage,
+      ),
+  },
+  {
     path: ':projectId/documents/:noteId/edition',
     component: NoteEditPage,
     canDeactivate: [unsavedChangesGuard],
