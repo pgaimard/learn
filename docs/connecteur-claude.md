@@ -57,6 +57,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `update_project` | Renomme ou décrit un projet. |
 | `create_project_document` | Crée un document dans un projet, avec son texte en Markdown s'il est donné. |
 | `set_project_document` | Change le titre d'un document de projet, ou remplace tout son texte, sur la révision lue. |
+| `edit_project_model` | Retouche le dictionnaire et le MCD d'un projet par opérations, toutes ou aucune, sur la révision lue. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 
 Une écriture est refusée si le cours a changé depuis la révision lue, s'il est ouvert dans
@@ -72,6 +73,12 @@ Un document de projet se modifie sur la révision lue : l'écriture est refusée
 depuis. Son état d'avant se retrouve dans ses versions (icône « Versions précédentes » du
 document), d'où il se restaure. L'IA ne peut ni archiver ni supprimer un projet, ni supprimer
 un document.
+
+Le modèle de données d'un projet se retouche de même sur la révision lue. L'IA modifie ce que
+dit le modèle (données, entités, associations, liens), pas ce qui est dessiné : ni les vues du
+MCD, ni la disposition du MLD. Un élément qu'elle ajoute n'apparaît dans aucune vue tant qu'il
+n'y est pas posé à la main. L'état d'avant, vues comprises, se retrouve dans les versions du
+modèle (icône « Versions précédentes » du dictionnaire et du MCD).
 
 Un schéma envoyé par l'IA passe par le même assainissement que les images de l'éditeur. Tant
 qu'aucune écriture ne le place dans un document, il est effacé au prochain enregistrement du

@@ -91,6 +91,15 @@ describe('ObjectVersionsPage', () => {
     });
   });
 
+  it('restaure le modèle de données d’un projet, puis revient au projet', async () => {
+    setup('project-model', { id: '2' });
+
+    await restoreFirst();
+
+    expect(versionService.restore).toHaveBeenCalledWith('/api/projects/2/model/snapshots', 3);
+    expect(navigate).toHaveBeenCalledWith(['/modelisation', '2'], { queryParams: undefined });
+  });
+
   it('revient à la commande ouverte dans son outil après une restauration', async () => {
     setup('command', { id: '2', commandId: '9' });
 

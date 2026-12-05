@@ -12,10 +12,12 @@ export const SNAPSHOT_OBJECT_TYPES = [
   'tool',
   'command',
   'project_note',
+  'project_model',
 ] as const;
 export type SnapshotObjectType = (typeof SNAPSHOT_OBJECT_TYPES)[number];
 
-// Instantané d'un terme, d'un outil, d'une commande ou d'un document de projet : son état
+// Instantané d'un terme, d'un outil, d'une commande, d'un document de projet ou du modèle
+// de données d'un projet : son état
 // complet juste avant une
 // écriture qui ne vient pas de l'éditeur. Les cours ont leur propre table.
 @Entity('object_snapshots')

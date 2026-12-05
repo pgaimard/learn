@@ -60,11 +60,17 @@ export class ProjectsService {
     const removeContents = await this.projects.manager.transaction(
       async (manager) => {
         const remove = await this.filesService.removeAllOfProject(manager, id);
-        // Les documents partent en cascade ; leurs instantanés n'ont pas de clé étrangère.
+        // Les documents et le modèle partent en cascade ; leurs instantanés n'ont pas de
+        // clé étrangère.
         await manager.query(
           `DELETE FROM object_snapshots
             WHERE object_type = 'project_note'
               AND object_id IN (SELECT id FROM project_notes WHERE project_id = $1)`,
+          [id],
+        );
+        await manager.query(
+          `DELETE FROM object_snapshots
+            WHERE object_type = 'project_model' AND object_id = $1`,
           [id],
         );
         await manager.remove(project);

@@ -4,7 +4,10 @@ import { FilesService } from '../files/files.service.js';
 import { FoldersService } from '../files/folders/folders.service.js';
 import { ProjectDiagramsService } from '../projects/diagrams/project-diagrams.service.js';
 import type { LogicalModel } from '../projects/model/logical-model.js';
-import { ProjectModelsService } from '../projects/model/project-models.service.js';
+import {
+  ProjectModelsService,
+  ProjectModelState,
+} from '../projects/model/project-models.service.js';
 import { ProjectNotesService } from '../projects/notes/project-notes.service.js';
 import { Project } from '../projects/project.entity.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -17,6 +20,22 @@ export function projectAbout(project: Project): object {
     description: project.description,
     archived: project.archivedAt !== null,
     updatedAt: project.updatedAt.toISOString(),
+  };
+}
+
+// Le dictionnaire et le MCD, sans les vues : la place des éléments ne dit rien du modèle.
+export function modelReading({
+  model,
+  revision,
+  alerts,
+}: ProjectModelState): object {
+  return {
+    revision,
+    data: model.data,
+    entities: model.entities,
+    associations: model.associations,
+    links: model.links,
+    alerts,
   };
 }
 
@@ -109,17 +128,8 @@ export class ProjectReaderService {
     };
   }
 
-  // Le dictionnaire et le MCD, sans les vues : la place des éléments ne dit rien du modèle.
   async readModel(projectId: number): Promise<object> {
-    const { model, revision, alerts } = await this.models.find(projectId);
-    return {
-      revision,
-      data: model.data,
-      entities: model.entities,
-      associations: model.associations,
-      links: model.links,
-      alerts,
-    };
+    return modelReading(await this.models.find(projectId));
   }
 
   readLogical(projectId: number): Promise<LogicalModel> {

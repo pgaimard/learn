@@ -12,6 +12,14 @@ import { ProjectPage } from './project-page';
 export const modelisationRoutes: Routes = [
   { path: '', pathMatch: 'full', component: ProjectListPage },
   { path: ':projectId', component: ProjectPage },
+  {
+    path: ':id/modele/versions',
+    data: { kind: 'project-model' },
+    loadComponent: () =>
+      import('../../core/versions/object-versions-page').then(
+        (module) => module.ObjectVersionsPage,
+      ),
+  },
   { path: ':projectId/dictionnaire', component: DictionaryPage },
   { path: ':projectId/mcd', component: McdPage },
   { path: ':projectId/mld', component: MldPage },

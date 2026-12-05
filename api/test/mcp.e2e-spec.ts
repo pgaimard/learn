@@ -263,6 +263,7 @@ describe('Serveur MCP', () => {
       'update_project',
       'create_project_document',
       'set_project_document',
+      'edit_project_model',
       'request_upload',
     ]);
     expect(
@@ -293,6 +294,7 @@ describe('Serveur MCP', () => {
       ['update_project', true],
       ['create_project_document', false],
       ['set_project_document', true],
+      ['edit_project_model', true],
       ['request_upload', false],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));
