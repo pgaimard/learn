@@ -28,6 +28,10 @@ export type AttemptSummary = Pick<
   'id' | 'kind' | 'score' | 'maxScore' | 'submittedAt'
 >;
 
+// Tentative ou brouillon, sans sa réponse.
+export type AttemptRecord = AttemptSummary &
+  Pick<ExerciseAttempt, 'exerciseKey' | 'updatedAt'>;
+
 export interface ExerciseProgress {
   // Brouillon en cours, s'il y en a un.
   draft: ExerciseAttempt | null;
@@ -83,6 +87,24 @@ export class ExercisesService {
         .addOrderBy('attempt.id', 'DESC')
         .getMany()
     );
+  }
+
+  // Toutes les réponses données dans le cours, brouillons compris, sans leur contenu :
+  // les plus récentes d'abord.
+  history(courseId: number): Promise<AttemptRecord[]> {
+    return this.attempts.find({
+      select: {
+        id: true,
+        exerciseKey: true,
+        kind: true,
+        score: true,
+        maxScore: true,
+        submittedAt: true,
+        updatedAt: true,
+      },
+      where: { courseId },
+      order: { updatedAt: 'DESC', id: 'DESC' },
+    });
   }
 
   async findById(id: number): Promise<ExerciseAttempt> {
