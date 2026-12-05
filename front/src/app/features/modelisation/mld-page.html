@@ -10,6 +10,9 @@
 
 <div class="page-header">
   <h1>MLD</h1>
+  <a class="button" [routerLink]="['/modelisation', projectId(), 'export']">
+    <app-icon name="download" />Exporter en PDF
+  </a>
 </div>
 
 <div role="alert">
@@ -46,32 +49,7 @@
   </section>
 
   <h2 id="notation-title">Notation textuelle</h2>
-  <ul class="relations" aria-labelledby="notation-title">
-    @for (relation of relations(); track relation.id) {
-      <li>
-        <!-- Chaque morceau a sa balise : aucun blanc du gabarit ne se glisse dans la notation. -->
-        <p class="relation">
-          <strong>{{ relation.name }}</strong>
-          <span>(</span>
-          @for (column of relation.columns; track column.id) {
-            <span [class.primary]="column.primary"
-              >{{ column.foreign ? '#' : '' }}{{ column.name }}</span
-            >
-            @if (!$last) {
-              <span>{{ ', ' }}</span>
-            }
-          }
-          <span>)</span>
-        </p>
-        @for (reference of relation.references; track reference.id) {
-          <p class="meta reference">
-            {{ reference.columns }} désigne {{ reference.target
-            }}{{ reference.unique ? ', unique' : '' }}
-          </p>
-        }
-      </li>
-    }
-  </ul>
+  <app-relation-list [relations]="relations()" labelledBy="notation-title" />
 }
 
 @if (edited(); as target) {

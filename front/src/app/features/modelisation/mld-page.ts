@@ -12,6 +12,7 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiError } from '../../core/http/api-error';
+import { Icon } from '../../core/ui/icon';
 import { Diagram } from '../schemas/diagram';
 import { DiagramEditor } from '../schemas/diagram-editor';
 import { DiagramPreview } from '../schemas/diagram-preview';
@@ -20,6 +21,7 @@ import { logicalDiagram, logicalLayout } from './logical-diagram';
 import { LogicalModel, relationsOf } from './logical-model';
 import { ProjectModelService } from './project-model.service';
 import { Project, ProjectService } from './project.service';
+import { RelationList } from './relation-list';
 
 // Délai sans modification avant l'enregistrement de la disposition.
 const SAVE_DELAY = 800;
@@ -38,7 +40,7 @@ const STATUS: Record<SaveState, string> = {
 // pour le changer, on change le MCD. Seule la disposition du diagramme s'arrange ici.
 @Component({
   selector: 'app-mld-page',
-  imports: [DiagramEditor, DiagramPreview, RouterLink],
+  imports: [DiagramEditor, DiagramPreview, Icon, RelationList, RouterLink],
   templateUrl: './mld-page.html',
   styleUrl: './mld-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
