@@ -90,8 +90,28 @@ describe('Mise à jour depuis l’écran d’administration', () => {
       available: true,
       pending: null,
       status: null,
+      deployStep: null,
       log: [],
     });
+  });
+
+  it('dit où en est le déploiement tant qu’il tourne, et rien d’un reste plus ancien', async () => {
+    const progress = join(directory, 'progress');
+    writeFileSync(progress, 'migrate\n');
+
+    writeStatus({ state: 'running', step: 'deploy', target: 'v0.29.0' });
+    const running = await overview();
+    writeStatus({ state: 'running', step: 'backup', target: 'v0.29.0' });
+    const stale = await overview();
+    writeStatus({ state: 'running', step: 'deploy', target: 'v0.29.0' });
+    writeFileSync(progress, '<script>');
+    const unknown = await overview();
+    rmSync(progress);
+    rmSync(join(directory, 'status.json'));
+
+    expect(running.deployStep).toBe('migrate');
+    expect(stale.deployStep).toBeNull();
+    expect(unknown.deployStep).toBeNull();
   });
 
   it('dépose une demande de vérification, et en refuse une seconde tant qu’elle attend', async () => {

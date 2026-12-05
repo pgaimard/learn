@@ -9,7 +9,13 @@ import { constants } from 'node:fs';
 import { access, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Environment } from '../config/environment.js';
-import { isNewer, parseUpdateStatus, UpdateStatus } from './update-status.js';
+import {
+  DeployStep,
+  isNewer,
+  parseDeployStep,
+  parseUpdateStatus,
+  UpdateStatus,
+} from './update-status.js';
 
 const LOG_LINES = 40;
 const REQUESTS = ['check', 'update'] as const;
@@ -21,6 +27,9 @@ export interface UpdateOverview {
   // Demande déposée que le serveur n'a pas encore prise en charge.
   pending: UpdateRequest | null;
   status: UpdateStatus | null;
+  // Où en est le déploiement, tant qu'il tourne ou s'il a échoué ; null sinon, ou si le
+  // serveur ne le dit pas.
+  deployStep: DeployStep | null;
   // Fin de la sortie de la dernière exécution, montrée après un échec.
   log: string[];
 }
@@ -46,11 +55,18 @@ export class UpdatesService {
   async overview(): Promise<UpdateOverview> {
     const requests = await this.requestsDirectory();
     if (!this.directory || !requests) {
-      return { available: false, pending: null, status: null, log: [] };
+      return {
+        available: false,
+        pending: null,
+        status: null,
+        deployStep: null,
+        log: [],
+      };
     }
-    const [statusText, logText, waiting] = await Promise.all([
+    const [statusText, logText, progressText, waiting] = await Promise.all([
       readText(join(this.directory, 'status.json')),
       readText(join(this.directory, 'last.log')),
+      readText(join(this.directory, 'progress')),
       readdir(requests),
     ]);
     const status = statusText === null ? null : parseUpdateStatus(statusText);
@@ -58,6 +74,10 @@ export class UpdatesService {
       available: true,
       pending: REQUESTS.find((request) => waiting.includes(request)) ?? null,
       status,
+      deployStep:
+        status?.step === 'deploy' && status.state !== 'succeeded'
+          ? parseDeployStep(progressText ?? '')
+          : null,
       log:
         status?.state === 'failed'
           ? (logText ?? '').trimEnd().split('\n').slice(-LOG_LINES)

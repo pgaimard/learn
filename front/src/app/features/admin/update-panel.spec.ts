@@ -14,7 +14,7 @@ const CHECKED: UpdateStatus = {
 };
 
 function overviewOf(changes: Partial<UpdateOverview> = {}): UpdateOverview {
-  return { available: true, pending: null, status: CHECKED, log: [], ...changes };
+  return { available: true, pending: null, status: CHECKED, deployStep: null, log: [], ...changes };
 }
 
 describe('UpdatePanel', () => {
@@ -47,6 +47,14 @@ describe('UpdatePanel', () => {
     );
   }
 
+  // Les étapes affichées : leur avancement, puis leur libellé tel qu'il est lu.
+  function steps(): string[] {
+    return Array.from(element().querySelectorAll('.step')).map(
+      (step) =>
+        `${/is-(\w+)/.exec(step.className)?.[1]} ${step.textContent.replace(/\s+/g, ' ').trim()}`,
+    );
+  }
+
   function submit(password: string): void {
     const field = element().querySelector('#update-password') as HTMLInputElement;
     field.value = password;
@@ -73,6 +81,8 @@ describe('UpdatePanel', () => {
 
     expect(service.check).toHaveBeenCalled();
     expect(element().textContent).toContain('Vérification en cours…');
+    expect(element().querySelector('.progress .spinner')).not.toBeNull();
+    expect(steps()).toEqual([]);
     expect(element().querySelector('button')).toBeNull();
   });
 
@@ -89,7 +99,12 @@ describe('UpdatePanel', () => {
     submit('secret');
 
     expect(service.update).toHaveBeenCalledWith('secret', 'v0.29.0');
-    expect(element().textContent).toContain('Demande de mise à jour transmise au serveur…');
+    expect(steps()[0]).toBe('running Demande transmise au serveur (en cours)');
+    expect(
+      steps()
+        .slice(1)
+        .every((step) => step.startsWith('todo ')),
+    ).toBe(true);
   });
 
   it('ne demande rien sans mot de passe', () => {
@@ -108,21 +123,25 @@ describe('UpdatePanel', () => {
       step: 'deploy',
       target: 'v0.29.0',
     };
-    setup(overviewOf({ status: running }));
+    setup(overviewOf({ status: running, deployStep: 'restart' }));
     service.overview
       .mockReturnValueOnce(throwError(() => new ApiError(0, ['Serveur injoignable.'])))
       .mockReturnValueOnce(
         of(overviewOf({ status: { ...running, state: 'succeeded', current: 'v0.29.0' } })),
       );
 
-    expect(element().textContent).toContain('Installation de v0.29.0 en cours…');
+    expect(steps()).toContain('done Construction des images (terminée)');
+    expect(steps()).toContain('running Redémarrage (en cours)');
+    expect(element().querySelector('.is-running .spinner')).not.toBeNull();
     vi.advanceTimersByTime(POLL_DELAY_MS);
     fixture.detectChanges();
     expect(element().textContent).toContain('L’application redémarre');
+    expect(steps()).toContain('running Redémarrage (en cours)');
     vi.advanceTimersByTime(POLL_DELAY_MS);
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Version v0.29.0 installée.');
+    expect(steps().every((step) => step.startsWith('done '))).toBe(true);
     vi.advanceTimersByTime(POLL_DELAY_MS * 3);
     expect(service.overview).toHaveBeenCalledTimes(3);
   });
@@ -137,6 +156,8 @@ describe('UpdatePanel', () => {
 
     expect(element().textContent).toContain('La sauvegarde a échoué : la mise à jour n’a pas été');
     expect(element().querySelector('.log')?.textContent).toContain('rclone : stockage injoignable');
+    expect(steps()).toContain('failed Sauvegarde (échec)');
+    expect(steps()).toContain('todo Récupération de la version (à venir)');
     expect(button('Mettre à jour vers v0.29.0')).toBeDefined();
   });
 

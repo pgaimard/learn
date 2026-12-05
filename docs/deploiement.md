@@ -85,11 +85,13 @@ Ce que fait le service :
 - **Vérifier** : il lit les tags du dépôt et écrit dans `var/update/status.json` la version en service et la dernière version publiée.
 - **Mettre à jour** : il refuse toute version qui n'est pas un tag `v1.2.3` rattaché à `main` et plus récent que la version en service. Sinon il lance `backup.sh`, puis `deploy.sh <tag>`. Si la sauvegarde échoue, la mise à jour n'est pas lancée.
 
-Le dossier `var/update` est monté dans le conteneur de l'API. L'application écrit dans `requests/` et ne fait que lire `status.json` et `last.log` (sortie de la dernière exécution). Le conteneur n'a accès ni à Docker ni au dépôt.
+Le dossier `var/update` est monté dans le conteneur de l'API. L'application écrit dans `requests/` et ne fait que lire `status.json`, `progress` et `last.log` (sortie de la dernière exécution). Le conteneur n'a accès ni à Docker ni au dépôt.
 
 Côté API (`api/src/updates`), trois routes sous la session : `GET /api/updates` (état), `POST /api/updates/check` (demande de vérification) et `POST /api/updates` (demande de mise à jour vers la dernière version publiée, mot de passe redemandé). Une demande est refusée tant qu'une autre attend ou qu'une mise à jour est en cours.
 
-Si une mise à jour échoue, l'écran affiche la fin de `last.log`. Rien n'est réparé automatiquement : selon l'étape, relancer `deploy.sh` à la main, ou restaurer la sauvegarde prise juste avant (`docs/restauration.md`).
+L'écran montre la mise à jour étape par étape : demande, sauvegarde, puis les étapes du déploiement (récupération de la version, construction des images, migrations, redémarrage, vérification). Ces dernières viennent de `deploy.sh`, qui écrit le nom de l'étape en cours dans `var/update/progress` ; lancé à la main sur un serveur sans ce dossier, il n'écrit rien.
+
+Si une mise à jour échoue, l'écran marque l'étape en cause et affiche la fin de `last.log`. Rien n'est réparé automatiquement : selon l'étape, relancer `deploy.sh` à la main, ou restaurer la sauvegarde prise juste avant (`docs/restauration.md`).
 
 ## Revenir à la version précédente
 
