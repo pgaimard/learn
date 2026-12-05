@@ -22,6 +22,6 @@ import { StoredFile } from './stored-file.entity.js';
     FileStorageService,
     CourseFoldersService,
   ],
-  exports: [CourseFoldersService, FilesService],
+  exports: [CourseFoldersService, FilesService, FoldersService],
 })
 export class FilesModule {}

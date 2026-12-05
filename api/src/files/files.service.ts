@@ -57,6 +57,15 @@ export class FilesService {
     return files.map(toSummary);
   }
 
+  // Toutes les pièces jointes d'un projet, quel que soit leur dossier.
+  async findAllOfProject(projectId: number): Promise<FileSummary[]> {
+    const files = await this.files.find({
+      where: { projectId },
+      order: { name: 'ASC', id: 'ASC' },
+    });
+    return files.map(toSummary);
+  }
+
   async upload(
     owner: FileOwner,
     folderId: number | null,
