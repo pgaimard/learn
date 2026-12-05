@@ -24,19 +24,20 @@ function diagram(nodes: unknown[], edges: unknown[] = []): Element {
 }
 
 describe('validateDiagram', () => {
-  it.each(['diagram.example.json', 'diagram-merise.example.json'])(
-    'accepte le schéma d’exemple partagé avec le front : %s',
-    (name) => {
-      const example: unknown = JSON.parse(
-        readFileSync(
-          new URL(`../../../contracts/${name}`, import.meta.url),
-          'utf8',
-        ),
-      );
+  it.each([
+    'diagram.example.json',
+    'diagram-merise.example.json',
+    'diagram-use-case.example.json',
+  ])('accepte le schéma d’exemple partagé avec le front : %s', (name) => {
+    const example: unknown = JSON.parse(
+      readFileSync(
+        new URL(`../../../contracts/${name}`, import.meta.url),
+        'utf8',
+      ),
+    );
 
-      expect(validateDiagram(example)).toEqual([]);
-    },
-  );
+    expect(validateDiagram(example)).toEqual([]);
+  });
 
   it('accepte un schéma vide', () => {
     expect(validateDiagram(diagram([]))).toEqual([]);
@@ -217,6 +218,40 @@ describe('validateDiagram en mode Merise', () => {
     shape: 'association',
     text: 'passe',
     attributes: [{ id: 'passe-date', name: 'date' }],
+  });
+
+  it('réserve l’inclusion, l’extension et la généralisation au diagramme de cas d’utilisation', () => {
+    const nodes = [node('a'), node('b')];
+    const typed = { ...edge('e', 'a', 'b'), relation: 'include' };
+    const unknown = { ...edge('e', 'a', 'b'), relation: 'uses' };
+    const cases = [
+      node('a', { shape: 'use-case' }),
+      node('b', { shape: 'use-case' }),
+    ];
+
+    expect(validateDiagram(diagram(nodes, [typed]))).toEqual([
+      'Le lien « e » est une inclusion, une extension ou une généralisation : cela n’existe que dans un diagramme de cas d’utilisation.',
+    ]);
+    expect(
+      validateDiagram({ ...diagram(cases, [typed]), mode: 'use-case' }),
+    ).toEqual([]);
+    expect(
+      validateDiagram({ ...diagram(cases, [unknown]), mode: 'use-case' }),
+    ).toEqual(['Valeur non autorisée pour « relation » sur le lien « e ».']);
+  });
+
+  it('range les cas d’utilisation dans la frontière du système', () => {
+    const inside = [
+      node('s', { shape: 'system' }),
+      node('c', { shape: 'use-case', parent: 's' }),
+    ];
+
+    expect(validateDiagram({ ...diagram(inside), mode: 'use-case' })).toEqual(
+      [],
+    );
+    expect(validateDiagram(diagram([node('s', { shape: 'actor' })]))).toEqual([
+      'La forme « s » est de type « actor », qui n’existe pas dans un schéma de mode « free ».',
+    ]);
   });
 
   function merise(nodes: unknown[], edges: unknown[] = []): Element {

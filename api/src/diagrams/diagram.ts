@@ -4,8 +4,9 @@
 export const DIAGRAM_VERSION = 1;
 
 // Un mode apporte sa palette et ses règles ; « free » est le schéma libre, « merise » le
-// modèle conceptuel de données (entités, associations, cardinalités).
-export const DIAGRAM_MODES = ['free', 'merise'] as const;
+// modèle conceptuel de données (entités, associations, cardinalités), « use-case » le
+// diagramme de cas d'utilisation d'UML.
+export const DIAGRAM_MODES = ['free', 'merise', 'use-case'] as const;
 export type DiagramMode = (typeof DIAGRAM_MODES)[number];
 
 // « group » rassemble des formes sans rien dessiner ; « container » est une zone titrée.
@@ -22,6 +23,9 @@ export const NODE_SHAPES = [
   'entity',
   'association',
   'constraint',
+  'actor',
+  'use-case',
+  'system',
 ] as const;
 type NodeShape = (typeof NODE_SHAPES)[number];
 
@@ -41,7 +45,18 @@ export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
     'group',
   ],
   merise: ['entity', 'association', 'constraint', 'note', 'text'],
+  // « system » est la frontière du système : elle contient ses cas d'utilisation.
+  'use-case': ['actor', 'use-case', 'system', 'note', 'text'],
 };
+
+// Nature d'un lien d'un diagramme de cas d'utilisation ; sans elle, c'est une association
+// entre un acteur et un cas. Elle fixe le dessin du lien : pointillé et flèche ouverte pour
+// une inclusion ou une extension, trait plein et triangle vide pour une généralisation.
+export const USE_CASE_RELATIONS = [
+  'include',
+  'extend',
+  'generalization',
+] as const;
 
 // Formes Merise qui portent des attributs.
 export const ATTRIBUTE_SHAPES: readonly string[] = ['entity', 'association'];
@@ -50,7 +65,11 @@ export const ATTRIBUTE_SHAPES: readonly string[] = ['entity', 'association'];
 export const CARDINALITIES = ['0,1', '1,1', '0,n', '1,n'] as const;
 
 // Formes qui peuvent en contenir d'autres.
-export const PARENT_SHAPES: readonly string[] = ['container', 'group'];
+export const PARENT_SHAPES: readonly string[] = [
+  'container',
+  'group',
+  'system',
+];
 
 // Noms de couleur : leur teinte dépend du thème, à l'affichage.
 export const DIAGRAM_COLORS = [
@@ -143,6 +162,8 @@ export interface DiagramEdge extends DiagramStyle {
   cardinality?: (typeof CARDINALITIES)[number];
   role?: string;
   relative?: boolean;
+  // Mode cas d'utilisation : inclusion, extension ou généralisation.
+  relation?: (typeof USE_CASE_RELATIONS)[number];
 }
 
 // Forme d'une ébauche : sa position et sa taille peuvent manquer.

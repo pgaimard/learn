@@ -507,7 +507,10 @@ Ce que fait l'import :
 `diagram.example.json` est un schéma d'exemple, en mode libre, qui utilise toutes les formes et
 toutes les propriétés du format. `diagram-merise.example.json` en est un en mode Merise : un
 modèle conceptuel de données, avec une association réflexive et une identification relative.
-L'API vérifie que sa liste blanche accepte les deux (`validate-diagram.spec.ts`).
+`diagram-use-case.example.json` est un diagramme de cas d'utilisation UML : acteurs, cas rangés
+dans la frontière du système, et un lien de chaque nature (association, inclusion, extension,
+généralisation).
+L'API vérifie que sa liste blanche accepte les trois (`validate-diagram.spec.ts`).
 
 Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
 format et son contenu est la légende, comme pour une image. `course-content.example.json` en

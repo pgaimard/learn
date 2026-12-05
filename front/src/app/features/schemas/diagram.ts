@@ -15,10 +15,19 @@ export type NodeShape =
   | 'entity'
   | 'association'
   // Contrainte entre associations : un rond qui porte son sigle.
-  | 'constraint';
+  | 'constraint'
+  // Mode cas d'utilisation : acteur, cas, frontière du système (qui contient ses cas).
+  | 'actor'
+  | 'use-case'
+  | 'system';
 
-// « free » est le schéma libre, « merise » le modèle conceptuel de données.
-export type DiagramMode = 'free' | 'merise';
+// « free » est le schéma libre, « merise » le modèle conceptuel de données, « use-case » le
+// diagramme de cas d'utilisation d'UML.
+export type DiagramMode = 'free' | 'merise' | 'use-case';
+
+// Nature d'un lien d'un diagramme de cas d'utilisation ; sans elle, c'est une association
+// entre un acteur et un cas.
+export type UseCaseRelation = 'include' | 'extend' | 'generalization';
 
 // Cardinalité d'une entité dans une association : minimum, maximum.
 export type Cardinality = '0,1' | '1,1' | '0,n' | '1,n';
@@ -86,6 +95,9 @@ export interface DiagramEdge extends DiagramStyle {
   cardinality?: Cardinality;
   role?: string;
   relative?: boolean;
+  // Mode cas d'utilisation : inclusion, extension ou généralisation. Elle fixe le dessin
+  // du lien, quelles que soient ses pointes.
+  relation?: UseCaseRelation;
 }
 
 // L'ordre des formes est leur ordre d'empilement : la dernière est au-dessus.

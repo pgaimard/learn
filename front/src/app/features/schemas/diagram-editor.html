@@ -170,6 +170,9 @@
         (constraintChanged)="changeConstraint($event)"
       />
     }
+    @if (!locked() && useCase(); as selected) {
+      <app-use-case-panel [selection]="selected" (relationChanged)="changeRelation($event)" />
+    }
     @if (menu(); as target) {
       <app-diagram-menu
         [selection]="target.selection"
@@ -180,6 +183,13 @@
       />
     }
   </div>
+  @if (alerts().length > 0) {
+    <ul class="hint alerts" aria-label="Points à vérifier">
+      @for (alert of alerts(); track alert) {
+        <li>{{ alert }}</li>
+      }
+    </ul>
+  }
   @if (exportError()) {
     <p class="hint error" role="alert">L’export a échoué. Réessayez.</p>
   }

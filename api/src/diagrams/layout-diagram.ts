@@ -247,7 +247,8 @@ function toElk(node: DiagramNodeDraft, nodes: DiagramNodeDraft[]): ElkNode {
     const { width, height } = sized(node);
     return { id: node.id, width, height };
   }
-  const top = node.shape === 'container' ? CONTAINER_TITLE : 0;
+  const titled = node.shape === 'container' || node.shape === 'system';
+  const top = titled ? CONTAINER_TITLE : 0;
   return {
     id: node.id,
     children: children.map((child) => toElk(child, nodes)),
