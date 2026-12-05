@@ -928,6 +928,36 @@ export class McpToolsService {
           this.projectWriter.setDocument(document, revision, fields),
         ),
     );
+    server.registerTool(
+      'edit_project_model',
+      {
+        title: 'Retoucher le modèle de données d’un projet',
+        description:
+          'Retouche le dictionnaire et le MCD d’un projet par opérations, appliquées dans l’ordre : toutes, ou aucune. Lire d’abord le modèle avec read_project_model, dont les formes sont celles à écrire. Opérations : add_data { data }, update_data { id, changes }, remove_data { id } pour le dictionnaire ; add_entity { entity }, update_entity { id, changes }, remove_entity { id }, et de même pour association (add_association { association }…) et link (add_link { link }…) pour le MCD. Un identifiant absent à l’ajout est attribué ; en donner un permet de le citer dans les opérations suivantes du même appel. « changes » liste les propriétés à changer, null retirant une propriété facultative. Une entité désigne ses attributs par l’identifiant de données existantes : ajouter la donnée avant l’entité qui la porte ; une donnée n’est portée que par un seul élément. Un lien relie une entité et une association, avec « cardinality » (0,1 – 1,1 – 0,n – 1,n). Retirer une donnée la détache de l’élément qui la portait ; retirer une entité ou une association retire ses liens. Les vues du MCD et la disposition du MLD ne se modifient pas ici : un élément ajouté n’apparaît dans aucune vue tant que l’utilisateur ne l’y pose pas. L’écriture est refusée si le modèle a changé depuis la révision indiquée (le relire alors). L’état d’avant est gardé dans les versions du modèle. La réponse donne le modèle obtenu, sa nouvelle révision et ses alertes.',
+        inputSchema: {
+          project: projectId,
+          revision: z
+            .number()
+            .int()
+            .min(0)
+            .describe(
+              'Révision lue par read_project_model ou rendue par la dernière écriture ; 0 pour un modèle encore vide.',
+            ),
+          operations: z
+            .array(z.record(z.string(), z.unknown()))
+            .min(1)
+            .max(200)
+            .describe(
+              'Opérations à appliquer dans l’ordre, par exemple { "op": "add_data", "data": { "name": "référence", "type": "text", "length": 20 } }.',
+            ),
+        },
+        annotations: REPLACING,
+      },
+      ({ project, revision, operations }) =>
+        this.run('edit_project_model', () =>
+          this.projectWriter.editModel(project, revision, operations),
+        ),
+    );
   }
 
   private registerSearch(server: McpServer): void {

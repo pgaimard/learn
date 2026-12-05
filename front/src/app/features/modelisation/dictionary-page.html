@@ -11,6 +11,14 @@
 <div class="page-header">
   <h1>Dictionnaire de données</h1>
   <div class="header-actions">
+    <a
+      class="button button-icon button-ghost"
+      [routerLink]="['/modelisation', projectId(), 'modele', 'versions']"
+      aria-label="Versions précédentes du modèle de données"
+      title="Versions précédentes"
+    >
+      <app-icon name="history" />
+    </a>
     <a class="button" [routerLink]="['/modelisation', projectId(), 'export']">
       <app-icon name="download" />Exporter en PDF
     </a>

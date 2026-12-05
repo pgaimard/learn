@@ -25,8 +25,8 @@ const ORIGIN_LABELS: Record<VersionOrigin, string> = {
 
 const DATE_TIME = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
 
-// Versions précédentes d'un terme, d'un outil, d'une commande ou d'un document de projet,
-// avec leur restauration.
+// Versions précédentes d'un terme, d'un outil, d'une commande, d'un document de projet ou
+// du modèle de données d'un projet, avec leur restauration.
 @Component({
   selector: 'app-object-versions-page',
   imports: [DatePipe, Icon, RouterLink],
@@ -40,7 +40,7 @@ export class ObjectVersionsPage {
   readonly kind = input.required<VersionKind>();
   // Paramètres de la route : /ue/:code/termes/:id/versions, /outils/:id/versions ou
   // /outils/:id/commandes/:commandId/versions, ou
-  // /modelisation/:projectId/documents/:id/versions.
+  // /modelisation/:projectId/documents/:id/versions ou /modelisation/:id/modele/versions.
   readonly id = input.required<string>();
   readonly code = input<string>();
   readonly commandId = input<string>();

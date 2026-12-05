@@ -1,6 +1,6 @@
 import { Params } from '@angular/router';
 
-export type VersionKind = 'term' | 'tool' | 'command' | 'project-note';
+export type VersionKind = 'term' | 'tool' | 'command' | 'project-note' | 'project-model';
 
 // Paramètres de la route d'une page de versions.
 export interface VersionRoute {
@@ -67,6 +67,15 @@ export function versionTarget(kind: VersionKind, route: VersionRoute): VersionTa
         title: 'Versions précédentes du document',
         intro: `Une version du document est gardée avant chaque modification par l’IA et avant chaque restauration : ${KEPT}. ${EDITOR}`,
         subject: 'Le document',
+      };
+    case 'project-model':
+      return {
+        api: `/api/projects/${route.id}/model/snapshots`,
+        back: ['/modelisation', route.id],
+        backLabel: 'Retour au projet',
+        title: 'Versions précédentes du modèle de données',
+        intro: `Une version du modèle de données (dictionnaire, MCD et ses vues, disposition du MLD) est gardée avant chaque modification par l’IA et avant chaque restauration : ${KEPT}. Modifier le modèle dans l’application n’en crée pas.`,
+        subject: 'Le modèle de données',
       };
   }
 }

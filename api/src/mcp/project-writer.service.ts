@@ -10,7 +10,8 @@ import {
   ProjectNoteWithProject,
 } from '../projects/notes/project-notes.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
-import { projectAbout } from './project-reader.service.js';
+import { ProjectModelsService } from '../projects/model/project-models.service.js';
+import { modelReading, projectAbout } from './project-reader.service.js';
 
 // Une image s'écrit par l'adresse que la lecture a donnée ; l'application vérifie ensuite
 // qu'elle appartient bien au document.
@@ -48,6 +49,21 @@ function documentAbout(note: ProjectNoteWithProject): object {
   };
 }
 
+// La place des éléments dans les vues et dans le diagramme du MLD se règle à l'écran.
+const LAYOUT_OPERATION = /^(?:(?:add|update|remove)_view|set_logical_layout)$/;
+
+function assertNoLayout(operations: unknown[]): void {
+  const isLayout = (operation: unknown): boolean =>
+    typeof operation === 'object' &&
+    operation !== null &&
+    LAYOUT_OPERATION.test(String((operation as { op?: unknown }).op));
+  if (operations.some(isLayout)) {
+    throw new BadRequestException(
+      'Les vues du MCD et la disposition du MLD ne se modifient pas par le connecteur.',
+    );
+  }
+}
+
 function assertSomething(fields: object): void {
   if (Object.values(fields).every((value) => value === undefined)) {
     throw new BadRequestException('Indiquez au moins un champ à modifier.');
@@ -61,6 +77,7 @@ export class ProjectWriterService {
   constructor(
     private readonly projects: ProjectsService,
     private readonly notes: ProjectNotesService,
+    private readonly models: ProjectModelsService,
   ) {}
 
   async createProject(name: string, description?: string): Promise<object> {
@@ -111,5 +128,18 @@ export class ProjectWriterService {
       { revision },
     );
     return documentAbout(updated);
+  }
+
+  // Retouche le dictionnaire et le MCD lus à cette révision, par opérations : toutes, ou
+  // aucune. L'état d'avant est gardé dans les versions du modèle.
+  async editModel(
+    projectId: number,
+    revision: number,
+    operations: unknown[],
+  ): Promise<object> {
+    assertNoLayout(operations);
+    return modelReading(
+      await this.models.edit(projectId, revision, operations, 'ai'),
+    );
   }
 }
