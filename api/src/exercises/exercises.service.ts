@@ -5,10 +5,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
+import { collectFigures } from '../courses/content/collect-figures.js';
 import { ContentNode } from '../courses/content/content-node.js';
 import { isExerciseKey } from '../courses/content/content-schema.js';
 import { validateContent } from '../courses/content/validate-content.js';
 import { Course } from '../courses/course.entity.js';
+import { CourseImagesService } from '../courses/images/course-images.service.js';
 import { ExerciseAttempt } from './exercise-attempt.entity.js';
 import {
   EXERCISE_MAX_SCORE,
@@ -41,6 +43,7 @@ export class ExercisesService {
     @InjectRepository(ExerciseAttempt)
     private readonly attempts: Repository<ExerciseAttempt>,
     @InjectRepository(Course) private readonly courses: Repository<Course>,
+    private readonly images: CourseImagesService,
   ) {}
 
   async progress(courseId: number, key: string): Promise<ExerciseProgress> {
@@ -110,7 +113,7 @@ export class ExercisesService {
     draft.kind = isQuiz ? 'quiz' : 'exercise';
     draft.answer = isQuiz
       ? { checked: checkBoxes(input.checked) }
-      : checkAnswer(input.answer);
+      : await this.checkedAnswer(courseId, input.answer);
     return this.attempts.save(draft);
   }
 
@@ -139,7 +142,7 @@ export class ExercisesService {
       (await this.findDraft(courseId, key)) ??
       this.attempts.create({ courseId, exerciseKey: key });
     attempt.kind = 'exercise';
-    attempt.answer = checkAnswer(input.answer);
+    attempt.answer = await this.checkedAnswer(courseId, input.answer);
     attempt.submittedAt = new Date();
     return this.attempts.save(attempt);
   }
@@ -223,6 +226,16 @@ export class ExercisesService {
   }
 
   // Une clé mal formée ou un cours inconnu désignent un exercice qui n'existe pas.
+  // Une réponse ne montre que des images du cours de son exercice.
+  private async checkedAnswer(
+    courseId: number,
+    input: unknown,
+  ): Promise<ContentNode> {
+    const answer = checkAnswer(input);
+    await this.images.assertFiguresExist(courseId, collectFigures(answer));
+    return answer;
+  }
+
   private async checkTarget(courseId: number, key: string): Promise<void> {
     if (
       !isExerciseKey(key) ||

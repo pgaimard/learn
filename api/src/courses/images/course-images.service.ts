@@ -7,8 +7,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { ReadStream } from 'node:fs';
-import { EntityManager, In, Not, Repository } from 'typeorm';
-import { FigureReference } from '../content/collect-figures.js';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { ExerciseAttempt } from '../../exercises/exercise-attempt.entity.js';
+import { collectFigures, FigureReference } from '../content/collect-figures.js';
+import { ContentNode } from '../content/content-node.js';
 import { Course } from '../course.entity.js';
 import { CourseImage } from './course-image.entity.js';
 import { detectImageType, IMAGE_EXTENSIONS } from './detect-image-type.js';
@@ -110,6 +112,22 @@ export class CourseImagesService {
     });
     await manager.remove([...unused]);
     return unused;
+  }
+
+  // Images placées dans les réponses aux exercices du cours, brouillons compris. Elles ne
+  // figurent dans aucun document du cours : les enregistrer ne doit pas les effacer.
+  async answerImageIds(
+    manager: EntityManager,
+    courseId: number,
+  ): Promise<number[]> {
+    const attempts = await manager.find(ExerciseAttempt, {
+      select: { id: true, answer: true },
+      where: { courseId, kind: 'exercise', answer: Not(IsNull()) },
+    });
+    const ids = attempts
+      .flatMap((attempt) => collectFigures(attempt.answer as ContentNode))
+      .map((figure) => figure.imageId);
+    return [...new Set(ids)];
   }
 
   async removeFiles(images: CourseImage[]): Promise<void> {

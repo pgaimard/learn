@@ -399,13 +399,17 @@ export class CoursesService {
     return figures;
   }
 
-  // Supprime les images que ni le cours ni un de ses instantanés n'utilisent plus.
+  // Supprime les images que ni le cours, ni un de ses instantanés, ni une réponse à un de
+  // ses exercices n'utilisent plus.
   private async reconcileImages(
     manager: EntityManager,
     id: number,
     figures: FigureReference[],
   ): Promise<CourseImage[]> {
-    const kept = await this.snapshots.referencedImageIds(manager, id);
+    const kept = [
+      ...(await this.snapshots.referencedImageIds(manager, id)),
+      ...(await this.imagesService.answerImageIds(manager, id)),
+    ];
     return this.imagesService.reconcile(manager, id, figures, kept);
   }
 
