@@ -23,6 +23,14 @@
         >
           <app-icon name="pencil" />Modifier
         </a>
+        <a
+          class="button button-icon button-ghost"
+          [routerLink]="['/modelisation', note.project.id, 'documents', note.id, 'versions']"
+          aria-label="Versions précédentes du document"
+          title="Versions précédentes"
+        >
+          <app-icon name="history" />
+        </a>
         <button
           type="button"
           class="button button-icon button-ghost"

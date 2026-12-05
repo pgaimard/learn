@@ -20,10 +20,10 @@ import {
   DATA_TYPES,
   DataItem,
   DataItemInput,
-  DataModel,
   DataType,
   describeType,
   isQualified,
+  ownersOf,
 } from './data-model';
 import { SortColumn, viewDictionary } from './dictionary-view';
 import { DataChanges, DataModelOperation, ProjectModelService } from './project-model.service';
@@ -59,22 +59,6 @@ function changesBetween(item: DataItem, input: DataItemInput): DataChanges {
     }
   }
   return changes;
-}
-
-// Élément du MCD qui porte chaque donnée : « Client (entité) ».
-function ownersOf(model: DataModel): Map<string, string> {
-  const owners = new Map<string, string>();
-  for (const entity of model.entities) {
-    for (const attribute of entity.attributes) {
-      owners.set(attribute.data, `${entity.name} (entité)`);
-    }
-  }
-  for (const association of model.associations) {
-    for (const data of association.attributes) {
-      owners.set(data, `${association.name} (association)`);
-    }
-  }
-  return owners;
 }
 
 // Dictionnaire de données d'un projet : un tableau qui se trie, se filtre et se cherche.

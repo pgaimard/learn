@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import { CoursesModule } from '../courses/courses.module.js';
 import { FilesModule } from '../files/files.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { SearchModule } from '../search/search.module.js';
 import { TermsModule } from '../terms/terms.module.js';
 import { ToolsModule } from '../tools/tools.module.js';
@@ -16,6 +17,8 @@ import { CourseReaderService } from './course-reader.service.js';
 import { CourseWriterService } from './course-writer.service.js';
 import { McpToolsService } from './mcp-tools.service.js';
 import { McpController } from './mcp.controller.js';
+import { ProjectReaderService } from './project-reader.service.js';
+import { ProjectWriterService } from './project-writer.service.js';
 import { ReferenceReaderService } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
 import { ToolWriterService } from './tool-writer.service.js';
@@ -32,6 +35,7 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     UeModule,
     CoursesModule,
     FilesModule,
+    ProjectsModule,
     TermsModule,
     ToolsModule,
     SearchModule,
@@ -44,6 +48,8 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     CourseReaderService,
     CourseWriterService,
     McpToolsService,
+    ProjectReaderService,
+    ProjectWriterService,
     ReferenceReaderService,
     TermWriterService,
     ToolWriterService,

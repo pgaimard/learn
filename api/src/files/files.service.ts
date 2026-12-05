@@ -57,6 +57,15 @@ export class FilesService {
     return files.map(toSummary);
   }
 
+  // Toutes les pièces jointes d'un projet, quel que soit leur dossier.
+  async findAllOfProject(projectId: number): Promise<FileSummary[]> {
+    const files = await this.files.find({
+      where: { projectId },
+      order: { name: 'ASC', id: 'ASC' },
+    });
+    return files.map(toSummary);
+  }
+
   async upload(
     owner: FileOwner,
     folderId: number | null,
@@ -103,6 +112,20 @@ export class FilesService {
       throw new NotFoundException('Ce fichier n’existe pas.');
     }
     return { file, stream: this.storage.open(file.storageName) };
+  }
+
+  // Pièce jointe d'un projet, avec son contenu. Un fichier d'UE n'en est pas une.
+  async readProjectFile(
+    id: number,
+  ): Promise<{ file: StoredFile; data: Buffer }> {
+    const file = await this.files.findOne({
+      where: { id },
+      select: { id: true, name: true, projectId: true, storageName: true },
+    });
+    if (!file || file.projectId === null) {
+      throw new NotFoundException('Cette pièce jointe n’existe pas.');
+    }
+    return { file, data: await this.storage.read(file.storageName) };
   }
 
   // Renommage : le nom choisi est refusé s'il est pris. Déplacement seul : le nom est

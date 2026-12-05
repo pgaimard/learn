@@ -36,6 +36,12 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `read_tool` | Un outil aux clés de `commandes.json`, la liste de ses commandes et sa fiche en Markdown. |
 | `read_commands` | Toutes les commandes d'un outil, aux clés de `commandes.json`. |
 | `search` | La recherche de l'interface : cours, définitions, acronymes, fichiers, outils, commandes. |
+| `list_projects` | Les projets du module Modélisation, archivés compris. |
+| `read_project` | Un projet et ce qu'il contient, sans le contenu : documents, schémas, pièces jointes, résumé du modèle de données. |
+| `read_project_document` | Un document d'un projet en Markdown, avec sa révision. |
+| `read_project_attachment` | Le texte d'une pièce jointe d'un projet (texte, PDF, Word, Excel, PowerPoint, OpenDocument), par tranches. |
+| `read_project_model` | Le modèle de données d'un projet : dictionnaire, MCD, révision et alertes des vérifications. |
+| `read_project_mld` | Le MLD d'un projet, calculé à partir de son MCD. |
 | `replace_section` | Remplace une section d'un document par du Markdown, sans toucher au reste. |
 | `insert_section` | Insère une section après une autre, ou à la fin du document. |
 | `delete_section` | Supprime une section et ses sous-sections. |
@@ -48,6 +54,11 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `set_course_document` | Pose en entier la fiche ou les exercices d'un cours : les crée, ou les remplace. |
 | `add_exercises` | Ajoute des QCM ou des exercices à la fin des exercices d'un cours, créés s'il n'en a pas. |
 | `set_exercise_solution` | Remplace le corrigé d'un exercice désigné par sa clé, sans toucher à son énoncé. |
+| `create_project` | Crée un projet de modélisation vide. |
+| `update_project` | Renomme ou décrit un projet. |
+| `create_project_document` | Crée un document dans un projet, avec son texte en Markdown s'il est donné. |
+| `set_project_document` | Change le titre d'un document de projet, ou remplace tout son texte, sur la révision lue. |
+| `edit_project_model` | Retouche le dictionnaire et le MCD d'un projet par opérations, toutes ou aucune, sur la révision lue. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 
 Une écriture est refusée si le cours a changé depuis la révision lue, s'il est ouvert dans
@@ -58,6 +69,23 @@ modification par l'IA » dans les versions du cours.
 Un cours créé par l'IA n'a pas d'état d'avant : il n'a pas d'instantané, et se supprime dans
 l'application. Le texte d'un cours existant ne se pose pas en entier : il se modifie section par
 section. L'IA ne peut supprimer ni cours, ni UE, ni fichier.
+
+Un document de projet se modifie sur la révision lue : l'écriture est refusée s'il a changé
+depuis. Son état d'avant se retrouve dans ses versions (icône « Versions précédentes » du
+document), d'où il se restaure. L'IA ne peut ni archiver ni supprimer un projet, ni supprimer
+un document.
+
+Le modèle de données d'un projet se retouche de même sur la révision lue. L'IA modifie ce que
+dit le modèle (données, entités, associations, liens), pas ce qui est dessiné : ni les vues du
+MCD, ni la disposition du MLD. Un élément qu'elle ajoute n'apparaît dans aucune vue tant qu'il
+n'y est pas posé à la main. L'état d'avant, vues comprises, se retrouve dans les versions du
+modèle (icône « Versions précédentes » du dictionnaire et du MCD).
+
+Le texte d'une pièce jointe est extrait à la demande, sans rien enregistrer : fichiers texte,
+PDF, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`. Seul le texte est rendu, par tranches de
+50 000 caractères au plus. Un PDF scanné (sans texte), un format ancien (`.doc`, `.xls`,
+`.ppt`) ou un fichier abîmé sont refusés avec leur raison. Un PDF n'est lu que sur ses 500
+premières pages, et un document bureautique que si son contenu décompressé tient en 50 Mo.
 
 Un schéma envoyé par l'IA passe par le même assainissement que les images de l'éditeur. Tant
 qu'aucune écriture ne le place dans un document, il est effacé au prochain enregistrement du

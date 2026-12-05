@@ -235,6 +235,12 @@ describe('Serveur MCP', () => {
       'read_tool',
       'read_commands',
       'search',
+      'list_projects',
+      'read_project',
+      'read_project_document',
+      'read_project_attachment',
+      'read_project_model',
+      'read_project_mld',
       'replace_section',
       'insert_section',
       'delete_section',
@@ -254,6 +260,11 @@ describe('Serveur MCP', () => {
       'update_tool',
       'create_command',
       'update_command',
+      'create_project',
+      'update_project',
+      'create_project_document',
+      'set_project_document',
+      'edit_project_model',
       'request_upload',
     ]);
     expect(
@@ -280,6 +291,11 @@ describe('Serveur MCP', () => {
       ['update_tool', true],
       ['create_command', false],
       ['update_command', true],
+      ['create_project', false],
+      ['update_project', true],
+      ['create_project_document', false],
+      ['set_project_document', true],
+      ['edit_project_model', true],
       ['request_upload', false],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));

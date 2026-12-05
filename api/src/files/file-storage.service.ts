@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createReadStream, ReadStream } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { Environment } from '../config/environment.js';
 
@@ -25,6 +25,10 @@ export class FileStorageService implements OnModuleInit {
 
   open(storageName: string): ReadStream {
     return createReadStream(this.pathOf(storageName));
+  }
+
+  read(storageName: string): Promise<Buffer> {
+    return readFile(this.pathOf(storageName));
   }
 
   remove(storageName: string): Promise<void> {

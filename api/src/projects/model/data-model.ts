@@ -7,12 +7,11 @@ import type {
 } from './conceptual-model.js';
 
 // Modèle de données d'un projet, tel qu'il est stocké : un document JSON versionné. Il
-// porte le dictionnaire de données et le MCD avec ses vues ; les ajustements du MPD s'y
-// ajouteront.
+// porte le dictionnaire de données, le MCD avec ses vues et la disposition du MLD.
 
 export const DATA_MODEL_VERSION = 1;
 
-// Types du dictionnaire : une liste fermée, traduite pour chaque base au MPD.
+// Types du dictionnaire : une liste fermée.
 export const DATA_TYPES = [
   'text',
   'long-text',
