@@ -1,4 +1,8 @@
-import { isNewer, parseUpdateStatus } from './update-status.js';
+import {
+  isNewer,
+  parseDeployStep,
+  parseUpdateStatus,
+} from './update-status.js';
 
 const STATUS = {
   state: 'checked',
@@ -33,6 +37,17 @@ describe('parseUpdateStatus', () => {
     ['une date illisible', JSON.stringify({ ...STATUS, at: 'hier' })],
   ])('rend null pour %s', (_case, text) => {
     expect(parseUpdateStatus(text)).toBeNull();
+  });
+});
+
+describe('parseDeployStep', () => {
+  it('lit l’étape écrite par le script de déploiement', () => {
+    expect(parseDeployStep('build\n')).toBe('build');
+  });
+
+  it('rend null pour un texte qui ne nomme aucune étape', () => {
+    expect(parseDeployStep('')).toBeNull();
+    expect(parseDeployStep('build && rm')).toBeNull();
   });
 });
 

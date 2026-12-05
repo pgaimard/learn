@@ -12,6 +12,8 @@ readonly UPDATE_DIR=var/update
 readonly REQUESTS=$UPDATE_DIR/requests
 readonly STATUS=$UPDATE_DIR/status.json
 readonly LOG=$UPDATE_DIR/last.log
+# Étape du déploiement, écrite par deploy.sh au fil de son exécution.
+readonly PROGRESS=$UPDATE_DIR/progress
 
 # Vrai pour un fichier ordinaire : un lien déposé par l'application n'est jamais suivi.
 is_plain_file() {
@@ -111,6 +113,7 @@ update() {
     write_status failed refused
     return
   fi
+  rm -f "$PROGRESS"
   write_status running backup "$tag"
   if ! ./deploy/backup.sh >>"$LOG" 2>&1; then
     echo "La sauvegarde a échoué : la mise à jour n'a pas été lancée." >>"$LOG"
