@@ -18,6 +18,7 @@ import { CourseWriterService } from './course-writer.service.js';
 import { McpToolsService } from './mcp-tools.service.js';
 import { McpController } from './mcp.controller.js';
 import { ProjectReaderService } from './project-reader.service.js';
+import { ProjectWriterService } from './project-writer.service.js';
 import { ReferenceReaderService } from './reference-reader.service.js';
 import { TermWriterService } from './term-writer.service.js';
 import { ToolWriterService } from './tool-writer.service.js';
@@ -48,6 +49,7 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     CourseWriterService,
     McpToolsService,
     ProjectReaderService,
+    ProjectWriterService,
     ReferenceReaderService,
     TermWriterService,
     ToolWriterService,

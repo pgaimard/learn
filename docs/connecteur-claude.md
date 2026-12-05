@@ -53,6 +53,10 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `set_course_document` | Pose en entier la fiche ou les exercices d'un cours : les crée, ou les remplace. |
 | `add_exercises` | Ajoute des QCM ou des exercices à la fin des exercices d'un cours, créés s'il n'en a pas. |
 | `set_exercise_solution` | Remplace le corrigé d'un exercice désigné par sa clé, sans toucher à son énoncé. |
+| `create_project` | Crée un projet de modélisation vide. |
+| `update_project` | Renomme ou décrit un projet. |
+| `create_project_document` | Crée un document dans un projet, avec son texte en Markdown s'il est donné. |
+| `set_project_document` | Change le titre d'un document de projet, ou remplace tout son texte, sur la révision lue. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 
 Une écriture est refusée si le cours a changé depuis la révision lue, s'il est ouvert dans
@@ -63,6 +67,11 @@ modification par l'IA » dans les versions du cours.
 Un cours créé par l'IA n'a pas d'état d'avant : il n'a pas d'instantané, et se supprime dans
 l'application. Le texte d'un cours existant ne se pose pas en entier : il se modifie section par
 section. L'IA ne peut supprimer ni cours, ni UE, ni fichier.
+
+Un document de projet se modifie sur la révision lue : l'écriture est refusée s'il a changé
+depuis. Son état d'avant se retrouve dans ses versions (icône « Versions précédentes » du
+document), d'où il se restaure. L'IA ne peut ni archiver ni supprimer un projet, ni supprimer
+un document.
 
 Un schéma envoyé par l'IA passe par le même assainissement que les images de l'éditeur. Tant
 qu'aucune écriture ne le place dans un document, il est effacé au prochain enregistrement du

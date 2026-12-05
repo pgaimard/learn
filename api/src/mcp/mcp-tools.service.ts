@@ -35,6 +35,7 @@ import {
   WHOLE_DOCUMENTS,
 } from './course-writer.service.js';
 import { ProjectReaderService } from './project-reader.service.js';
+import { ProjectWriterService } from './project-writer.service.js';
 import {
   MarkdownReading,
   ReferenceReaderService,
@@ -436,6 +437,7 @@ export class McpToolsService {
     private readonly courseReader: CourseReaderService,
     private readonly referenceReader: ReferenceReaderService,
     private readonly projectReader: ProjectReaderService,
+    private readonly projectWriter: ProjectWriterService,
     private readonly courseWriter: CourseWriterService,
     private readonly termWriter: TermWriterService,
     private readonly toolWriter: ToolWriterService,
@@ -483,6 +485,7 @@ export class McpToolsService {
     this.registerTermWriting(server);
     this.registerToolWriting(server);
     this.registerCommandWriting(server);
+    this.registerProjectWriting(server);
     this.registerUploads(server, origin);
     return server;
   }
@@ -819,6 +822,110 @@ export class McpToolsService {
       ({ project }) =>
         this.run('read_project_mld', () =>
           this.projectReader.readLogical(project),
+        ),
+    );
+  }
+
+  private registerProjectWriting(server: McpServer): void {
+    const name = z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Nom du projet, 200 caractères au plus.');
+    const description = z
+      .string()
+      .trim()
+      .max(2000)
+      .describe('Description du projet, 2000 caractères au plus.');
+    const title = z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Titre du document, 200 caractères au plus.');
+    const markdown = z
+      .string()
+      .describe(
+        'Texte du document en Markdown, au format décrit par read_content_format. Il ne contient ni QCM ni exercice.',
+      );
+    server.registerTool(
+      'create_project',
+      {
+        title: 'Créer un projet de modélisation',
+        description:
+          'Crée un projet vide dans le module Modélisation. Consulter list_projects avant de créer, pour ne pas doubler un projet existant. La réponse donne son identifiant. L’IA ne peut ni archiver ni supprimer un projet.',
+        inputSchema: { name, description: description.optional() },
+        annotations: ADDING,
+      },
+      ({ name: projectName, description: text }) =>
+        this.run('create_project', () =>
+          this.projectWriter.createProject(projectName, text),
+        ),
+    );
+    server.registerTool(
+      'update_project',
+      {
+        title: 'Renommer ou décrire un projet',
+        description:
+          'Change le nom ou la description d’un projet. Un champ absent reste tel quel.',
+        inputSchema: {
+          project: projectId,
+          name: name.optional(),
+          description: description.optional(),
+        },
+        annotations: REPLACING,
+      },
+      ({ project, ...fields }) =>
+        this.run('update_project', () =>
+          this.projectWriter.updateProject(project, fields),
+        ),
+    );
+    server.registerTool(
+      'create_project_document',
+      {
+        title: 'Créer un document dans un projet',
+        description:
+          'Crée un document à la suite des autres documents du projet, avec son texte en Markdown s’il est donné. La création est inscrite dans les versions du document. La réponse donne son identifiant et sa révision.',
+        inputSchema: {
+          project: projectId,
+          title,
+          markdown: markdown.optional(),
+        },
+        annotations: ADDING,
+      },
+      ({ project, title: documentTitle, markdown: text }) =>
+        this.run('create_project_document', () =>
+          this.projectWriter.createDocument(project, documentTitle, text),
+        ),
+    );
+    server.registerTool(
+      'set_project_document',
+      {
+        title: 'Modifier un document d’un projet',
+        description:
+          'Change le titre d’un document, ou remplace tout son texte par le Markdown donné. Un champ absent reste tel quel. Lire d’abord le document avec read_project_document : ce que « losses » signale sera perdu, et une image existante s’écrit avec l’adresse que la lecture a donnée. L’écriture est refusée si le document a changé depuis la révision indiquée (le relire alors). L’état d’avant est gardé dans les versions du document. La réponse donne la nouvelle révision.',
+        inputSchema: {
+          document: z
+            .number()
+            .int()
+            .positive()
+            .describe('Identifiant du document, donné par read_project.'),
+          revision: z
+            .number()
+            .int()
+            .positive()
+            .describe(
+              'Révision lue par read_project_document ou rendue par la dernière écriture.',
+            ),
+          title: title.optional(),
+          markdown: markdown.optional(),
+        },
+        annotations: REPLACING,
+      },
+      ({ document, revision, ...fields }) =>
+        this.run('set_project_document', () =>
+          this.projectWriter.setDocument(document, revision, fields),
         ),
     );
   }
