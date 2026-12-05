@@ -40,6 +40,6 @@ import { CourseSnapshotsService } from './snapshots/course-snapshots.service.js'
     CourseImportService,
     CourseSnapshotsService,
   ],
-  exports: [CoursesService],
+  exports: [CoursesService, CourseImagesService],
 })
 export class CoursesModule {}

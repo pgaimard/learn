@@ -253,6 +253,7 @@ export class CourseImportService {
     ].map((figure) => figure.imageId);
     keptIds.push(
       ...(await this.snapshots.referencedImageIds(manager, course.id)),
+      ...(await this.imagesService.answerImageIds(manager, course.id)),
     );
     const obsolete = (
       await manager.findBy(CourseImage, { courseId: course.id })

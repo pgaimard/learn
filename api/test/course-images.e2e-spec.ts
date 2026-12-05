@@ -227,6 +227,41 @@ describe('Images de cours', () => {
     expect(response.status).toBe(400);
   });
 
+  it('garde l’image d’une réponse à un exercice tant que la réponse existe', async () => {
+    const draftUrl = `/api/courses/${courseId}/exercises/exercice-1/draft`;
+    const image = await uploadPng();
+    const drafted = await client('put', draftUrl).send({
+      answer: doc(figure(image.src, 'Capture de trame')),
+    });
+    expect(drafted.status).toBe(200);
+
+    // Enregistrer le contenu du cours efface les images qu’il ne montre plus.
+    await saveCourse(client, courseId, { content: doc() });
+    expect((await client('get', image.src)).status).toBe(200);
+
+    await client('delete', draftUrl);
+    await saveCourse(client, courseId, { content: doc() });
+    expect((await client('get', image.src)).status).toBe(404);
+  });
+
+  it('refuse dans une réponse l’image d’un autre cours ou une image inconnue', async () => {
+    const base = `/api/courses/${courseId}/exercises/exercice-1`;
+    const foreign = (await upload(PNG, 'autre.png', otherCourseId))
+      .body as UploadedImageResponse;
+    const unknown = `/api/courses/${courseId}/images/999999`;
+
+    const drafted = await client('put', `${base}/draft`).send({
+      answer: doc(figure(foreign.src)),
+    });
+    const submitted = await client('post', `${base}/attempts`).send({
+      kind: 'exercise',
+      answer: doc(figure(unknown)),
+    });
+
+    expect(drafted.status).toBe(400);
+    expect(submitted.status).toBe(400);
+  });
+
   it('supprime les fichiers avec le cours', async () => {
     await upload(PNG, 'autre.png', otherCourseId);
 
