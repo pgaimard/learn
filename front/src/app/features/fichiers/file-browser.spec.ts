@@ -183,20 +183,6 @@ describe('FileBrowser', () => {
     expect(element().querySelector('form')).not.toBeNull();
   });
 
-  it('ne laisse ni renommer ni supprimer le dossier d’un cours', () => {
-    setup();
-    service.listFolders.mockReturnValue(
-      of([...FOLDERS, { id: 5, parentId: null, name: 'Processus', courseId: 12 }]),
-    );
-    fixture.componentRef.setInput('ueCode', 'NFE108');
-    fixture.detectChanges();
-
-    expect(text()).toContain('Processus Cours');
-    expect(element().querySelector('[aria-label="Renommer le dossier TD"]')).not.toBeNull();
-    expect(element().querySelector('[aria-label="Renommer le dossier Processus"]')).toBeNull();
-    expect(element().querySelector('[aria-label="Supprimer le dossier Processus"]')).toBeNull();
-  });
-
   it('renomme un dossier', () => {
     setup();
     service.renameFolder.mockReturnValue(
@@ -322,6 +308,108 @@ describe('FileBrowser', () => {
 
     expect(drop.defaultPrevented).toBe(true);
     expect(service.upload).toHaveBeenCalledWith({ ueCode: 'UTC502' }, null, file);
+  });
+
+  describe('fichiers d’un cours', () => {
+    const WITH_COURSE: Folder[] = [
+      ...FOLDERS,
+      { id: 10, parentId: null, name: 'Les processus', courseId: 7 },
+      { id: 11, parentId: 10, name: 'Sujets', courseId: null },
+    ];
+    const SUBJECT: StoredFile = { ...NOTES, id: 8, folderId: 10, name: 'sujet.pdf' };
+
+    function setupCourse(folderId: number | null = null, folders = WITH_COURSE): void {
+      setup(null, [SUBJECT]);
+      service.listFolders.mockReturnValue(of(folders));
+      service.listFiles.mockClear();
+      fixture.componentRef.setInput('courseId', 7);
+      fixture.componentRef.setInput('folderId', folderId);
+      fixture.detectChanges();
+    }
+
+    it('montre le contenu du dossier du cours, qui fait la racine', () => {
+      setupCourse();
+
+      expect(service.listFiles).toHaveBeenLastCalledWith({ ueCode: 'UTC502' }, 10);
+      expect(element().querySelector('.path')?.textContent).toContain('Fichiers du cours');
+      expect(text()).toContain('Sujets');
+      expect(text()).toContain('sujet.pdf');
+      // Les dossiers de l'UE ne sont pas ceux du cours.
+      expect(text()).not.toContain('Corrigés');
+    });
+
+    it('crée un dossier et envoie un fichier dans le dossier du cours', () => {
+      setupCourse();
+      service.createFolder.mockReturnValue(
+        of({ id: 12, parentId: 10, name: 'TD', courseId: null }),
+      );
+      service.upload.mockReturnValue(of({ ...SUBJECT, id: 9, name: 'a.pdf' }));
+
+      click('Nouveau dossier');
+      const field = element().querySelector<HTMLInputElement>('app-name-form input');
+      if (field) {
+        field.value = 'TD';
+        field.dispatchEvent(new Event('input'));
+      }
+      element()
+        .querySelector('app-name-form form')
+        ?.dispatchEvent(new Event('submit', { cancelable: true }));
+      const input = element().querySelector<HTMLInputElement>('input[type="file"]');
+      Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.pdf')] });
+      input?.dispatchEvent(new Event('change'));
+
+      expect(service.createFolder).toHaveBeenCalledWith({ ueCode: 'UTC502' }, 'TD', 10);
+      expect(service.upload.mock.calls[0].slice(0, 2)).toEqual([{ ueCode: 'UTC502' }, 10]);
+    });
+
+    it('propose de déplacer un fichier vers l’UE ou vers un autre dossier', () => {
+      setupCourse();
+
+      click('Déplacer le fichier sujet.pdf');
+
+      const choices = Array.from(element().querySelectorAll('app-folder-picker .choice')).map(
+        (choice) => (choice.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+      expect(choices).toEqual([
+        'Fichiers de l’UE UTC502',
+        'TD',
+        'Corrigés',
+        'Cours : Les processus (emplacement actuel)',
+        'Sujets',
+      ]);
+    });
+
+    it('garde ses liens dans l’onglet Fichiers du cours', () => {
+      setupCourse();
+
+      const links = Array.from(element().querySelectorAll<HTMLAnchorElement>('a[href]')).map(
+        (link) => link.getAttribute('href'),
+      );
+      expect(links).toContain('/?vue=fichiers');
+      expect(links).toContain('/?vue=fichiers&dossier=11');
+    });
+
+    it('dit qu’un cours n’a pas de dossier, sans montrer les fichiers de l’UE', () => {
+      setupCourse(null, FOLDERS);
+
+      expect(service.listFiles).not.toHaveBeenCalled();
+      expect(text()).toContain('Ce cours n’a pas de dossier de fichiers.');
+      expect(text()).not.toContain('Envoyer des fichiers');
+    });
+  });
+
+  it('dans une UE, ne montre pas les dossiers des cours', () => {
+    setup();
+    service.listFolders.mockReturnValue(
+      of([...FOLDERS, { id: 10, parentId: null, name: 'Les processus', courseId: 7 }]),
+    );
+    fixture.componentRef.setInput('folderId', 1);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('folderId', null);
+    fixture.detectChanges();
+
+    expect(text()).toContain('TD');
+    expect(text()).not.toContain('Les processus');
   });
 
   describe('glisser-déposer', () => {

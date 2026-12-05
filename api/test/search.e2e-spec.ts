@@ -150,6 +150,9 @@ describe('Recherche', () => {
           ueCode: 'UTC502',
           folderId,
           folderName: 'TD',
+          courseId: null,
+          courseTitle: null,
+          courseFolderId: null,
           excerpt: [],
         },
       ],
@@ -161,6 +164,28 @@ describe('Recherche', () => {
     const [file] = (await search('annales')).files.items;
 
     expect(file).toMatchObject({ folderId: null, folderName: null });
+  });
+
+  it('rattache à son cours un fichier rangé dans le dossier de ce cours', async () => {
+    const root = await client('get', `/api/courses/${memoryCourseId}/folder`);
+    const courseFolderId = (root.body as { id: number }).id;
+    const sub = await client('post', '/api/ues/UTC502/folders').send({
+      name: 'Sujets',
+      parentId: courseFolderId,
+    });
+    await client('post', '/api/ues/UTC502/files')
+      .field('folderId', String((sub.body as { id: number }).id))
+      .attach('file', Buffer.from('x'), 'partiel-pagination.pdf');
+
+    const [file] = (await search('partiel')).files.items;
+
+    expect(file).toMatchObject({
+      name: 'partiel-pagination.pdf',
+      folderName: 'Sujets',
+      courseId: memoryCourseId,
+      courseFolderId,
+    });
+    expect(file.courseTitle).toEqual(expect.any(String));
   });
 
   it('prend le dernier mot comme un début de mot', async () => {

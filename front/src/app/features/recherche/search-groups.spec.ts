@@ -85,7 +85,15 @@ describe('toDisplayedGroups', () => {
   });
 
   it('mène un fichier à son dossier dans l’onglet des fichiers', () => {
-    const file = { id: 9, name: 'TD3.pdf', ueCode: 'UTC502', excerpt: [] };
+    const file = {
+      id: 9,
+      name: 'TD3.pdf',
+      ueCode: 'UTC502',
+      courseId: null,
+      courseTitle: null,
+      courseFolderId: null,
+      excerpt: [],
+    };
 
     const [group] = toDisplayedGroups({
       courses: EMPTY,
@@ -103,6 +111,79 @@ describe('toDisplayedGroups', () => {
     });
 
     expect(group.title).toBe('Fichiers');
+    expect(group.total).toBe(2);
+  });
+
+  it('mène le fichier d’un cours à l’onglet Fichiers de ce cours', () => {
+    const file = {
+      id: 9,
+      name: 'TD3.pdf',
+      ueCode: 'UTC502',
+      courseId: 7,
+      courseTitle: 'Les processus',
+      courseFolderId: 20,
+      excerpt: [],
+    };
+
+    const [group] = toDisplayedGroups({
+      courses: EMPTY,
+      definitions: EMPTY,
+      acronyms: EMPTY,
+      files: {
+        total: 2,
+        items: [
+          // À la racine du cours, puis dans un de ses sous-dossiers.
+          { ...file, folderId: 20, folderName: 'Les processus' },
+          { ...file, id: 10, folderId: 21, folderName: 'TD' },
+        ],
+      },
+      tools: EMPTY,
+      commands: EMPTY,
+    });
+
+    expect(group.results).toEqual([
+      {
+        link: ['/ue', 'UTC502', 'cours', 7],
+        queryParams: { vue: 'fichiers' },
+        title: 'TD3.pdf',
+        detail: 'UTC502 › Les processus',
+        excerpt: [],
+      },
+      {
+        link: ['/ue', 'UTC502', 'cours', 7],
+        queryParams: { vue: 'fichiers', dossier: 21 },
+        title: 'TD3.pdf',
+        detail: 'UTC502 › Les processus › TD',
+        excerpt: [],
+      },
+    ]);
+  });
+
+  it('garde un fichier de l’UE dans les fichiers de l’UE', () => {
+    const file = {
+      id: 9,
+      name: 'TD3.pdf',
+      ueCode: 'UTC502',
+      courseId: null,
+      courseTitle: null,
+      courseFolderId: null,
+      excerpt: [],
+    };
+    const [group] = toDisplayedGroups({
+      courses: EMPTY,
+      definitions: EMPTY,
+      acronyms: EMPTY,
+      files: {
+        total: 2,
+        items: [
+          { ...file, folderId: 4, folderName: 'TD' },
+          { ...file, id: 10, folderId: null, folderName: null },
+        ],
+      },
+      tools: EMPTY,
+      commands: EMPTY,
+    });
+
     expect(group.results).toEqual([
       {
         link: ['/ue', 'UTC502'],

@@ -41,6 +41,11 @@ export interface FileResult {
   // Dossier qui contient le fichier ; null à la racine de l'UE.
   folderId: number | null;
   folderName: string | null;
+  // Cours dont le dossier contient le fichier, à quelque profondeur que ce soit, avec ce
+  // dossier ; null pour un fichier de l'UE.
+  courseId: number | null;
+  courseTitle: string | null;
+  courseFolderId: number | null;
   // Toujours vide : un fichier n'est cherché que par son nom.
   excerpt: ExcerptSegment[];
 }
@@ -135,11 +140,27 @@ const TERMS_SQL = `${QUERY_CTE}
 const FILES_SQL = `${QUERY_CTE}
   SELECT file.id, file.name, ue.code AS "ueCode",
          file.folder_id AS "folderId", folder.name AS "folderName",
+         owner.course_id AS "courseId", owner.title AS "courseTitle",
+         owner.folder_id AS "courseFolderId",
          ''::text AS excerpt,
          count(*) OVER () AS total
     FROM files file
     JOIN ues ue ON ue.id = file.ue_id
-    LEFT JOIN folders folder ON folder.id = file.folder_id,
+    LEFT JOIN folders folder ON folder.id = file.folder_id
+    -- Le dossier d'un cours, en remontant depuis celui du fichier.
+    LEFT JOIN LATERAL (
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, course_id FROM folders WHERE id = file.folder_id
+        UNION ALL
+        SELECT parent.id, parent.parent_id, parent.course_id
+          FROM folders parent
+          JOIN up ON parent.id = up.parent_id
+      )
+      SELECT up.id AS folder_id, course.id AS course_id, course.title
+        FROM up
+        JOIN courses course ON course.id = up.course_id
+       LIMIT 1
+    ) owner ON true,
          query
    WHERE ${matches('file')}
    ORDER BY ${relevance('file')}, file.name, file.id

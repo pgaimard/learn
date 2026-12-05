@@ -1,4 +1,4 @@
-import { ExcerptSegment, SearchResults } from './search.service';
+import { ExcerptSegment, FileResult, SearchResults } from './search.service';
 
 // Résultats mis sous une forme commune à tous les types, prête à afficher.
 export interface DisplayedResult {
@@ -54,13 +54,8 @@ export function toDisplayedGroups(results: SearchResults): DisplayedGroup[] {
       total: results.files.total,
       // Un fichier trouvé ouvre son dossier : le téléchargement se fait depuis la liste.
       results: results.files.items.map((file) => ({
-        link: ['/ue', file.ueCode],
-        queryParams:
-          file.folderId === null
-            ? { onglet: 'fichiers' }
-            : { onglet: 'fichiers', dossier: file.folderId },
+        ...fileLocation(file),
         title: file.name,
-        detail: file.folderName === null ? file.ueCode : `${file.ueCode} › ${file.folderName}`,
         excerpt: file.excerpt,
       })),
     },
@@ -88,4 +83,29 @@ export function toDisplayedGroups(results: SearchResults): DisplayedGroup[] {
     },
   ];
   return groups.filter((group) => group.total > 0);
+}
+
+// Où mène un fichier trouvé : l'onglet Fichiers de son cours, ou les fichiers de son UE.
+function fileLocation(file: FileResult): Pick<DisplayedResult, 'link' | 'queryParams' | 'detail'> {
+  if (file.courseId !== null) {
+    const inSubfolder = file.folderId !== file.courseFolderId;
+    return {
+      link: ['/ue', file.ueCode, 'cours', file.courseId],
+      queryParams:
+        inSubfolder && file.folderId !== null
+          ? { vue: 'fichiers', dossier: file.folderId }
+          : { vue: 'fichiers' },
+      detail: [file.ueCode, file.courseTitle, inSubfolder ? file.folderName : null]
+        .filter(Boolean)
+        .join(' › '),
+    };
+  }
+  return {
+    link: ['/ue', file.ueCode],
+    queryParams:
+      file.folderId === null
+        ? { onglet: 'fichiers' }
+        : { onglet: 'fichiers', dossier: file.folderId },
+    detail: file.folderName === null ? file.ueCode : `${file.ueCode} › ${file.folderName}`,
+  };
 }

@@ -19,6 +19,7 @@ import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
 import { Modal } from '../../core/ui/modal';
+import { FileBrowser } from '../fichiers/file-browser';
 import { CommandSheet } from '../outils/command-sheet';
 import { Command, CommandGroup, CommandService, CommandTool } from '../outils/command.service';
 import { Term, TermService, TermSummary } from '../termes/term.service';
@@ -59,6 +60,7 @@ const MENU_WIDTH_PX = 200;
     CourseOutline,
     DatePipe,
     ExerciseWorkspace,
+    FileBrowser,
     Icon,
     Modal,
     RouterLink,
@@ -81,9 +83,11 @@ export class CourseReadPage {
   // Paramètres de la route /ue/:code/cours/:id.
   readonly code = input.required<string>();
   readonly id = input.required<string>();
-  // Paramètre de requête ?vue=fiche ou ?vue=exercices : la fiche de révision du cours, ou
-  // ses exercices, à la place du cours.
+  // Paramètre de requête ?vue=fiche, ?vue=exercices ou ?vue=fichiers : la fiche de révision
+  // du cours, ses exercices ou ses fichiers, à la place du cours.
   readonly vue = input<string>();
+  // Paramètre de requête ?dossier=12 : sous-dossier affiché dans les fichiers du cours.
+  readonly dossier = input<string>();
   // Paramètre de requête ?bloc=n : rang du bloc où reprendre la lecture, au retour de
   // l'édition ouverte par « Modifier ici ».
   readonly bloc = input<string>();
@@ -104,9 +108,16 @@ export class CourseReadPage {
   protected readonly errors = signal<string[]>([]);
   protected readonly isSheet = computed(() => this.vue() === 'fiche');
   protected readonly isExercises = computed(() => this.vue() === 'exercices');
+  protected readonly isFiles = computed(() => this.vue() === 'fichiers');
+  protected readonly folderId = computed(() => {
+    const id = Number(this.dossier());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
   // Vrai pour un document qui accompagne le cours, avec son propre sommaire et sans
   // marque-page.
-  protected readonly isCompanion = computed(() => this.isSheet() || this.isExercises());
+  protected readonly isCompanion = computed(
+    () => this.isSheet() || this.isExercises() || this.isFiles(),
+  );
   // Rang du titre qui porte le marque-page de lecture ; null sans marque-page, ou si le
   // titre marqué n'existe plus.
   protected readonly bookmarkBlock = computed(() => {
@@ -151,6 +162,9 @@ export class CourseReadPage {
   protected readonly shownContent = computed(() => {
     const course = this.course();
     if (!course) {
+      return null;
+    }
+    if (this.isFiles()) {
       return null;
     }
     if (this.isExercises()) {

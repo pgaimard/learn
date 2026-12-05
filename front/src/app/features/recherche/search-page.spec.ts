@@ -38,7 +38,17 @@ const RESULTS: SearchResults = {
   files: {
     total: 1,
     items: [
-      { id: 9, name: 'mémoire.pdf', ueCode: 'UTC502', folderId: 4, folderName: 'TD', excerpt: [] },
+      {
+        id: 9,
+        name: 'mémoire.pdf',
+        ueCode: 'UTC502',
+        folderId: 4,
+        folderName: 'TD',
+        courseId: null,
+        courseTitle: null,
+        courseFolderId: null,
+        excerpt: [],
+      },
     ],
   },
   tools: EMPTY,
