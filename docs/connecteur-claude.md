@@ -39,6 +39,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `list_projects` | Les projets du module Modélisation, archivés compris. |
 | `read_project` | Un projet et ce qu'il contient, sans le contenu : documents, schémas, pièces jointes, résumé du modèle de données. |
 | `read_project_document` | Un document d'un projet en Markdown, avec sa révision. |
+| `read_project_attachment` | Le texte d'une pièce jointe d'un projet (texte, PDF, Word, Excel, PowerPoint, OpenDocument), par tranches. |
 | `read_project_model` | Le modèle de données d'un projet : dictionnaire, MCD, révision et alertes des vérifications. |
 | `read_project_mld` | Le MLD d'un projet, calculé à partir de son MCD. |
 | `replace_section` | Remplace une section d'un document par du Markdown, sans toucher au reste. |
@@ -79,6 +80,12 @@ dit le modèle (données, entités, associations, liens), pas ce qui est dessin�
 MCD, ni la disposition du MLD. Un élément qu'elle ajoute n'apparaît dans aucune vue tant qu'il
 n'y est pas posé à la main. L'état d'avant, vues comprises, se retrouve dans les versions du
 modèle (icône « Versions précédentes » du dictionnaire et du MCD).
+
+Le texte d'une pièce jointe est extrait à la demande, sans rien enregistrer : fichiers texte,
+PDF, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`. Seul le texte est rendu, par tranches de
+50 000 caractères au plus. Un PDF scanné (sans texte), un format ancien (`.doc`, `.xls`,
+`.ppt`) ou un fichier abîmé sont refusés avec leur raison. Un PDF n'est lu que sur ses 500
+premières pages, et un document bureautique que si son contenu décompressé tient en 50 Mo.
 
 Un schéma envoyé par l'IA passe par le même assainissement que les images de l'éditeur. Tant
 qu'aucune écriture ne le place dans un document, il est effacé au prochain enregistrement du

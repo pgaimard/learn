@@ -238,6 +238,7 @@ describe('Serveur MCP', () => {
       'list_projects',
       'read_project',
       'read_project_document',
+      'read_project_attachment',
       'read_project_model',
       'read_project_mld',
       'replace_section',

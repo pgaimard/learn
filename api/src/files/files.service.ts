@@ -114,6 +114,20 @@ export class FilesService {
     return { file, stream: this.storage.open(file.storageName) };
   }
 
+  // Pièce jointe d'un projet, avec son contenu. Un fichier d'UE n'en est pas une.
+  async readProjectFile(
+    id: number,
+  ): Promise<{ file: StoredFile; data: Buffer }> {
+    const file = await this.files.findOne({
+      where: { id },
+      select: { id: true, name: true, projectId: true, storageName: true },
+    });
+    if (!file || file.projectId === null) {
+      throw new NotFoundException('Cette pièce jointe n’existe pas.');
+    }
+    return { file, data: await this.storage.read(file.storageName) };
+  }
+
   // Renommage : le nom choisi est refusé s'il est pris. Déplacement seul : le nom est
   // numéroté s'il est pris dans le dossier d'arrivée.
   async update(id: number, changes: UpdateFileDto): Promise<FileSummary> {
