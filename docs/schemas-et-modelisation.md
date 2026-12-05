@@ -84,7 +84,7 @@ Les deux besoins reposent sur **un seul éditeur de schémas**, décliné en mod
 
 ### 4.5 Données
 
-Une chaîne unique : **dictionnaire ↔ MCD → MLD → MPD → script SQL**. Le MCD et le dictionnaire sont la source ; tout le reste en découle.
+Une chaîne unique : **dictionnaire ↔ MCD → MLD**. Le MCD et le dictionnaire sont la source ; tout le reste en découle.
 
 **Dictionnaire de données**
 
@@ -113,17 +113,6 @@ Une chaîne unique : **dictionnaire ↔ MCD → MLD → MPD → script SQL**. Le
 - Deux affichages : diagramme relationnel et notation textuelle.
 - La disposition du diagramme peut être arrangée à la main et reste conservée.
 
-**MPD**
-
-- Dérivé du MLD pour un système de base de données cible : **MySQL** et **PostgreSQL**. Ajouter une cible plus tard doit rester simple.
-- **Ajustable** : noms physiques des tables et des colonnes, type précis, caractère nul ou non, valeur par défaut, unicité, index, comportement des clés étrangères à la suppression et à la mise à jour.
-- Convention de nommage par défaut appliquée automatiquement.
-- Les ajustements sont **conservés quand le MCD change**. Un ajustement dont l'élément d'origine a disparu est signalé, pas supprimé en silence.
-
-**Script SQL**
-
-- Script de création généré à partir du MPD, pour la cible choisie ; consultable, copiable, téléchargeable.
-
 **Export**
 
 - Diagrammes en SVG et PDF ; dictionnaire en PDF.
@@ -131,8 +120,7 @@ Une chaîne unique : **dictionnaire ↔ MCD → MLD → MPD → script SQL**. Le
 ### 4.6 Accès par l'IA
 
 - Lire, créer et modifier : projets, notes, dictionnaire, MCD.
-- Lire : MLD, MPD, script SQL, liste d'alertes.
-- Ajuster le MPD.
+- Lire : MLD, liste d'alertes.
 - Lister et lire les documents du projet.
 
 ## 5. Lot 3 — UML
@@ -172,14 +160,14 @@ Les modes Merise, UML et Arbre sont aussi proposés dans le bloc schéma des cou
 - Pont entre le diagramme de classes et le MCD.
 - Insertion d'un diagramme de projet dans un cours.
 - Héritage dans le MCD.
-- Autres systèmes de base de données.
+- MPD et script SQL : la modélisation des données s'arrête au MLD.
 
 Non prévu : modèles de traitements Merise (MCT, MOT). Le déroulé des traitements passe par UML.
 
 ## 9. Critères de réussite
 
 - **Lot 1** : je dessine un schéma dans un cours, je le retrouve en lecture dans les deux thèmes, je l'exporte en SVG et en PDF ; Claude en crée un par le connecteur et je le retouche à la main.
-- **Lot 2** : je crée un projet, j'y range des documents, je saisis un dictionnaire et un MCD ; le MLD se met à jour seul ; j'ajuste le MPD, je modifie le MCD et mes ajustements sont toujours là ; j'obtiens un script SQL valide pour MySQL et pour PostgreSQL.
+- **Lot 2** : je crée un projet, j'y range des documents, je saisis un dictionnaire et un MCD ; le MLD se met à jour seul.
 - **Lot 3** : je produis les cinq diagrammes UML d'un projet et je les exporte.
 - **Lot 4** : je construis un arbre syntaxique sans placer un seul nœud à la main.
 

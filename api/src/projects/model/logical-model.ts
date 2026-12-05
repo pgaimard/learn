@@ -8,7 +8,7 @@ import type { DataModel } from './data-model.js';
 // MLD d'un projet : les tables que donne le MCD par les règles de passage habituelles.
 // Il est recalculé à chaque lecture, jamais enregistré. Chaque table, chaque colonne et
 // chaque clé étrangère garde un identifiant tiré du MCD, qui ne change pas tant que
-// l'élément d'origine existe : les ajustements du MPD s'y accrocheront.
+// l'élément d'origine existe : la disposition du diagramme s'y accroche.
 
 export interface LogicalColumn {
   // Identifiant de la donnée, précédé pour une clé étrangère de celui du lien suivi.
