@@ -5,6 +5,8 @@ describe('lockPageScroll', () => {
 
   it('fige la page à son défilement, puis la remet où elle était', () => {
     const root = document.documentElement;
+    // Un autre test a pu laisser une fenêtre ouverte, et la page figée.
+    root.style.cssText = '';
     vi.spyOn(window, 'scrollY', 'get').mockReturnValue(240);
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 
