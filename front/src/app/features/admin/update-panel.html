@@ -30,14 +30,42 @@
         <p class="state">Aucune vérification n’a encore été faite.</p>
       }
 
+      @if (steps(); as steps) {
+        <ol class="steps" [attr.aria-label]="'Étapes de la mise à jour vers ' + status()?.target">
+          @for (step of steps; track step.label) {
+            <li
+              [class]="'step is-' + step.state"
+              [attr.aria-current]="step.state === 'running' ? 'step' : null"
+            >
+              <span class="step-mark" aria-hidden="true">
+                @switch (step.state) {
+                  @case ('done') {
+                    <app-icon name="check" [size]="13" />
+                  }
+                  @case ('failed') {
+                    <app-icon name="close" [size]="13" />
+                  }
+                  @case ('running') {
+                    <span class="spinner"></span>
+                  }
+                }
+              </span>
+              {{ step.label }}
+              <span class="visually-hidden">{{ stateLabels[step.state] }}</span>
+            </li>
+          }
+        </ol>
+      }
+
       <div role="status">
         @if (progress(); as progress) {
-          <p class="state progress">{{ progress }}</p>
-          @if (isUnreachable()) {
-            <p class="meta">
-              L’application redémarre : cette page reprendra dès qu’elle répondra de nouveau.
-            </p>
-          }
+          <p class="state progress">
+            <span class="spinner" aria-hidden="true"></span>{{ progress }}
+          </p>
+        } @else if (isUnreachable()) {
+          <p class="meta">
+            L’application redémarre : cette page reprendra dès qu’elle répondra de nouveau.
+          </p>
         } @else if (status()?.state === 'succeeded') {
           <p class="state">
             Version {{ status()?.target }} installée. Rechargez la page pour l’utiliser.

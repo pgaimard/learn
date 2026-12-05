@@ -21,7 +21,8 @@ describe('AdminPage', () => {
         {
           provide: UpdateService,
           useValue: {
-            overview: () => of({ available: false, pending: null, status: null, log: [] }),
+            overview: () =>
+              of({ available: false, pending: null, status: null, deployStep: null, log: [] }),
           },
         },
       ],

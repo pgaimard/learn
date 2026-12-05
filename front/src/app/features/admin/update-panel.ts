@@ -10,6 +10,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
+import { StepState, updateSteps } from './update-steps';
 import { isNewer, UpdateOverview, UpdateService } from './update.service';
 
 // Délai entre deux lectures de l'état tant qu'une demande est en cours.
@@ -21,6 +22,14 @@ const FAILURES: Record<string, string> = {
   backup: 'La sauvegarde a échoué : la mise à jour n’a pas été lancée.',
   deploy:
     'La mise à jour a échoué pendant l’installation. Rien n’est réparé automatiquement : voir la procédure de déploiement.',
+};
+
+// Avancement d'une étape, dit aux lecteurs d'écran à la place de sa coche.
+const STATE_LABELS: Record<StepState, string> = {
+  done: '(terminée)',
+  running: '(en cours)',
+  failed: '(échec)',
+  todo: '(à venir)',
 };
 
 // Mise à jour de l'application : version en service, vérification, installation.
@@ -37,6 +46,7 @@ export class UpdatePanel {
   protected readonly form = inject(NonNullableFormBuilder).group({
     password: ['', Validators.required],
   });
+  protected readonly stateLabels = STATE_LABELS;
   protected readonly overview = signal<UpdateOverview | null>(null);
   protected readonly isSubmitting = signal(false);
   protected readonly errors = signal<string[]>([]);
@@ -50,6 +60,8 @@ export class UpdatePanel {
     return !!overview && (overview.pending !== null || overview.status?.state === 'running');
   });
   protected readonly progress = computed(() => this.progressOf(this.overview()));
+  // Étapes de la mise à jour en cours, réussie ou interrompue ; null hors mise à jour.
+  protected readonly steps = computed(() => updateSteps(this.overview()));
   // Version à proposer : la dernière publiée, si elle est plus récente que celle en service.
   protected readonly newVersion = computed(() => {
     const status = this.status();
@@ -127,19 +139,8 @@ export class UpdatePanel {
     }
   }
 
+  // Une vérification n'a qu'une étape : une phrase suffit. Une mise à jour montre les siennes.
   private progressOf(overview: UpdateOverview | null): string | null {
-    if (overview?.pending === 'check') {
-      return 'Vérification en cours…';
-    }
-    if (overview?.pending === 'update') {
-      return 'Demande de mise à jour transmise au serveur…';
-    }
-    if (overview?.status?.state !== 'running') {
-      return null;
-    }
-    const target = overview.status.target ?? '';
-    return overview.status.step === 'backup'
-      ? `Sauvegarde avant la mise à jour vers ${target}…`
-      : `Installation de ${target} en cours…`;
+    return overview?.pending === 'check' ? 'Vérification en cours…' : null;
   }
 }

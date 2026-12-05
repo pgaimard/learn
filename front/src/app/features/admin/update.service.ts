@@ -19,6 +19,8 @@ export interface UpdateOverview {
   // Demande déposée que le serveur n'a pas encore prise en charge.
   pending: 'check' | 'update' | null;
   status: UpdateStatus | null;
+  // Où en est le déploiement, tant qu'il tourne ou s'il a échoué ; null sinon.
+  deployStep: 'fetch' | 'build' | 'migrate' | 'restart' | 'health' | null;
   // Fin de la sortie de la dernière exécution, après un échec.
   log: string[];
 }

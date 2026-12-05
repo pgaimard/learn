@@ -8,6 +8,16 @@ export const UPDATE_STATES = [
 ] as const;
 export const UPDATE_STEPS = ['check', 'refused', 'backup', 'deploy'] as const;
 
+// Étapes du déploiement lui-même, écrites une à une par deploy/deploy.sh.
+export const DEPLOY_STEPS = [
+  'fetch',
+  'build',
+  'migrate',
+  'restart',
+  'health',
+] as const;
+export type DeployStep = (typeof DEPLOY_STEPS)[number];
+
 export interface UpdateStatus {
   state: (typeof UPDATE_STATES)[number];
   step: (typeof UPDATE_STEPS)[number];
@@ -29,6 +39,11 @@ function oneOf<Choice extends string>(
   value: unknown,
 ): Choice | null {
   return choices.find((choice) => choice === value) ?? null;
+}
+
+// L'étape de déploiement que nomme ce texte, ou null s'il ne nomme aucune étape connue.
+export function parseDeployStep(text: string): DeployStep | null {
+  return oneOf(DEPLOY_STEPS, text.trim());
 }
 
 // L'état décrit par ce texte JSON, ou null s'il n'a pas la forme attendue.
