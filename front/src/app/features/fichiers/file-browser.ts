@@ -10,14 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { catchError, concatMap, forkJoin, from, map, Observable, of, toArray } from 'rxjs';
+import { catchError, concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
 import { Modal } from '../../core/ui/modal';
 import { FileOwner, FileService, Folder, MAX_FILE_SIZE, StoredFile } from './file.service';
 import { FolderPicker } from './folder-picker';
-import { childrenOf, isInside, pathTo } from './folder-tree';
+import { childrenOf, isInside, pathTo, visibleFolders } from './folder-tree';
 import { formatSize } from './format-size';
 import { NameForm } from './name-form';
 
@@ -40,7 +40,9 @@ interface UploadReport {
   message: string;
 }
 
-// Fichiers et dossiers d'une UE ou d'un projet : parcours, gestion des dossiers, envoi et téléchargement.
+// Fichiers et dossiers d'une UE, d'un cours ou d'un projet : parcours, gestion des dossiers,
+// envoi et téléchargement. Les fichiers d'un cours sont ceux de son dossier, qui appartient
+// à l'UE mais ne se montre que dans le cours.
 @Component({
   selector: 'app-file-browser',
   imports: [CdkDrag, DatePipe, FolderPicker, Icon, Modal, NameForm, RouterLink],
@@ -60,6 +62,8 @@ export class FileBrowser {
   // Propriétaire des fichiers : une UE, ou un projet quand projectId est donné.
   readonly ueCode = input<string>();
   readonly projectId = input<number>();
+  // Avec ueCode : n'affiche que les fichiers de ce cours, dont le dossier fait la racine.
+  readonly courseId = input<number>();
   // Dossier affiché ; null pour la racine.
   readonly folderId = input<number | null>(null);
 
@@ -67,7 +71,28 @@ export class FileBrowser {
   private readonly dialog = inject(DialogService);
   private readonly document = inject(DOCUMENT);
 
-  protected readonly folders = signal<Folder[]>([]);
+  // Tous les dossiers du propriétaire, tels que l'API les rend.
+  private readonly allFolders = signal<Folder[]>([]);
+  // Dossier du cours affiché : la racine de l'explorateur dans un cours, null ailleurs.
+  private readonly base = computed(
+    () =>
+      this.allFolders().find(
+        (folder) => folder.courseId !== null && folder.courseId === this.courseId(),
+      )?.id ?? null,
+  );
+  // Dossiers montrés, où la racine vaut toujours null.
+  protected readonly folders = computed(() => visibleFolders(this.allFolders(), this.courseId()));
+  // Destinations de « Déplacer vers… » : toute l'UE sous ses vrais numéros, ses dossiers
+  // d'abord, puis ceux de ses cours.
+  protected readonly destinations = computed(() => {
+    const folders = this.allFolders();
+    return [
+      ...folders.filter((folder) => folder.courseId === null),
+      ...folders
+        .filter((folder) => folder.courseId !== null)
+        .map((folder) => ({ ...folder, name: `Cours : ${folder.name}` })),
+    ];
+  });
   protected readonly files = signal<StoredFile[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errors = signal<string[]>([]);
@@ -88,8 +113,19 @@ export class FileBrowser {
     const projectId = this.projectId();
     return projectId === undefined ? { ueCode: this.ueCode() ?? '' } : { projectId };
   });
-  // Nom de la racine : le code de l'UE, ou la rubrique du projet.
-  protected readonly rootName = computed(() => this.ueCode() ?? 'Pièces jointes');
+  // Nom de la racine : le code de l'UE, les fichiers du cours, ou la rubrique du projet.
+  protected readonly rootName = computed(() =>
+    this.courseId() === undefined ? (this.ueCode() ?? 'Pièces jointes') : 'Fichiers du cours',
+  );
+  // Nom de la racine du propriétaire dans « Déplacer vers… ».
+  protected readonly ownerRootName = computed(() => {
+    const code = this.ueCode();
+    return code === undefined ? this.rootName() : `Fichiers de l’UE ${code}`;
+  });
+  // Cours sans dossier de fichiers : il n'y a rien à montrer ni où déposer.
+  protected readonly isMissing = computed(
+    () => this.courseId() !== undefined && this.base() === null && !this.isLoading(),
+  );
 
   protected readonly path = computed(() => pathTo(this.folders(), this.folderId()));
   protected readonly subfolders = computed(() => childrenOf(this.folders(), this.folderId()));
@@ -122,6 +158,7 @@ export class FileBrowser {
   constructor() {
     effect(() => {
       this.owner();
+      this.courseId();
       this.folderId();
       this.editing.set(null);
       this.reports.set([]);
@@ -131,9 +168,14 @@ export class FileBrowser {
   }
 
   protected queryFor(folderId: number | null): Record<string, string | number> {
-    // La page d'une UE range ses fichiers sous un onglet ; celle d'un projet n'en a pas.
+    // Les pages d'une UE et d'un cours rangent leurs fichiers sous un onglet ; celle d'un
+    // projet n'en a pas.
     const tab: Record<string, string | number> =
-      this.projectId() === undefined ? { onglet: 'fichiers' } : {};
+      this.courseId() !== undefined
+        ? { vue: 'fichiers' }
+        : this.projectId() === undefined
+          ? { onglet: 'fichiers' }
+          : {};
     return folderId === null ? tab : { ...tab, dossier: folderId };
   }
 
@@ -159,8 +201,14 @@ export class FileBrowser {
     this.move({ kind: 'file', id: file.id, name: file.name, parentId: file.folderId }, folderId);
   }
 
+  // Numéro que l'API donne au dossier : la racine d'un cours est le dossier du cours.
+  private toApi(folderId: number | null): number | null {
+    return folderId ?? this.base();
+  }
+
   protected startDrag(entry: Dragged): void {
-    this.dragged.set(entry);
+    // Un fichier posé à la racine d'un cours est, pour l'explorateur, à la racine.
+    this.dragged.set(entry.parentId === this.base() ? { ...entry, parentId: null } : entry);
   }
 
   // Un dossier accepte l'élément glissé s'il ne s'y trouve pas déjà, et s'il n'est ni
@@ -191,10 +239,11 @@ export class FileBrowser {
     this.dropTarget.set(undefined);
     source.reset();
     if (entry && folderId !== undefined) {
-      this.move(entry, folderId);
+      this.move(entry, this.toApi(folderId));
     }
   }
 
+  // folderId : numéro du dossier pour l'API ; null pour la racine de l'UE ou du projet.
   private move(entry: Dragged, folderId: number | null): void {
     const request: Observable<{ name: string }> =
       entry.kind === 'file'
@@ -203,7 +252,10 @@ export class FileBrowser {
     request.subscribe({
       next: (moved) => {
         const destination =
-          this.folders().find((folder) => folder.id === folderId)?.name ?? this.rootName();
+          folderId === this.base()
+            ? this.rootName()
+            : (this.destinations().find((folder) => folder.id === folderId)?.name ??
+              this.ownerRootName());
         const renamed = moved.name === entry.name ? '' : `, sous le nom « ${moved.name} »`;
         this.reports.set([
           {
@@ -234,7 +286,7 @@ export class FileBrowser {
   }
 
   protected createFolder(name: string): void {
-    this.save(this.fileService.createFolder(this.owner(), name, this.folderId()));
+    this.save(this.fileService.createFolder(this.owner(), name, this.toApi(this.folderId())));
   }
 
   protected renameFolder(folder: Folder, name: string): void {
@@ -301,7 +353,7 @@ export class FileBrowser {
     if (file.size > MAX_FILE_SIZE) {
       return of(failure(file.name, 'Le fichier dépasse la taille maximale de 50 Mo.'));
     }
-    return this.fileService.upload(this.owner(), this.folderId(), file).pipe(
+    return this.fileService.upload(this.owner(), this.toApi(this.folderId()), file).pipe(
       map((stored): UploadReport => ({
         name: file.name,
         succeeded: true,
@@ -331,22 +383,32 @@ export class FileBrowser {
   }
 
   private load(): void {
-    forkJoin({
-      folders: this.fileService.listFolders(this.owner()),
-      files: this.fileService.listFiles(this.owner(), this.folderId()),
-    }).subscribe({
-      next: ({ folders, files }) => {
-        this.folders.set(folders);
-        this.files.set(files);
-        this.errors.set([]);
-        this.isLoading.set(false);
-      },
-      error: (error: ApiError) => {
-        this.files.set([]);
-        this.errors.set(error.messages);
-        this.isLoading.set(false);
-      },
-    });
+    // Les dossiers d'abord : dans un cours, ils disent quel dossier en est la racine.
+    this.fileService
+      .listFolders(this.owner())
+      .pipe(
+        switchMap((folders) => {
+          this.allFolders.set(folders);
+          // Un cours sans dossier n'a pas de fichiers : ceux de l'UE ne sont pas les siens.
+          const files =
+            this.courseId() !== undefined && this.base() === null
+              ? of([])
+              : this.fileService.listFiles(this.owner(), this.toApi(this.folderId()));
+          return files;
+        }),
+      )
+      .subscribe({
+        next: (files) => {
+          this.files.set(files);
+          this.errors.set([]);
+          this.isLoading.set(false);
+        },
+        error: (error: ApiError) => {
+          this.files.set([]);
+          this.errors.set(error.messages);
+          this.isLoading.set(false);
+        },
+      });
   }
 }
 

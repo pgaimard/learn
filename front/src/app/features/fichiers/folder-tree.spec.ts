@@ -1,5 +1,5 @@
 import { Folder } from './file.service';
-import { childrenOf, flattenTree, isInside, pathTo } from './folder-tree';
+import { childrenOf, flattenTree, isInside, pathTo, visibleFolders } from './folder-tree';
 
 const FOLDERS: Folder[] = [
   { id: 1, parentId: null, name: 'TD', courseId: null },
@@ -70,5 +70,32 @@ describe('isInside', () => {
     ];
 
     expect(isInside(loop, 1, 9)).toBe(false);
+  });
+});
+
+describe('visibleFolders', () => {
+  const ALL: Folder[] = [
+    { id: 1, parentId: null, name: 'TD', courseId: null },
+    { id: 2, parentId: 1, name: 'Corrigés', courseId: null },
+    { id: 10, parentId: null, name: 'Les processus', courseId: 7 },
+    { id: 11, parentId: 10, name: 'Sujets', courseId: null },
+    { id: 12, parentId: 11, name: '2025', courseId: null },
+    { id: 20, parentId: null, name: 'La mémoire', courseId: 8 },
+  ];
+
+  it('dans une UE, cache les dossiers des cours et ce qu’ils contiennent', () => {
+    expect(visibleFolders(ALL).map((folder) => folder.name)).toEqual(['TD', 'Corrigés']);
+  });
+
+  it('dans un cours, montre ce que contient son dossier, depuis la racine', () => {
+    expect(visibleFolders(ALL, 7)).toEqual([
+      { id: 11, parentId: null, name: 'Sujets', courseId: null },
+      { id: 12, parentId: 11, name: '2025', courseId: null },
+    ]);
+    expect(visibleFolders(ALL, 8)).toEqual([]);
+  });
+
+  it('ne montre rien pour un cours sans dossier', () => {
+    expect(visibleFolders(ALL, 99)).toEqual([]);
   });
 });

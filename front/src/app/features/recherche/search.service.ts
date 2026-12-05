@@ -35,6 +35,10 @@ export interface FileResult {
   // Dossier qui contient le fichier ; null à la racine de l'UE.
   folderId: number | null;
   folderName: string | null;
+  // Cours dont le dossier contient le fichier, avec ce dossier ; null pour un fichier de l'UE.
+  courseId: number | null;
+  courseTitle: string | null;
+  courseFolderId: number | null;
   excerpt: ExcerptSegment[];
 }
 
