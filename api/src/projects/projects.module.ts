@@ -44,5 +44,11 @@ import { ProjectsService } from './projects.service.js';
     ProjectDiagramsService,
     ProjectModelsService,
   ],
+  exports: [
+    ProjectsService,
+    ProjectNotesService,
+    ProjectDiagramsService,
+    ProjectModelsService,
+  ],
 })
 export class ProjectsModule {}

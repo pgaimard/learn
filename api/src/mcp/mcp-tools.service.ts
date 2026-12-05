@@ -34,6 +34,7 @@ import {
   CourseWriterService,
   WHOLE_DOCUMENTS,
 } from './course-writer.service.js';
+import { ProjectReaderService } from './project-reader.service.js';
 import {
   MarkdownReading,
   ReferenceReaderService,
@@ -199,6 +200,12 @@ const courseId = z
   .int()
   .positive()
   .describe('Identifiant du cours, donné par list_courses.');
+
+const projectId = z
+  .number()
+  .int()
+  .positive()
+  .describe('Identifiant du projet, donné par list_projects.');
 
 const readRevision = z
   .number()
@@ -428,6 +435,7 @@ export class McpToolsService {
     private readonly coursesService: CoursesService,
     private readonly courseReader: CourseReaderService,
     private readonly referenceReader: ReferenceReaderService,
+    private readonly projectReader: ProjectReaderService,
     private readonly courseWriter: CourseWriterService,
     private readonly termWriter: TermWriterService,
     private readonly toolWriter: ToolWriterService,
@@ -466,6 +474,7 @@ export class McpToolsService {
     this.registerTermReading(server);
     this.registerToolReading(server);
     this.registerSearch(server);
+    this.registerProjectReading(server);
     this.registerSectionWriting(server);
     this.registerBlockWriting(server);
     this.registerBatchWriting(server);
@@ -735,6 +744,81 @@ export class McpToolsService {
       ({ tool }) =>
         this.run('read_commands', () =>
           this.referenceReader.readCommands(tool),
+        ),
+    );
+  }
+
+  private registerProjectReading(server: McpServer): void {
+    server.registerTool(
+      'list_projects',
+      {
+        title: 'Lister les projets de modélisation',
+        description:
+          'Liste les projets du module Modélisation, archivés compris : identifiant, nom, description, « archived » et date de modification. Un projet réunit des documents rédigés, des pièces jointes, des schémas et un modèle de données Merise (dictionnaire, MCD, MLD). Point de départ pour lire un projet.',
+        annotations: READ_ONLY,
+      },
+      () => this.run('list_projects', () => this.projectReader.list()),
+    );
+    server.registerTool(
+      'read_project',
+      {
+        title: 'Lire un projet',
+        description:
+          'Donne un projet et ce qu’il contient, sans le contenu : ses documents (identifiant, titre), ses schémas libres (nom, mode), ses pièces jointes (dossier, nom, type, taille) et un résumé de son modèle de données (révision, nombre de données, d’entités, d’associations et d’alertes). Lire ensuite un document par read_project_document, le modèle par read_project_model.',
+        inputSchema: { project: projectId },
+        annotations: READ_ONLY,
+      },
+      ({ project }) =>
+        this.run('read_project', () => this.projectReader.read(project)),
+    );
+    server.registerTool(
+      'read_project_document',
+      {
+        title: 'Lire un document d’un projet',
+        description:
+          'Rend en Markdown un document rédigé dans un projet. Le premier bloc de la réponse situe la lecture : projet, titre, révision du document et « losses », ce que le Markdown ne sait pas exprimer. Le second est le Markdown, au format décrit par read_content_format.',
+        inputSchema: {
+          document: z
+            .number()
+            .int()
+            .positive()
+            .describe('Identifiant du document, donné par read_project.'),
+        },
+        annotations: READ_ONLY,
+      },
+      ({ document }) =>
+        this.run(
+          'read_project_document',
+          () => this.projectReader.readDocument(document),
+          asAboutAndMarkdown,
+        ),
+    );
+    server.registerTool(
+      'read_project_model',
+      {
+        title: 'Lire le modèle de données d’un projet',
+        description:
+          'Donne le modèle de données d’un projet et sa révision. « data » est le dictionnaire : chaque donnée a un identifiant, un nom, un type (text, long-text, integer, decimal, date, time, datetime, boolean ; absent : donnée « à qualifier »), une longueur et, selon le cas, « required », « description », « rule », « computed », « formula », « note ». « entities », « associations » et « links » sont le MCD : une entité désigne ses attributs par l’identifiant de leur donnée, « identifier » marquant ceux de son identifiant ; une association porte des données ; un lien relie une entité et une association, avec la cardinalité de l’entité (0,1 – 1,1 – 0,n – 1,n), un rôle facultatif et « relative » pour une identification relative. « alerts » liste les erreurs et les avertissements des vérifications, chacun avec l’élément concerné.',
+        inputSchema: { project: projectId },
+        annotations: READ_ONLY,
+      },
+      ({ project }) =>
+        this.run('read_project_model', () =>
+          this.projectReader.readModel(project),
+        ),
+    );
+    server.registerTool(
+      'read_project_mld',
+      {
+        title: 'Lire le MLD d’un projet',
+        description:
+          'Donne le MLD d’un projet, calculé à partir de son MCD : il ne se modifie pas, on change le MCD. Chaque table vient d’une entité ou d’une association (« origin ») et liste ses colonnes : nom, donnée du dictionnaire qui lui donne son type (« data »), « primary » pour la clé primaire, « required ». « foreignKeys » donne ses clés étrangères : colonnes, table désignée et colonnes désignées, « unique » pour une association un à un. Une association incomplète ne donne rien : voir les alertes de read_project_model.',
+        inputSchema: { project: projectId },
+        annotations: READ_ONLY,
+      },
+      ({ project }) =>
+        this.run('read_project_mld', () =>
+          this.projectReader.readLogical(project),
         ),
     );
   }

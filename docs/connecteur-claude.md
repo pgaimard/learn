@@ -36,6 +36,11 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `read_tool` | Un outil aux clés de `commandes.json`, la liste de ses commandes et sa fiche en Markdown. |
 | `read_commands` | Toutes les commandes d'un outil, aux clés de `commandes.json`. |
 | `search` | La recherche de l'interface : cours, définitions, acronymes, fichiers, outils, commandes. |
+| `list_projects` | Les projets du module Modélisation, archivés compris. |
+| `read_project` | Un projet et ce qu'il contient, sans le contenu : documents, schémas, pièces jointes, résumé du modèle de données. |
+| `read_project_document` | Un document d'un projet en Markdown, avec sa révision. |
+| `read_project_model` | Le modèle de données d'un projet : dictionnaire, MCD, révision et alertes des vérifications. |
+| `read_project_mld` | Le MLD d'un projet, calculé à partir de son MCD. |
 | `replace_section` | Remplace une section d'un document par du Markdown, sans toucher au reste. |
 | `insert_section` | Insère une section après une autre, ou à la fin du document. |
 | `delete_section` | Supprime une section et ses sous-sections. |
