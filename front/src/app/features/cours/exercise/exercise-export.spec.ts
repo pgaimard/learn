@@ -26,7 +26,16 @@ function answer(
   given: ExerciseAnswer['answer'],
   submittedAt: string | null = '2026-12-01T10:00:00.000Z',
 ): ExerciseAnswer {
-  return { id: 1, exerciseKey, kind, answer: given, score: null, maxScore: null, submittedAt };
+  return {
+    id: 1,
+    exerciseKey,
+    kind,
+    answer: given,
+    correction: null,
+    score: null,
+    maxScore: null,
+    submittedAt,
+  };
 }
 
 describe('exportItems', () => {

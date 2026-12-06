@@ -1,3 +1,36 @@
+@if (correcting()) {
+  <div class="group correction-tools" role="group" aria-label="Correction">
+    <button
+      type="button"
+      class="tool tool-outlined"
+      title="Ajouter un bloc de correction sous le bloc du curseur"
+      (click)="addCorrection()"
+    >
+      Correction
+    </button>
+    <button
+      type="button"
+      class="tool"
+      title="Souligner une erreur"
+      aria-label="Souligner une erreur"
+      [attr.aria-pressed]="isActive('mistake')"
+      (click)="toggleMark('mistake')"
+    >
+      <span class="mistake">ab</span>
+    </button>
+    <button
+      type="button"
+      class="tool"
+      title="Surligner une erreur"
+      aria-label="Surligner une erreur"
+      [attr.aria-pressed]="isActive('highlight')"
+      (click)="toggleMark('highlight')"
+    >
+      <mark class="highlight">ab</mark>
+    </button>
+  </div>
+}
+
 <div class="group">
   <app-dropdown
     compact

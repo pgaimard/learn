@@ -8,11 +8,16 @@ import { IsNull, Not, Repository } from 'typeorm';
 import { collectFigures } from '../courses/content/collect-figures.js';
 import { ContentNode } from '../courses/content/content-node.js';
 import { isExerciseKey } from '../courses/content/content-schema.js';
-import { validateContent } from '../courses/content/validate-content.js';
+import {
+  ContentRules,
+  validateContent,
+} from '../courses/content/validate-content.js';
 import { Course } from '../courses/course.entity.js';
 import { CourseImagesService } from '../courses/images/course-images.service.js';
 import { ExerciseAttempt } from './exercise-attempt.entity.js';
+import { answerText } from './answer-text.js';
 import {
+  CorrectAttemptDto,
   EXERCISE_MAX_SCORE,
   GradeAttemptDto,
   SaveDraftDto,
@@ -185,9 +190,35 @@ export class ExercisesService {
     return this.attempts.save(attempt);
   }
 
+  // Corrige une réponse validée : on y ajoute des blocs de correction, on y souligne ou
+  // surligne des erreurs. La réponse d'origine est gardée telle quelle, à part.
+  async correct(
+    id: number,
+    input: CorrectAttemptDto,
+  ): Promise<ExerciseAttempt> {
+    const attempt = await this.findById(id);
+    if (attempt.kind !== 'exercise' || attempt.submittedAt === null) {
+      throw new BadRequestException(
+        'Seule une réponse validée à un exercice se corrige.',
+      );
+    }
+    const correction = checkAnswer(input.correction, { corrections: true });
+    if (answerText(correction) !== answerText(attempt.answer as ContentNode)) {
+      throw new BadRequestException(
+        'Une correction s’ajoute à la réponse : elle n’en change pas le texte.',
+      );
+    }
+    await this.images.assertFiguresExist(
+      attempt.courseId,
+      collectFigures(correction),
+    );
+    attempt.correction = correction;
+    return this.attempts.save(attempt);
+  }
+
   // Rouvre une réponse validée pour la continuer : elle redevient le brouillon de son
-  // exercice, sans doublon dans l'historique. Sa note est retirée ; un brouillon commencé
-  // entre-temps lui laisse la place.
+  // exercice, sans doublon dans l'historique. Sa note et sa correction sont retirées ; un
+  // brouillon commencé entre-temps lui laisse la place.
   async reopen(id: number): Promise<ExerciseAttempt> {
     const attempt = await this.findById(id);
     if (attempt.kind !== 'exercise' || attempt.submittedAt === null) {
@@ -204,6 +235,7 @@ export class ExercisesService {
       attempt.submittedAt = null;
       attempt.score = null;
       attempt.maxScore = null;
+      attempt.correction = null;
       return manager.save(attempt);
     });
   }
@@ -291,8 +323,8 @@ function checkBoxes(checked: unknown): boolean[][] {
 }
 
 // La réponse est un contenu comme celui d'un cours, traité comme hostile.
-function checkAnswer(answer: unknown): ContentNode {
-  const errors = validateContent(answer);
+function checkAnswer(answer: unknown, rules: ContentRules = {}): ContentNode {
+  const errors = validateContent(answer, rules);
   if (errors.length > 0) {
     throw new BadRequestException(errors);
   }

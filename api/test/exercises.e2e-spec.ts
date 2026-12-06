@@ -344,6 +344,120 @@ describe('Réponses aux exercices', () => {
     ).toBe(401);
   });
 
+  it('corrige une réponse validée, sans toucher à la réponse d’origine', async () => {
+    const key = 'exercice-corrige';
+    const submitted = await client('post', `${base}/${key}/attempts`).send({
+      kind: 'exercise',
+      answer: answer('Un processus est un programme.'),
+    });
+    const id = (submitted.body as ExerciseAttempt).id;
+    const correction = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Un processus est ' },
+            {
+              type: 'text',
+              text: 'un programme',
+              marks: [{ type: 'mistake' }, { type: 'highlight' }],
+            },
+            { type: 'text', text: '.' },
+          ],
+        },
+        {
+          type: 'correction',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Un programme en exécution.' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const corrected = await client(
+      'put',
+      `/api/exercise-attempts/${id}/correction`,
+    ).send({ correction });
+
+    expect(corrected.status).toBe(200);
+    const read = await client('get', `/api/exercise-attempts/${id}`);
+    expect(read.body).toMatchObject({
+      answer: answer('Un processus est un programme.'),
+      correction,
+    });
+
+    const reopened = await client(
+      'post',
+      `/api/exercise-attempts/${id}/reopen`,
+    );
+    expect(reopened.body).toMatchObject({ correction: null });
+  });
+
+  it('refuse une correction qui change la réponse, ou qui ne vise pas une réponse validée', async () => {
+    const key = 'exercice-fige';
+    const submitted = await client('post', `${base}/${key}/attempts`).send({
+      kind: 'exercise',
+      answer: answer('Réponse figée.'),
+    });
+    const id = (submitted.body as ExerciseAttempt).id;
+    const path = `/api/exercise-attempts/${id}/correction`;
+    const draft = await client('put', `${base}/exercice-brouillon/draft`).send({
+      answer: answer('En cours.'),
+    });
+    const draftId = (draft.body as ExerciseAttempt).id;
+
+    const changed = await client('put', path).send({
+      correction: answer('Réponse réécrite.'),
+    });
+    const malformed = await client('put', path).send({ correction: 'texte' });
+    const onDraft = await client(
+      'put',
+      `/api/exercise-attempts/${draftId}/correction`,
+    ).send({ correction: answer('En cours.') });
+    const unknown = await client(
+      'put',
+      '/api/exercise-attempts/999999/correction',
+    ).send({ correction: answer('Rien.') });
+    const anonymous = await request(app.getHttpServer())
+      .put(path)
+      .send({ correction: answer('Réponse figée.') });
+
+    expect(changed.status).toBe(400);
+    expect(malformed.status).toBe(400);
+    expect(onDraft.status).toBe(400);
+    expect(unknown.status).toBe(404);
+    expect(anonymous.status).toBe(401);
+  });
+
+  it('refuse un bloc de correction ou une marque d’erreur dans un brouillon', async () => {
+    const marked = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Faux', marks: [{ type: 'mistake' }] },
+          ],
+        },
+      ],
+    };
+    const block = {
+      type: 'doc',
+      content: [{ type: 'correction', content: [{ type: 'paragraph' }] }],
+    };
+
+    for (const content of [marked, block]) {
+      const response = await client('put', `${base}/exercice-1/draft`).send({
+        answer: content,
+      });
+      expect(response.status).toBe(400);
+    }
+  });
+
   it('supprime les réponses avec le cours', async () => {
     const dataSource = app.get(DataSource);
     const count = async (): Promise<number> =>
@@ -354,7 +468,7 @@ describe('Réponses aux exercices', () => {
           )
         )[0].count,
       );
-    expect(await count()).toBe(7);
+    expect(await count()).toBe(10);
 
     await client('delete', `/api/courses/${courseId}`);
 

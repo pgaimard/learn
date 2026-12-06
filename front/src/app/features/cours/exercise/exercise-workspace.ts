@@ -41,6 +41,7 @@ type DraftState = 'idle' | 'pending' | 'saved' | 'failed';
 // s'enregistre au fil de la saisie ; « Fermer » l'interrompt sans rien perdre. Une fois la
 // réponse validée, elle se fige, le corrigé s'affiche à côté d'elle et on se donne une
 // note ; les tentatives restent dans l'historique, et une réponse validée se rouvre.
+// « Corriger » l'annote sans la changer : blocs de correction, erreurs soulignées.
 @Component({
   selector: 'app-exercise-workspace',
   imports: [ContentEditor, CourseContent, DatePipe, Icon],
@@ -72,6 +73,10 @@ export class ExerciseWorkspace {
   // Tentative affichée à la place de l'éditeur : celle qu'on vient de valider, ou une
   // ancienne ouverte depuis l'historique.
   protected readonly shownAttempt = signal<Attempt | null>(null);
+  // La tentative affichée est en cours de correction, dans l'éditeur verrouillé.
+  protected readonly isCorrecting = signal(false);
+  // Ce que l'éditeur de correction a reçu à son ouverture ; il garde ensuite la main.
+  protected readonly correctedAnswer = signal<ContentNode>(EMPTY_ANSWER);
   protected readonly attempts = signal<AttemptSummary[]>([]);
   protected readonly isHistoryOpen = signal(false);
   protected readonly message = signal('');
@@ -80,7 +85,9 @@ export class ExerciseWorkspace {
   protected readonly shown = computed(() =>
     this.side() === 'solution' ? this.exercise().solution : this.exercise().statement,
   );
-  protected readonly draftLabel = computed(() => DRAFT_LABELS[this.draftState()]);
+  protected readonly draftLabel = computed(
+    () => (this.isCorrecting() ? CORRECTION_LABELS : DRAFT_LABELS)[this.draftState()],
+  );
 
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -92,8 +99,10 @@ export class ExerciseWorkspace {
     inject(DestroyRef).onDestroy(() => this.cancelTimer());
   }
 
-  // Réponse rédigée de la tentative affichée.
-  protected readonly shownAnswer = computed(() => writtenAnswer(this.shownAttempt()));
+  // Réponse rédigée de la tentative affichée, avec ses corrections quand elle en a.
+  protected readonly shownAnswer = computed(
+    () => this.shownAttempt()?.correction ?? writtenAnswer(this.shownAttempt()),
+  );
 
   // Note à la française : 14,5 et non 14.5.
   protected scoreLabel(score: number): string {
@@ -104,7 +113,23 @@ export class ExerciseWorkspace {
     this.message.set('');
     this.draftState.set('pending');
     this.cancelTimer();
-    this.draftTimer = setTimeout(() => void this.saveDraft(), DRAFT_DELAY_MS);
+    this.draftTimer = setTimeout(() => void this.save(), DRAFT_DELAY_MS);
+  }
+
+  // Ouvre la réponse affichée dans l'éditeur, verrouillé : on n'y ajoute que des corrections.
+  protected correct(): void {
+    this.message.set('');
+    this.draftState.set('idle');
+    this.correctedAnswer.set(this.shownAnswer() ?? EMPTY_ANSWER);
+    this.isCorrecting.set(true);
+  }
+
+  // Referme la correction : ce qui restait à enregistrer part d'abord.
+  protected async endCorrection(): Promise<void> {
+    await this.flushDraft();
+    if (this.draftState() !== 'failed') {
+      this.isCorrecting.set(false);
+    }
   }
 
   // Envoie une image collée, déposée ou choisie (une capture de trame, un schéma) et
@@ -172,7 +197,7 @@ export class ExerciseWorkspace {
   // l'historique ; le corrigé se cache.
   protected async modify(): Promise<void> {
     const attempt = this.shownAttempt();
-    if (!attempt) {
+    if (!attempt || !(await this.acceptsLosingCorrection(attempt))) {
       return;
     }
     try {
@@ -205,7 +230,21 @@ export class ExerciseWorkspace {
     this.closed.emit();
   }
 
+  // Une réponse rouverte redevient un brouillon : sa correction ne la suit pas.
+  private async acceptsLosingCorrection(attempt: Attempt): Promise<boolean> {
+    return (
+      attempt.correction === null ||
+      this.dialogService.confirm({
+        title: 'Modifier ma réponse',
+        message: 'La réponse redeviendra un brouillon : sa correction et sa note seront perdues.',
+        confirmLabel: 'Modifier',
+        isDestructive: true,
+      })
+    );
+  }
+
   private show(attempt: Attempt): void {
+    this.isCorrecting.set(false);
     this.shownAttempt.set(attempt);
     this.side.set('solution');
     this.message.set('');
@@ -234,7 +273,33 @@ export class ExerciseWorkspace {
   private async flushDraft(): Promise<void> {
     if (this.draftState() === 'pending') {
       this.cancelTimer();
-      await this.saveDraft();
+      await this.save();
+    }
+  }
+
+  private save(): Promise<void> {
+    return this.isCorrecting() ? this.saveCorrection() : this.saveDraft();
+  }
+
+  private async saveCorrection(): Promise<void> {
+    this.draftTimer = null;
+    const editor = this.editor();
+    const attempt = this.shownAttempt();
+    if (!editor || !attempt) {
+      return;
+    }
+    try {
+      const corrected = await firstValueFrom(
+        this.attemptsService.correct(attempt.id, editor.getContent()),
+      );
+      // Une frappe pendant l'envoi a relancé l'attente : elle garde la main, et l'éditeur
+      // n'est pas rechargé sous le curseur.
+      if (this.draftTimer === null) {
+        this.shownAttempt.set(corrected);
+        this.draftState.set('saved');
+      }
+    } catch {
+      this.draftState.set('failed');
     }
   }
 
@@ -273,6 +338,13 @@ const DRAFT_LABELS: Record<DraftState, string> = {
   pending: 'Enregistrement…',
   saved: 'Brouillon enregistré',
   failed: 'Brouillon non enregistré',
+};
+
+const CORRECTION_LABELS: Record<DraftState, string> = {
+  idle: '',
+  pending: 'Enregistrement…',
+  saved: 'Correction enregistrée',
+  failed: 'Correction non enregistrée',
 };
 
 // Réponse rédigée d'une tentative d'exercice ; les cases d'un QCM n'en sont pas une.

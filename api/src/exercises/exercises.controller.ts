@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ExerciseAttempt } from './exercise-attempt.entity.js';
 import {
+  CorrectAttemptDto,
   GradeAttemptDto,
   SaveDraftDto,
   SubmitAttemptDto,
@@ -82,6 +83,14 @@ export class ExercisesController {
   @HttpCode(HttpStatus.OK)
   reopen(@Param('id', parseAttemptId) id: number): Promise<ExerciseAttempt> {
     return this.exercisesService.reopen(id);
+  }
+
+  @Put('exercise-attempts/:id/correction')
+  correct(
+    @Param('id', parseAttemptId) id: number,
+    @Body() input: CorrectAttemptDto,
+  ): Promise<ExerciseAttempt> {
+    return this.exercisesService.correct(id, input);
   }
 
   @Patch('exercise-attempts/:id')

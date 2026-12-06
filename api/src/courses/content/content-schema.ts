@@ -254,8 +254,15 @@ export const NODE_RULES: Record<string, NodeRule> = {
   },
   exerciseStatement: { children: EXERCISE_BLOCKS, minChildren: 1 },
   exerciseSolution: { children: EXERCISE_BLOCKS, minChildren: 1 },
+  // Bloc de correction, ajouté à une réponse validée. Il ne se place qu'au premier niveau
+  // de la correction d'une réponse, nulle part ailleurs.
+  correction: { children: EXERCISE_BLOCKS, minChildren: 1 },
   hardBreak: { children: 'none' },
 };
+
+// Erreur soulignée ou surlignée dans une réponse validée : des marques réservées, comme le
+// bloc de correction, à la correction d'une réponse.
+export const CORRECTION_MARKS = ['mistake', 'highlight'];
 
 export const MARK_RULES: Record<string, Record<string, AttributeCheck>> = {
   bold: {},
@@ -263,6 +270,8 @@ export const MARK_RULES: Record<string, Record<string, AttributeCheck>> = {
   strike: {},
   underline: {},
   code: {},
+  mistake: {},
+  highlight: {},
   link: {
     href: isSafeLink,
     target: isNullable((value) => value === '_blank'),

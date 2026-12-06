@@ -1,3 +1,23 @@
+@if (correcting()) {
+  <button
+    type="button"
+    title="Souligner une erreur"
+    aria-label="Souligner une erreur"
+    [attr.aria-pressed]="isActive('mistake')"
+    (click)="toggle('mistake')"
+  >
+    <span class="mistake">ab</span>
+  </button>
+  <button
+    type="button"
+    title="Surligner une erreur"
+    aria-label="Surligner une erreur"
+    [attr.aria-pressed]="isActive('highlight')"
+    (click)="toggle('highlight')"
+  >
+    <mark class="highlight">ab</mark>
+  </button>
+}
 <button
   type="button"
   class="bold"

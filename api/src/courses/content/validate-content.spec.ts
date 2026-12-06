@@ -549,4 +549,25 @@ describe('validateContent', () => {
       'Valeur non autorisée pour « pinned » sur « paragraph ».',
     ]);
   });
+
+  it('n’accepte le bloc de correction et les marques d’erreur que dans une correction', () => {
+    const corrected = doc(
+      paragraph('Faux', [{ type: 'mistake' }, { type: 'highlight' }]),
+      { type: 'correction', content: [paragraph('Juste')] },
+    );
+    const nested = doc({
+      type: 'blockquote',
+      content: [{ type: 'correction', content: [paragraph('Juste')] }],
+    });
+
+    expect(validateContent(corrected, { corrections: true })).toEqual([]);
+    expect(validateContent(corrected)).toEqual([
+      'Marque non autorisée : « mistake ».',
+      'Marque non autorisée : « highlight ».',
+      'Le bloc « correction » n’est pas autorisé dans « doc ».',
+    ]);
+    expect(validateContent(nested, { corrections: true })).toEqual([
+      'Le bloc « correction » n’est pas autorisé dans « blockquote ».',
+    ]);
+  });
 });
