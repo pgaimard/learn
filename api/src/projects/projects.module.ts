@@ -7,6 +7,7 @@ import { ProjectDiagram } from './diagrams/project-diagram.entity.js';
 import { ProjectDiagramsController } from './diagrams/project-diagrams.controller.js';
 import { ProjectDiagramsService } from './diagrams/project-diagrams.service.js';
 import { ProjectModel } from './model/project-model.entity.js';
+import { ProjectDiagramSnapshotsController } from './diagrams/project-diagram-snapshots.controller.js';
 import { ProjectModelSnapshotsController } from './model/project-model-snapshots.controller.js';
 import { ProjectModelsController } from './model/project-models.controller.js';
 import { ProjectModelsService } from './model/project-models.service.js';
@@ -41,6 +42,7 @@ import { ProjectsService } from './projects.service.js';
     ProjectNoteImagesController,
     ProjectDiagramsController,
     ProjectModelsController,
+    ProjectDiagramSnapshotsController,
     ProjectModelSnapshotsController,
   ],
   providers: [

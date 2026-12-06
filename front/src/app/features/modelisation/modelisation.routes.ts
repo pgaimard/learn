@@ -34,6 +34,14 @@ export const modelisationRoutes: Routes = [
       ),
   },
   {
+    path: ':projectId/schemas/:id/versions',
+    data: { kind: 'project-diagram' },
+    loadComponent: () =>
+      import('../../core/versions/object-versions-page').then(
+        (module) => module.ObjectVersionsPage,
+      ),
+  },
+  {
     path: ':projectId/documents/:noteId/edition',
     component: NoteEditPage,
     canDeactivate: [unsavedChangesGuard],

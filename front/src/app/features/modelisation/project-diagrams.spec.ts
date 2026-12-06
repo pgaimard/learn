@@ -1,6 +1,7 @@
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
@@ -57,6 +58,7 @@ describe('ProjectDiagrams', () => {
     service.list.mockReturnValue(of(diagrams));
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: DialogService, useValue: dialog },
         { provide: ProjectDiagramService, useValue: service },
       ],

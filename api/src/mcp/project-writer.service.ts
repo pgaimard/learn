@@ -11,7 +11,14 @@ import {
 } from '../projects/notes/project-notes.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { ProjectModelsService } from '../projects/model/project-models.service.js';
-import { modelReading, projectAbout } from './project-reader.service.js';
+import { DiagramOperation } from '../diagrams/diagram-operations.js';
+import { DiagramMode } from '../diagrams/diagram.js';
+import { ProjectDiagramsService } from '../projects/diagrams/project-diagrams.service.js';
+import {
+  diagramReading,
+  modelReading,
+  projectAbout,
+} from './project-reader.service.js';
 
 // Une image s'écrit par l'adresse que la lecture a donnée ; l'application vérifie ensuite
 // qu'elle appartient bien au document.
@@ -78,6 +85,7 @@ export class ProjectWriterService {
     private readonly projects: ProjectsService,
     private readonly notes: ProjectNotesService,
     private readonly models: ProjectModelsService,
+    private readonly diagrams: ProjectDiagramsService,
   ) {}
 
   async createProject(name: string, description?: string): Promise<object> {
@@ -128,6 +136,28 @@ export class ProjectWriterService {
       { revision },
     );
     return documentAbout(updated);
+  }
+
+  // Crée un schéma vide dans le projet, dans le mode donné. La création est inscrite dans
+  // ses versions.
+  async createDiagram(
+    projectId: number,
+    name: string,
+    mode: DiagramMode,
+  ): Promise<object> {
+    const created = await this.diagrams.create(projectId, { name, mode });
+    await this.diagrams.recordCreation(created.id);
+    return diagramReading(created);
+  }
+
+  // Retouche un schéma lu à cette révision, par opérations : toutes, ou aucune. L'état
+  // d'avant est gardé dans les versions du schéma.
+  async editDiagram(
+    id: number,
+    revision: number,
+    operations: DiagramOperation[],
+  ): Promise<object> {
+    return diagramReading(await this.diagrams.edit(id, revision, operations));
   }
 
   // Retouche le dictionnaire et le MCD lus à cette révision, par opérations : toutes, ou

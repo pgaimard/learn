@@ -13,13 +13,13 @@ export const SNAPSHOT_OBJECT_TYPES = [
   'command',
   'project_note',
   'project_model',
+  'project_diagram',
 ] as const;
 export type SnapshotObjectType = (typeof SNAPSHOT_OBJECT_TYPES)[number];
 
-// Instantané d'un terme, d'un outil, d'une commande, d'un document de projet ou du modèle
-// de données d'un projet : son état
-// complet juste avant une
-// écriture qui ne vient pas de l'éditeur. Les cours ont leur propre table.
+// Instantané d'un terme, d'un outil, d'une commande, d'un document de projet, du modèle de
+// données d'un projet ou d'un de ses schémas : son état complet juste avant une écriture
+// qui ne vient pas de l'éditeur. Les cours ont leur propre table.
 @Entity('object_snapshots')
 export class ObjectSnapshot {
   @PrimaryGeneratedColumn('identity', { generatedIdentity: 'ALWAYS' })

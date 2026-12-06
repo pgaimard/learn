@@ -3,7 +3,10 @@ import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
 import { FilesService } from '../files/files.service.js';
 import { extractText } from '../files/text/extract-text.js';
 import { FoldersService } from '../files/folders/folders.service.js';
-import { ProjectDiagramsService } from '../projects/diagrams/project-diagrams.service.js';
+import {
+  ProjectDiagramsService,
+  ProjectDiagramWithProject,
+} from '../projects/diagrams/project-diagrams.service.js';
 import type { LogicalModel } from '../projects/model/logical-model.js';
 import {
   ProjectModelsService,
@@ -66,6 +69,20 @@ function folderPaths(
 
 // Ce qui situe la tranche lue, puis son texte.
 export type AttachmentReading = MarkdownReading;
+
+// Un schéma de projet tel qu'il se lit et se retouche ; « revision » est à redonner à
+// l'écriture suivante.
+export function diagramReading(diagram: ProjectDiagramWithProject): object {
+  return {
+    id: diagram.id,
+    project: diagram.project,
+    name: diagram.name,
+    revision: diagram.revision,
+    mode: diagram.diagram.mode,
+    nodes: diagram.diagram.nodes,
+    edges: diagram.diagram.edges,
+  };
+}
 
 // Ce que l'IA lit d'un projet de modélisation : ses documents en Markdown, son modèle de
 // données tel qu'il se modifie, et le MLD qui en découle.
@@ -130,6 +147,10 @@ export class ProjectReaderService {
       },
       markdown,
     };
+  }
+
+  async readDiagram(diagramId: number): Promise<object> {
+    return diagramReading(await this.diagrams.findOne(diagramId));
   }
 
   async readModel(projectId: number): Promise<object> {

@@ -242,6 +242,7 @@ describe('Serveur MCP', () => {
       'read_project',
       'read_project_document',
       'read_project_attachment',
+      'read_project_diagram',
       'read_project_model',
       'read_project_mld',
       'replace_section',
@@ -267,6 +268,8 @@ describe('Serveur MCP', () => {
       'update_project',
       'create_project_document',
       'set_project_document',
+      'create_project_diagram',
+      'edit_project_diagram',
       'edit_project_model',
       'request_upload',
     ]);
@@ -298,6 +301,8 @@ describe('Serveur MCP', () => {
       ['update_project', true],
       ['create_project_document', false],
       ['set_project_document', true],
+      ['create_project_diagram', false],
+      ['edit_project_diagram', true],
       ['edit_project_model', true],
       ['request_upload', false],
     ]);
