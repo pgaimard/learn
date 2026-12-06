@@ -1285,3 +1285,40 @@
   figcaption:has(> br.ProseMirror-trailingBreak:only-child)::before {
   content: 'Légende du schéma';
 }
+
+/* Correction d'une réponse validée : les blocs ajoutés s'écrivent à l'encre du correcteur,
+   les erreurs se soulignent ou se surlignent. Hors de .course-content pour les erreurs :
+   la barre d'outils en montre un aperçu. */
+
+.course-content .correction {
+  margin: 0 0 1em;
+  padding: 0.375rem 0 0.375rem 0.875rem;
+  border-left: 3px solid var(--color-danger);
+  color: var(--color-danger);
+}
+
+.course-content .correction::before {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: calc(0.71875rem * var(--reading-scale));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  content: 'Correction';
+}
+
+.course-content .correction > :last-child {
+  margin-bottom: 0;
+}
+
+.mistake {
+  text-decoration: underline wavy var(--color-danger);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+mark.highlight {
+  border-radius: 2px;
+  background: var(--color-highlight);
+  color: inherit;
+}

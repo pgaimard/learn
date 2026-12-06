@@ -11,7 +11,7 @@ import { Editor } from '@tiptap/core';
 import { DialogService } from '../../../../core/dialog/dialog.service';
 import { editLink } from './edit-link';
 
-type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'code';
+type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'mistake' | 'highlight';
 
 // Barre de mise en forme affichée au-dessus du texte sélectionné.
 @Component({
@@ -29,6 +29,8 @@ type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'code';
 })
 export class SelectionBar {
   readonly editor = input.required<Editor>();
+  // Correction d'une réponse validée : souligner et surligner une erreur passent devant.
+  readonly correcting = input(false);
 
   private readonly dialog = inject(DialogService);
   // Incrémenté à chaque transaction de l'éditeur : force le recalcul de l'état des boutons.

@@ -86,10 +86,11 @@ export function selectSlideText(transaction: Transaction, slidePos: number): Tra
 
 // Document d'un cours : des blocs, et des diaporamas, des QCM et des exercices, qui ne se
 // placent qu'à ce niveau (ni dans un encadré, ni dans un tableau, ni l'un dans l'autre).
+// Le bloc de correction s'y place aussi, dans la correction d'une réponse validée.
 export const CourseDocument = Node.create({
   name: 'doc',
   topNode: true,
-  content: '(block | slideshow | quiz | exercise)+',
+  content: '(block | slideshow | quiz | exercise | correction)+',
 });
 
 // Diaporama : une suite d'étapes qu'on fait défiler dans une fenêtre, en lecture, pour

@@ -10,6 +10,7 @@ import { TableTools, TableToolsOptions } from '../editor/tables/table-tools';
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
 import { BookmarkMark } from '../bookmark/bookmark-mark';
 import { RevisionPin } from '../revision/revision-pin';
+import { Correction, CorrectionLock, Highlight, Mistake } from '../correction/correction';
 import { Callout } from './callout';
 import { CheckGrid } from './check-grid';
 import { DiagramBlock } from './diagram-block';
@@ -71,6 +72,10 @@ export function createCourseExtensions(tools?: EditingTools): Extensions {
     Exercise,
     ExerciseStatement,
     ExerciseSolution,
+    Correction,
+    Mistake,
+    Highlight,
+    CorrectionLock,
     SectionFolding,
     SectionReferences,
     TermMentions,

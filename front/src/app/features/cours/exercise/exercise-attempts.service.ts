@@ -23,6 +23,9 @@ export interface Attempt extends Omit<AttemptSummary, 'submittedAt'> {
   // Réponse rédigée d'un exercice, ou cases cochées d'un QCM ; null pour un QCM validé
   // avant que ses cases ne soient gardées.
   answer: ContentNode | QuizAnswers | null;
+  // Réponse validée d'un exercice, annotée de corrections ; null tant qu'elle n'est pas
+  // corrigée.
+  correction: ContentNode | null;
   // null : c'est le brouillon en cours.
   submittedAt: string | null;
 }
@@ -100,6 +103,11 @@ export class ExerciseAttemptsService {
   // Rouvre une réponse validée : elle redevient le brouillon de son exercice.
   reopen(id: number): Observable<Attempt> {
     return this.http.post<Attempt>(`/api/exercise-attempts/${id}/reopen`, {});
+  }
+
+  // Enregistre la réponse annotée de ses corrections ; la réponse d'origine est gardée.
+  correct(id: number, correction: ContentNode): Observable<Attempt> {
+    return this.http.put<Attempt>(`/api/exercise-attempts/${id}/correction`, { correction });
   }
 
   grade(id: number, score: number | null): Observable<Attempt> {

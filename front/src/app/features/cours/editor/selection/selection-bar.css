@@ -10,7 +10,8 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 25%);
   white-space: nowrap;
   /* Centrée au-dessus de la sélection, avec un petit écart. */
-  transform: translate(-50%, calc(-100% - 0.5rem));
+  /* Centrée sur la sélection, sans dépasser le bord gauche de la feuille. */
+  transform: translate(max(-50%, calc(-1 * var(--bar-left, 100vw))), calc(-100% - 0.5rem));
 }
 
 button {
@@ -54,4 +55,12 @@ button[aria-pressed='true'] {
 
 .mono {
   font-family: var(--font-mono);
+}
+
+/* La barre a ses propres couleurs, inversées : l'aperçu du surlignage aussi. */
+mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #f2c94c;
+  color: #1a1a1a;
 }

@@ -74,3 +74,10 @@ export class GradeAttemptDto {
   })
   score!: number | null;
 }
+
+export class CorrectAttemptDto {
+  // Réponse annotée ; la structure fine du document est vérifiée par la liste blanche du
+  // service.
+  @IsObject({ message: 'La correction doit être un document de l’éditeur.' })
+  correction!: Record<string, unknown>;
+}

@@ -121,11 +121,15 @@ export class CourseImagesService {
     courseId: number,
   ): Promise<number[]> {
     const attempts = await manager.find(ExerciseAttempt, {
-      select: { id: true, answer: true },
+      select: { id: true, answer: true, correction: true },
       where: { courseId, kind: 'exercise', answer: Not(IsNull()) },
     });
     const ids = attempts
-      .flatMap((attempt) => collectFigures(attempt.answer as ContentNode))
+      .flatMap((attempt) => [
+        ...collectFigures(attempt.answer as ContentNode),
+        // Une correction montre les images de la réponse, et parfois les siennes.
+        ...(attempt.correction ? collectFigures(attempt.correction) : []),
+      ])
       .map((figure) => figure.imageId);
     return [...new Set(ids)];
   }

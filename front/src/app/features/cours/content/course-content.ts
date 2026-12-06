@@ -25,6 +25,7 @@ import { revealPosition } from '../editor/sections/section-folding';
 import { SlashMenuState } from '../editor/slash/slash-menu-state';
 import { CodeBlockTarget } from '../editor/selection/selection-watcher';
 import { createCourseExtensions } from './course-extensions';
+import { setCorrecting } from '../correction/correction';
 import { MentionTerm, setMentionTerms } from './term-mentions';
 
 // Affiche un contenu (cours ou définition d'un terme) avec le moteur de l'éditeur : le rendu est le même
@@ -95,6 +96,9 @@ export class CourseContent {
 
   // Éditeur des exercices d'un cours : le seul où s'insèrent un QCM et un exercice.
   readonly exercises = input(false);
+  // Correction d'une réponse validée : la réponse est figée, on n'y ajoute que des
+  // corrections.
+  readonly correcting = input(false);
 
   // Termes à rendre cliquables dans le texte, en lecture.
   readonly terms = input<MentionTerm[]>([]);
@@ -239,6 +243,13 @@ export class CourseContent {
       const view = this.editor()?.view;
       if (view) {
         setBookmarkBlock(view, block);
+      }
+    });
+    effect(() => {
+      const correcting = this.correcting();
+      const view = this.editor()?.view;
+      if (view) {
+        setCorrecting(view, correcting);
       }
     });
     effect(() => {
