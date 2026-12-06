@@ -8,6 +8,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Icon } from '../../core/ui/icon';
@@ -56,7 +57,7 @@ const KINDS = {
 // créés avec leur type et rangés par type.
 @Component({
   selector: 'app-project-diagrams',
-  imports: [DiagramEditor, DiagramPreview, Icon],
+  imports: [DiagramEditor, DiagramPreview, Icon, RouterLink],
   templateUrl: './project-diagrams.html',
   styleUrl: './project-diagrams.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

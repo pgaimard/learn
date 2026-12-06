@@ -100,6 +100,15 @@ describe('ObjectVersionsPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/modelisation', '2'], { queryParams: undefined });
   });
 
+  it('restaure un schéma de projet, puis revient au projet', async () => {
+    setup('project-diagram', { id: '5', projectId: '2' });
+
+    await restoreFirst();
+
+    expect(versionService.restore).toHaveBeenCalledWith('/api/project-diagrams/5/snapshots', 3);
+    expect(navigate).toHaveBeenCalledWith(['/modelisation', '2'], { queryParams: undefined });
+  });
+
   it('revient à la commande ouverte dans son outil après une restauration', async () => {
     setup('command', { id: '2', commandId: '9' });
 

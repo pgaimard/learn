@@ -38,6 +38,18 @@ describe('diagramOperationOf', () => {
     });
   });
 
+  it('porte la nature d’un lien de cas d’utilisation', () => {
+    expect(
+      diagramOperationOf(
+        { op: 'add_edge', source: 'a', target: 'b', relation: 'include' },
+        1,
+      ),
+    ).toEqual({
+      op: 'add_edge',
+      edge: { source: 'a', target: 'b', relation: 'include' },
+    });
+  });
+
   it('demande l’identifiant de l’élément à changer ou à retirer', () => {
     expect(() => diagramOperationOf({ op: 'remove_edge' }, 3)).toThrow(
       'Opération 3 : « remove_edge » demande « id », l’identifiant de l’élément visé.',

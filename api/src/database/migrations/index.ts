@@ -41,6 +41,7 @@ import { CreateProjectDiagrams1797400000000 } from './1797400000000-create-proje
 import { CreateProjectModels1797500000000 } from './1797500000000-create-project-models.js';
 import { AllowProjectNoteSnapshots1797600000000 } from './1797600000000-allow-project-note-snapshots.js';
 import { AllowProjectModelSnapshots1797700000000 } from './1797700000000-allow-project-model-snapshots.js';
+import { AllowProjectDiagramSnapshots1797800000000 } from './1797800000000-allow-project-diagram-snapshots.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -86,4 +87,5 @@ export const migrations = [
   CreateProjectModels1797500000000,
   AllowProjectNoteSnapshots1797600000000,
   AllowProjectModelSnapshots1797700000000,
+  AllowProjectDiagramSnapshots1797800000000,
 ];

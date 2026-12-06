@@ -563,7 +563,8 @@ d'une section ou d'un cours), se lit avec `read_blocks`, et se retouche sans le 
 
 Le format ne dépend pas de la bibliothèque de dessin :
 
-- `version` vaut 1 ; `mode` vaut `free` (schéma libre) ou `merise` (voir « Schéma Merise ») ;
+- `version` vaut 1 ; `mode` vaut `free` (schéma libre), `merise` (voir « Schéma Merise ») ou
+  `use-case` (voir « Diagramme de cas d'utilisation ») ;
 - `nodes` : les formes, dans leur ordre d'empilement (la dernière est au-dessus). Chacune a un
   `id` unique dans le schéma (lettres, chiffres, `-` et `_`, 40 caractères au plus), une `shape`
   (`rectangle`, `rounded`, `ellipse`, `diamond`, `cylinder`, `note`, `text`, `container`, `group`),
@@ -636,3 +637,25 @@ dessin : il illustre, sans dictionnaire ni dérivation.
 - la taille d'une entité ou d'une association suit ses attributs : elle n'est jamais gardée plus
   petite que ce qu'il faut pour les montrer. 60 attributs au plus par forme, 100 caractères par
   nom d'attribut et par rôle.
+
+### Diagramme de cas d'utilisation
+
+Avec `"mode": "use-case"`, le schéma est un diagramme de cas d'utilisation UML. Il se range dans
+la rubrique « UML » d'un projet du module Modélisation ; `diagram-use-case.example.json` en est
+un exemple.
+
+- les formes sont `actor` (acteur : un bonhomme de taille fixe, son nom dessous), `use-case`
+  (cas d'utilisation : une ellipse), `system` (frontière du système : un cadre titré, qui porte
+  ses cas par leur `parent`), et pour annoter `note` et `text`. Les autres formes sont
+  refusées, comme `actor`, `use-case` et `system` hors de ce mode ;
+- un lien sans `relation` est une association entre un acteur et un cas : un trait simple ;
+- `relation` donne la nature des autres liens : `include` (le cas de départ comprend toujours le
+  cas d'arrivée), `extend` (le cas de départ complète parfois le cas d'arrivée) ou
+  `generalization` (le départ est un cas particulier de l'arrivée, entre deux acteurs ou deux
+  cas). Le trait, la pointe et l'étiquette « include » ou « extend » en découlent : `dashed`,
+  `startArrow`, `endArrow` et `label` sont inutiles sur un lien qui a une `relation` ;
+- `relation` est refusée hors de ce mode.
+
+Par le connecteur, les schémas d'un projet, diagrammes UML compris, se lisent avec
+`read_project_diagram`, se créent vides avec `create_project_diagram` et se retouchent avec
+`edit_project_diagram`, par les mêmes opérations que `edit_diagram`.
