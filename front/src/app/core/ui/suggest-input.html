@@ -1,0 +1,47 @@
+<input
+  #field
+  class="input"
+  type="text"
+  role="combobox"
+  autocomplete="off"
+  aria-autocomplete="list"
+  [class.mono]="monospace()"
+  [attr.maxlength]="maxLength()"
+  [placeholder]="placeholder()"
+  [attr.aria-label]="label()"
+  [attr.aria-expanded]="isShown()"
+  [attr.aria-controls]="listId"
+  [attr.aria-activedescendant]="activeId()"
+  [value]="value()"
+  (focus)="open()"
+  (click)="open()"
+  (input)="search(field.value)"
+  (change)="dropRepeat($event)"
+  (blur)="close()"
+  (keydown)="onKeydown($event)"
+/>
+
+@if (isShown()) {
+  <div class="panel">
+    <div class="options" role="listbox" [id]="listId" [attr.aria-label]="label()">
+      @for (suggestion of visible(); track suggestion; let index = $index) {
+        <!-- tabindex -1 et mousedown gardé : le curseur reste dans le champ. -->
+        <button
+          type="button"
+          role="option"
+          tabindex="-1"
+          class="option"
+          [id]="optionId(index)"
+          [class.is-active]="index === activeIndex()"
+          [class.mono]="monospace()"
+          [attr.aria-selected]="index === activeIndex()"
+          (mousedown)="$event.preventDefault()"
+          (mousemove)="activeIndex.set(index)"
+          (click)="choose(suggestion)"
+        >
+          <span class="option-label">{{ suggestion }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}

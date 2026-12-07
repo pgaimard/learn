@@ -1,4 +1,8 @@
 :host {
+  --field-height: 1.5rem;
+  --field-padding: 0.4375rem;
+  --field-font-size: 0.75rem;
+
   display: flex;
   flex: none;
   flex-direction: column;
@@ -83,15 +87,15 @@ section + section {
   gap: 0.25rem;
 }
 
-.row input {
+.row input,
+.row app-suggest-input {
   flex: 1;
   min-width: 0;
 }
 
 .visibility {
   flex: none;
-  width: 2.75rem;
-  font-family: var(--font-mono);
+  width: 3.25rem;
 }
 
 /* Les paramètres sont en retrait sous l'opération, un par ligne. */

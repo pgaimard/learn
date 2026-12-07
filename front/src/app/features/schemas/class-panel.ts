@@ -7,7 +7,9 @@ import {
   input,
   output,
 } from '@angular/core';
+import { Dropdown, DropdownOption } from '../../core/ui/dropdown';
 import { Icon } from '../../core/ui/icon';
+import { SuggestInput } from '../../core/ui/suggest-input';
 import { ClassKind, ClassMember, ClassParameter, Visibility } from './diagram';
 import { CLASS_KINDS, ClassSelection } from './class-editing';
 import { VISIBILITIES } from './class-geometry';
@@ -20,9 +22,16 @@ import { VISIBILITIES } from './class-geometry';
 // saisies qui se suivent de près ne partent pas de la même liste.
 export type MembersChange = (members: ClassMember[]) => ClassMember[];
 
+const VISIBILITY_LABELS: Record<Visibility, string> = {
+  public: 'public',
+  private: 'privé',
+  protected: 'protégé',
+  package: 'paquetage',
+};
+
 @Component({
   selector: 'app-class-panel',
-  imports: [Icon],
+  imports: [Dropdown, Icon, SuggestInput],
   templateUrl: './class-panel.html',
   styleUrl: './class-panel.css',
   host: { role: 'region', 'aria-label': 'Propriétés' },
@@ -39,7 +48,15 @@ export class ClassPanel {
   readonly memberAdded = output<ClassMember['kind']>();
 
   protected readonly kinds = CLASS_KINDS;
-  protected readonly visibilities = VISIBILITIES;
+  // Le bouton ne montre que le symbole ; la liste le dit en toutes lettres.
+  protected readonly visibilityOptions: DropdownOption[] = [
+    { value: '', label: 'Aucune', short: '' },
+    ...VISIBILITIES.map(({ visibility, symbol }) => ({
+      value: visibility,
+      label: `${symbol} ${VISIBILITY_LABELS[visibility]}`,
+      short: symbol,
+    })),
+  ];
   protected readonly isEnumeration = computed(() => this.selection().kind === 'enumeration');
   // Les deux compartiments de la classe ; les attributs d'une énumération sont ses valeurs.
   protected readonly groups = computed(() => {
@@ -92,9 +109,8 @@ export class ClassPanel {
     this.patch(member.id, (current) => ({ ...current, type }));
   }
 
-  protected setVisibility(member: ClassMember, event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    const visibility = this.visibilities.find((entry) => entry.visibility === value)?.visibility;
+  protected setVisibility(member: ClassMember, value: string): void {
+    const visibility = VISIBILITIES.find((entry) => entry.visibility === value)?.visibility;
     this.patch(member.id, (current) => ({ ...current, visibility }));
   }
 
@@ -155,11 +171,5 @@ export class ClassPanel {
 
   protected removeParameter(member: ClassMember, index: number): void {
     this.setParameters(member, (parameters) => parameters.filter((_, rank) => rank !== index));
-  }
-
-  protected visibilityLabel(visibility: Visibility): string {
-    return { public: 'public', private: 'privé', protected: 'protégé', package: 'paquetage' }[
-      visibility
-    ];
   }
 }
