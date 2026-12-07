@@ -35,4 +35,29 @@ describe('diagramText', () => {
 
     expect(diagramText(diagram)).toBe('Client\nBase de données\nlit');
   });
+
+  it('donne aussi le nom des membres d’une classe', () => {
+    const diagram: Diagram = {
+      version: 1,
+      mode: 'class',
+      nodes: [
+        {
+          id: 'c',
+          shape: 'class',
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          text: 'Commande',
+          members: [
+            { id: 'm1', kind: 'attribute', name: 'date', type: 'Date' },
+            { id: 'm2', kind: 'operation', name: 'valider' },
+          ],
+        },
+      ],
+      edges: [],
+    };
+
+    expect(diagramText(diagram)).toBe('Commande\ndate\nvalider');
+  });
 });

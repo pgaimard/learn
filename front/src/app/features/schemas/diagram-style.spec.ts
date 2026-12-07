@@ -174,3 +174,62 @@ describe('style d’un schéma Merise', () => {
     expect(linkLabel({}, 'étiquette')).toBe('étiquette');
   });
 });
+
+describe('style d’un lien de classes', () => {
+  it('dessine chaque nature : losange au départ du tout, triangle ou flèche à l’arrivée', () => {
+    expect(edgeStyle(edge({ relation: 'aggregation' }), 'none')).toMatchObject({
+      startArrow: 'diamond',
+      startFill: false,
+      endArrow: 'none',
+      dashed: false,
+    });
+    expect(edgeStyle(edge({ relation: 'composition' }), 'none')).toMatchObject({
+      startArrow: 'diamond',
+      startFill: true,
+    });
+    expect(edgeStyle(edge({ relation: 'realization' }), 'none')).toMatchObject({
+      endArrow: 'block',
+      endFill: false,
+      dashed: true,
+    });
+    expect(edgeStyle(edge({ relation: 'dependency' }), 'none')).toMatchObject({
+      endArrow: 'open',
+      dashed: true,
+    });
+  });
+
+  it('marque la navigabilité d’une flèche ouverte, sans retirer le losange', () => {
+    expect(edgeStyle(edge({ navigability: 'both' }), 'none')).toMatchObject({
+      startArrow: 'open',
+      endArrow: 'open',
+    });
+    expect(edgeStyle(edge({ navigability: 'backward' }), 'none')).toMatchObject({
+      startArrow: 'open',
+      endArrow: 'none',
+    });
+    expect(
+      edgeStyle(edge({ relation: 'composition', navigability: 'forward' }), 'none'),
+    ).toMatchObject({ startArrow: 'diamond', endArrow: 'open' });
+  });
+
+  it('garde les bouts d’une association à travers le style, sans enregistrer ses pointes', () => {
+    const fields = {
+      sourceMultiplicity: '1',
+      targetMultiplicity: '0..*',
+      sourceRole: 'acheteur',
+      targetRole: 'commandes',
+      navigability: 'forward' as const,
+    };
+
+    expect(edgeFields(edgeStyle(edge(fields), 'none'), 'none')).toEqual(fields);
+    expect(
+      edgeFields(edgeStyle(edge({ ...fields, relation: 'aggregation' }), 'none'), 'none'),
+    ).toEqual({ ...fields, relation: 'aggregation' });
+  });
+
+  it('ne garde pas de bouts d’association sur un héritage', () => {
+    const style = edgeStyle(edge({ relation: 'generalization', targetRole: 'x' }), 'none');
+
+    expect(edgeFields(style, 'none')).toEqual({ relation: 'generalization' });
+  });
+});

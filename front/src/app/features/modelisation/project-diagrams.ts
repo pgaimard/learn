@@ -32,7 +32,7 @@ const STATUS: Record<SaveState, string> = {
 };
 
 // Diagrammes UML proposés, dans l'ordre où la rubrique les range.
-const UML_MODES: DiagramMode[] = ['use-case'];
+const UML_MODES: DiagramMode[] = ['use-case', 'class'];
 
 // Ce qui change entre les deux rubriques qui montrent des schémas d'un projet.
 const KINDS = {
@@ -67,6 +67,12 @@ export class ProjectDiagrams {
   readonly kind = input<keyof typeof KINDS>('schemas');
 
   protected readonly texts = computed(() => KINDS[this.kind()]);
+  // Ce qui se crée dans la rubrique : un schéma libre, ou un diagramme UML de chaque type.
+  protected readonly creations = computed(() =>
+    this.kind() === 'uml'
+      ? UML_MODES.map((mode) => ({ mode, label: DIAGRAM_MODES[mode].label }))
+      : [{ mode: undefined, label: this.texts().add }],
+  );
 
   private readonly diagramService = inject(ProjectDiagramService);
   private readonly dialog = inject(DialogService);
@@ -97,18 +103,18 @@ export class ProjectDiagrams {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
-  // Un schéma se crée par son nom, puis s'ouvre aussitôt dans l'éditeur.
-  protected async add(): Promise<void> {
+  // Un schéma se crée par son nom, puis s'ouvre aussitôt dans l'éditeur. Un diagramme UML
+  // se crée avec son type.
+  protected async add(mode?: DiagramMode): Promise<void> {
+    const type = mode === undefined ? '' : ` : ${DIAGRAM_MODES[mode].label.toLowerCase()}`;
     const name = await this.dialog.prompt({
-      title: this.texts().add,
+      title: this.texts().add + type,
       label: 'Nom',
       initialValue: '',
     });
     if (!name?.trim()) {
       return;
     }
-    // Un seul type de diagramme UML existe pour l'instant : il n'y a pas à le choisir.
-    const mode = this.kind() === 'uml' ? UML_MODES[0] : undefined;
     this.diagramService.create(this.projectId(), name.trim(), mode).subscribe({
       next: (created) => {
         this.all.update((diagrams) => [...diagrams, created]);

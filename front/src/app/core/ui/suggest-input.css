@@ -1,0 +1,4 @@
+/* La liste est plus basse que celle d'une liste déroulante : elle s'ouvre dans un panneau. */
+.options {
+  max-height: 11rem;
+}

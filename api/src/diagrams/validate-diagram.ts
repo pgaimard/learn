@@ -2,29 +2,41 @@ import {
   ARROW_KINDS,
   ATTRIBUTE_SHAPES,
   CARDINALITIES,
+  CLASS_KINDS,
+  CLASS_RELATIONS,
   Diagram,
   DiagramDraft,
   DIAGRAM_COLORS,
   DIAGRAM_MODES,
   DIAGRAM_VERSION,
   DiagramMode,
+  EDGE_RELATIONS,
   EDGE_ROUTINGS,
   MAX_COORDINATE,
   MAX_DIAGRAM_EDGES,
   MAX_ATTRIBUTE_NAME,
   MAX_DIAGRAM_NODES,
   MAX_EDGE_LABEL,
+  MAX_EDGE_MULTIPLICITY,
   MAX_EDGE_POINTS,
   MAX_EDGE_ROLE,
+  MAX_MEMBER_NAME,
+  MAX_MEMBER_PARAMETERS,
+  MAX_MEMBER_TYPE,
   MAX_NODE_ATTRIBUTES,
+  MAX_NODE_MEMBERS,
   MAX_NODE_SIZE,
   MAX_NODE_TEXT,
+  MEMBER_KINDS,
   MODE_SHAPES,
+  NAVIGABILITIES,
   NODE_SHAPES,
   PARENT_SHAPES,
   STROKE_WIDTHS,
   TEXT_SIZES,
   USE_CASE_RELATIONS,
+  VISIBILITIES,
+  WHOLE_RELATIONS,
 } from './diagram.js';
 
 // Liste blanche d'un schéma. Tout ce qui n'y figure pas est refusé : le schéma reçu est
@@ -82,6 +94,18 @@ const isPoints: Check = (value) =>
   value.length <= MAX_EDGE_POINTS &&
   value.every(isPoint);
 
+// Paramètre d'une opération : un nom, et peut-être un type.
+const isParameter: Check = (value) =>
+  isRecord(value) &&
+  Object.keys(value).every((key) => key === 'name' || key === 'type') &&
+  isTextUpTo(MAX_MEMBER_NAME)(value['name']) &&
+  (value['type'] === undefined || isTextUpTo(MAX_MEMBER_TYPE)(value['type']));
+
+const isParameters: Check = (value) =>
+  Array.isArray(value) &&
+  value.length <= MAX_MEMBER_PARAMETERS &&
+  value.every(isParameter);
+
 const STYLE_FIELDS: Record<string, Field> = {
   color: { check: isOneOf(DIAGRAM_COLORS) },
   strokeWidth: { check: isOneOf(STROKE_WIDTHS) },
@@ -101,7 +125,20 @@ const NODE_FIELDS: Record<string, Field> = {
     check: (value) =>
       Array.isArray(value) && value.length <= MAX_NODE_ATTRIBUTES,
   },
+  classKind: { check: isOneOf(CLASS_KINDS) },
+  members: {
+    check: (value) => Array.isArray(value) && value.length <= MAX_NODE_MEMBERS,
+  },
   ...STYLE_FIELDS,
+};
+
+const MEMBER_FIELDS: Record<string, Field> = {
+  id: { check: isId, required: true },
+  kind: { check: isOneOf(MEMBER_KINDS), required: true },
+  name: { check: isTextUpTo(MAX_MEMBER_NAME), required: true },
+  visibility: { check: isOneOf(VISIBILITIES) },
+  type: { check: isTextUpTo(MAX_MEMBER_TYPE) },
+  parameters: { check: isParameters },
 };
 
 const ATTRIBUTE_FIELDS: Record<string, Field> = {
@@ -112,6 +149,21 @@ const ATTRIBUTE_FIELDS: Record<string, Field> = {
 
 // Propriétés d'un lien réservées au mode Merise.
 const MERISE_EDGE_KEYS = ['cardinality', 'role', 'relative'];
+
+// Bouts d'une association d'un diagramme de classes.
+const ASSOCIATION_END_KEYS = [
+  'sourceMultiplicity',
+  'targetMultiplicity',
+  'sourceRole',
+  'targetRole',
+  'navigability',
+];
+
+// Natures de lien de chaque mode qui en a.
+const MODE_RELATIONS: Partial<Record<DiagramMode, readonly string[]>> = {
+  'use-case': USE_CASE_RELATIONS,
+  class: CLASS_RELATIONS,
+};
 
 const EDGE_FIELDS: Record<string, Field> = {
   id: { check: isId, required: true },
@@ -126,7 +178,12 @@ const EDGE_FIELDS: Record<string, Field> = {
   cardinality: { check: isOneOf(CARDINALITIES) },
   role: { check: isTextUpTo(MAX_EDGE_ROLE) },
   relative: { check: isBoolean },
-  relation: { check: isOneOf(USE_CASE_RELATIONS) },
+  relation: { check: isOneOf(EDGE_RELATIONS) },
+  sourceMultiplicity: { check: isTextUpTo(MAX_EDGE_MULTIPLICITY) },
+  targetMultiplicity: { check: isTextUpTo(MAX_EDGE_MULTIPLICITY) },
+  sourceRole: { check: isTextUpTo(MAX_EDGE_ROLE) },
+  targetRole: { check: isTextUpTo(MAX_EDGE_ROLE) },
+  navigability: { check: isOneOf(NAVIGABILITIES) },
   ...STYLE_FIELDS,
 };
 
@@ -157,6 +214,10 @@ const EDGE_KIND: Kind = { the: 'le lien', one: 'Un élément « edges »' };
 const ATTRIBUTE_KIND: Kind = {
   the: 'l’attribut',
   one: 'Un élément « attributes »',
+};
+const MEMBER_KIND: Kind = {
+  the: 'le membre',
+  one: 'Un élément « members »',
 };
 
 class DiagramValidator {
@@ -192,6 +253,7 @@ class DiagramValidator {
       this.checkPlacement(id, node);
       this.checkShape(id, node);
       this.checkAttributes(id, node);
+      this.checkMembers(id, node);
     }
     for (const [id, node] of this.nodes) {
       this.checkParent(id, node);
@@ -318,6 +380,31 @@ class DiagramValidator {
     }
   }
 
+  // Seule une classe a une nature et des membres ; seule une opération a des paramètres.
+  private checkMembers(id: string, node: Element): void {
+    const members = node['members'] as unknown[] | undefined;
+    if (members === undefined && node['classKind'] === undefined) {
+      return;
+    }
+    if (node['shape'] !== 'class') {
+      this.errors.add(
+        `La forme « ${id} » ne peut porter ni nature de classe ni membres : ce n’est pas une classe.`,
+      );
+      return;
+    }
+    for (const value of members ?? []) {
+      const member = this.checkElement(value, MEMBER_FIELDS, MEMBER_KIND);
+      if (
+        member?.['parameters'] !== undefined &&
+        member['kind'] !== 'operation'
+      ) {
+        this.errors.add(
+          `Le membre « ${String(member['id'])} » ne peut pas avoir de paramètres : ce n’est pas une opération.`,
+        );
+      }
+    }
+  }
+
   // Une forme est placée ou ne l'est pas : une abscisse sans ordonnée ne dit rien.
   private checkPlacement(id: string, node: Element): void {
     if ((node['x'] === undefined) !== (node['y'] === undefined)) {
@@ -341,9 +428,49 @@ class DiagramValidator {
       }
     }
     this.checkMeriseEdge(edge);
-    if (edge['relation'] !== undefined && this.mode !== 'use-case') {
+    this.checkRelation(edge);
+    this.checkAssociationEnds(edge);
+  }
+
+  // La nature d'un lien est l'une de celles du mode du schéma.
+  private checkRelation(edge: Element): void {
+    // Une chaîne : la liste blanche des propriétés l'a déjà vérifié.
+    const relation = edge['relation'] as string | undefined;
+    if (relation === undefined) {
+      return;
+    }
+    const allowed = MODE_RELATIONS[this.mode];
+    if (allowed === undefined) {
       this.errors.add(
-        `Le lien « ${String(edge['id'])} » est une inclusion, une extension ou une généralisation : cela n’existe que dans un diagramme de cas d’utilisation.`,
+        `Le lien « ${String(edge['id'])} » a une nature (« relation ») : cela n’existe que dans un diagramme de cas d’utilisation ou de classes.`,
+      );
+    } else if (!allowed.includes(relation)) {
+      this.errors.add(
+        `Le lien « ${String(edge['id'])} » est de nature « ${relation} », qui n’existe pas dans un schéma de mode « ${this.mode} » : ${allowed.join(', ')}.`,
+      );
+    }
+  }
+
+  // Multiplicité, rôle et navigabilité : seulement dans un diagramme de classes, sur une
+  // association, une agrégation ou une composition. Le losange d'une agrégation ou d'une
+  // composition occupe le départ : elle ne se parcourt que vers l'arrivée.
+  private checkAssociationEnds(edge: Element): void {
+    if (ASSOCIATION_END_KEYS.every((key) => edge[key] === undefined)) {
+      return;
+    }
+    const id = String(edge['id']);
+    const relation = edge['relation'];
+    const whole = WHOLE_RELATIONS.includes(String(relation));
+    if (this.mode !== 'class' || (relation !== undefined && !whole)) {
+      this.errors.add(
+        `Le lien « ${id} » porte une multiplicité, un rôle ou une navigabilité : ce doit être une association, une agrégation ou une composition d’un diagramme de classes.`,
+      );
+    } else if (
+      whole &&
+      ['backward', 'both'].includes(String(edge['navigability']))
+    ) {
+      this.errors.add(
+        `Le lien « ${id} » est une agrégation ou une composition : sa navigabilité ne peut être que « forward », vers l’arrivée.`,
       );
     }
   }

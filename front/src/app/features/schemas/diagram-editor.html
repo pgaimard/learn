@@ -173,6 +173,22 @@
     @if (!locked() && useCase(); as selected) {
       <app-use-case-panel [selection]="selected" (relationChanged)="changeRelation($event)" />
     }
+    @if (!locked() && classShape(); as selected) {
+      <app-class-panel
+        [selection]="selected"
+        [types]="classTypes()"
+        (kindChanged)="changeClassKind($event)"
+        (membersChanged)="changeMembers($event)"
+        (memberAdded)="addMember($event)"
+      />
+    }
+    @if (!locked() && classLink(); as selected) {
+      <app-class-link-panel
+        [selection]="selected"
+        (relationChanged)="changeClassRelation($event)"
+        (linkChanged)="changeClassLink($event)"
+      />
+    }
     @if (menu(); as target) {
       <app-diagram-menu
         [selection]="target.selection"

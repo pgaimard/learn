@@ -10,11 +10,11 @@ import { validateDiagramDraft } from './validate-diagram.js';
 // Retouches d'un schéma par l'IA, sans le réécrire en entier : ajouter, changer ou retirer
 // une forme ou un lien. Tout le lot s'applique, ou rien.
 
-type NodeChanges = Partial<Omit<DiagramNodeDraft, 'id' | 'parent'>> & {
-  // null détache la forme de son conteneur ou de son groupe.
-  parent?: string | null;
-};
-type EdgeChanges = Partial<Omit<DiagramEdge, 'id'>>;
+// null retire une propriété facultative : il détache une forme de son conteneur, rend
+// une classe abstraite concrète, ou fait d'une composition une simple association.
+type Changes<T> = { [K in keyof Omit<T, 'id'>]?: T[K] | null };
+type NodeChanges = Changes<DiagramNodeDraft>;
+type EdgeChanges = Changes<DiagramEdge>;
 
 export type DiagramOperation =
   | { op: 'add_node'; node: Omit<DiagramNodeDraft, 'id'> & { id?: string } }
@@ -48,17 +48,11 @@ function indexOf(items: { id: string }[], id: string, kind: string): number {
   return index;
 }
 
-function updateNode(
-  node: DiagramNodeDraft,
-  { parent, ...changes }: NodeChanges,
-): DiagramNodeDraft {
-  const updated: DiagramNodeDraft = { ...node, ...changes };
-  if (parent === null) {
-    delete updated.parent;
-  } else if (parent !== undefined) {
-    updated.parent = parent;
-  }
-  return updated;
+function changed<T extends object>(item: T, changes: Changes<T>): T {
+  const kept = Object.entries({ ...item, ...changes }).filter(
+    ([, value]) => value !== null,
+  );
+  return Object.fromEntries(kept) as T;
 }
 
 // Une forme retirée emporte celles qu'elle porte, et les liens de toutes ces formes.
@@ -91,7 +85,7 @@ function apply(draft: DiagramDraft, operation: DiagramOperation): void {
       break;
     case 'update_node': {
       const index = indexOf(draft.nodes, operation.id, 'forme');
-      draft.nodes[index] = updateNode(draft.nodes[index], operation.changes);
+      draft.nodes[index] = changed(draft.nodes[index], operation.changes);
       break;
     }
     case 'remove_node':
@@ -105,7 +99,7 @@ function apply(draft: DiagramDraft, operation: DiagramOperation): void {
       break;
     case 'update_edge': {
       const index = indexOf(draft.edges, operation.id, 'lien');
-      draft.edges[index] = { ...draft.edges[index], ...operation.changes };
+      draft.edges[index] = changed(draft.edges[index], operation.changes);
       break;
     }
     case 'remove_edge':

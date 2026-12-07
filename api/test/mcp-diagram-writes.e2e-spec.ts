@@ -251,4 +251,87 @@ describe('Serveur MCP : schémas et diagrammes UML d’un projet', () => {
 
     expect(response.status).toBe(401);
   });
+
+  it('crée un diagramme de classes et y pose classes, membres et lien en un appel', async () => {
+    const created = reading(
+      await call('create_project_diagram', {
+        project: 1,
+        name: 'Domaine',
+        mode: 'class',
+      }),
+    );
+    const result = await call('edit_project_diagram', {
+      diagram: created.id,
+      revision: created.revision,
+      operations: [
+        {
+          op: 'add_node',
+          id: 'commande',
+          shape: 'class',
+          text: 'Commande',
+          members: [
+            {
+              id: 'date',
+              kind: 'attribute',
+              name: 'date',
+              visibility: 'private',
+              type: 'Date',
+            },
+            {
+              id: 'ajouter',
+              kind: 'operation',
+              name: 'ajouter',
+              visibility: 'public',
+              parameters: [{ name: 'article', type: 'Article' }],
+            },
+          ],
+        },
+        {
+          op: 'add_node',
+          id: 'etat',
+          shape: 'class',
+          text: 'Etat',
+          classKind: 'enumeration',
+          members: [{ id: 'ouverte', kind: 'attribute', name: 'OUVERTE' }],
+        },
+        {
+          op: 'add_edge',
+          id: 'e1',
+          source: 'commande',
+          target: 'etat',
+          sourceMultiplicity: '0..*',
+          targetMultiplicity: '1',
+          targetRole: 'etat',
+          navigability: 'forward',
+        },
+      ],
+    });
+    const misplaced = await call('edit_project_diagram', {
+      diagram: created.id,
+      revision: created.revision + 1,
+      operations: [{ op: 'update_edge', id: 'e1', relation: 'include' }],
+    });
+
+    expect(created).toMatchObject({ mode: 'class', nodes: [], edges: [] });
+    expect(result.isError).toBeFalsy();
+    const diagram = reading(result);
+    expect(diagram.revision).toBe(created.revision + 1);
+    expect(diagram.nodes).toMatchObject([
+      { id: 'commande', shape: 'class', height: 100 },
+      { id: 'etat', classKind: 'enumeration', height: 80 },
+    ]);
+    expect(diagram.nodes[0].members).toHaveLength(2);
+    expect(diagram.edges).toEqual([
+      {
+        id: 'e1',
+        source: 'commande',
+        target: 'etat',
+        sourceMultiplicity: '0..*',
+        targetMultiplicity: '1',
+        targetRole: 'etat',
+        navigability: 'forward',
+      },
+    ]);
+    expect(misplaced.isError).toBe(true);
+  });
 });

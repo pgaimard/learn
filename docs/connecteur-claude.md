@@ -63,7 +63,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `update_project` | Renomme ou décrit un projet. |
 | `create_project_document` | Crée un document dans un projet, avec son texte en Markdown s'il est donné. |
 | `set_project_document` | Change le titre d'un document de projet, ou remplace tout son texte, sur la révision lue. |
-| `create_project_diagram` | Crée un schéma vide dans un projet : schéma libre ou diagramme de cas d'utilisation. |
+| `create_project_diagram` | Crée un schéma vide dans un projet : schéma libre, diagramme de cas d'utilisation ou diagramme de classes. |
 | `edit_project_diagram` | Retouche un schéma d'un projet par opérations (formes et liens), toutes ou aucune, sur la révision lue. |
 | `edit_project_model` | Retouche le dictionnaire et le MCD d'un projet par opérations, toutes ou aucune, sur la révision lue. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
@@ -90,7 +90,10 @@ modèle (icône « Versions précédentes » du dictionnaire et du MCD).
 
 Un schéma d'un projet, diagramme UML compris, se retouche lui aussi sur la révision lue, par
 les opérations de `edit_diagram` (ajouter, changer ou retirer une forme ou un lien). Une forme
-ajoutée sans place est posée sous le dessin, sans déplacer les autres. L'état d'avant se
+ajoutée sans place est posée sous le dessin, sans déplacer les autres. Dans un diagramme de
+classes, l'IA donne à une classe sa nature et ses membres (attributs et opérations), et à un
+lien sa nature, ses multiplicités, ses rôles et son sens de parcours ; une classe prend
+d'elle-même la hauteur de ses membres. L'état d'avant se
 retrouve dans les versions du schéma (icône « Versions précédentes » de sa carte, sur la page
 du projet), d'où il se restaure. L'IA ne peut ni renommer ni supprimer un schéma.
 

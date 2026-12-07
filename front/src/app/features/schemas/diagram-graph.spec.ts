@@ -1,9 +1,10 @@
 import { Cell } from '@maxgraph/core';
+import classExample from '../../../../../contracts/diagram-class.example.json';
 import meriseExample from '../../../../../contracts/diagram-merise.example.json';
 import useCaseExample from '../../../../../contracts/diagram-use-case.example.json';
 import example from '../../../../../contracts/diagram.example.json';
 import { Diagram } from './diagram';
-import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { createGraph, drawDiagram, endLabelPlace, readDiagram } from './diagram-graph';
 import { renderDiagram } from './diagram-renderer';
 
 function roundTrip(diagram: Diagram): Diagram {
@@ -102,6 +103,23 @@ describe('readDiagram', () => {
     const diagram = useCaseExample as Diagram;
 
     expect(roundTrip(diagram)).toEqual(diagram);
+  });
+
+  it('relit à l’identique le diagramme de classes d’exemple partagé avec l’API', () => {
+    const diagram = classExample as Diagram;
+
+    expect(roundTrip(diagram)).toEqual(diagram);
+  });
+
+  it('donne de nouveaux identifiants aux membres d’une classe copiée', () => {
+    const diagram = classExample as Diagram;
+    const [first] = diagram.nodes;
+    const copied = { ...diagram, nodes: [first, { ...first, id: 'copie' }], edges: [] };
+
+    const [original, copy] = roundTrip(copied).nodes;
+
+    expect(original.members?.map((member) => member.id)).toEqual(['payable-payer']);
+    expect(copy.members?.map((member) => member.id)).toEqual(['member-1']);
   });
 
   it('garde une pointe demandée sur un lien Merise, qui n’en a pas par défaut', () => {
@@ -252,5 +270,23 @@ describe('renderDiagram en mode Merise', () => {
     );
 
     expect(written).toEqual(expect.arrayContaining(['est rattachée', 'administrativement à']));
+  });
+});
+
+describe('endLabelPlace', () => {
+  it('écrit au-dessus et au-dessous d’un trait horizontal, au-delà de la forme', () => {
+    const end = { x: 100, y: 50 };
+
+    expect(endLabelPlace(end, { x: 300, y: 50 }, 20, 1)).toEqual({ x: 128, y: 39 });
+    expect(endLabelPlace(end, { x: 300, y: 50 }, 20, -1)).toEqual({ x: 128, y: 61 });
+    // Vers la gauche, le texte reste au-dessus pour le même côté.
+    expect(endLabelPlace(end, { x: 0, y: 50 }, 20, 1)).toEqual({ x: 72, y: 39 });
+  });
+
+  it('écrit à droite et à gauche d’un trait vertical, sans le toucher', () => {
+    const end = { x: 100, y: 50 };
+
+    expect(endLabelPlace(end, { x: 100, y: 200 }, 20, 1)).toEqual({ x: 121, y: 68 });
+    expect(endLabelPlace(end, { x: 100, y: 200 }, 20, -1)).toEqual({ x: 79, y: 68 });
   });
 });

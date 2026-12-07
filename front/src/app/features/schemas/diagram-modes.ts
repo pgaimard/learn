@@ -115,8 +115,16 @@ const USE_CASE_PALETTE: PaletteShape[] = [
   ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
 ];
 
+// Un diagramme de classes : des classes, dont la nature (abstraite, interface, énumération)
+// se règle dans le panneau, et de quoi annoter.
+const CLASS_PALETTE: PaletteShape[] = [
+  { shape: 'class', label: 'Classe', icon: 'shape-entity', width: 160, height: 60, text: 'Classe' },
+  ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
+];
+
 export const DIAGRAM_MODES: Record<Diagram['mode'], DiagramModeDefinition> = {
   free: { label: 'Schéma', choice: 'Schéma libre', palette: FREE_PALETTE },
   merise: { label: 'MCD', choice: 'MCD (Merise)', palette: MERISE_PALETTE },
   'use-case': { label: 'Cas d’utilisation', palette: USE_CASE_PALETTE },
+  class: { label: 'Classes', palette: CLASS_PALETTE },
 };

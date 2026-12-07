@@ -1,0 +1,67 @@
+@let target = selection();
+
+<h3>Lien</h3>
+<p class="meta">De « {{ target.source }} » vers « {{ target.target }} »</p>
+<div class="choices relations" role="group" aria-label="Nature du lien">
+  @for (link of links; track link.label) {
+    <button
+      type="button"
+      class="button"
+      [title]="link.hint"
+      [attr.aria-pressed]="target.relation === link.relation"
+      (click)="relationChanged.emit(link.relation)"
+    >
+      {{ link.label }}
+    </button>
+  }
+</div>
+@for (link of links; track link.label) {
+  @if (target.relation === link.relation) {
+    <p class="meta">{{ link.hint }}</p>
+  }
+}
+
+@if (target.hasEnds) {
+  @for (end of ends(); track end.multiplicity.key) {
+    <section>
+      <h4>{{ end.title }}</h4>
+      <div class="row">
+        <app-suggest-input
+          class="multiplicity"
+          [maxLength]="20"
+          placeholder="multiplicité"
+          [label]="'Multiplicité ' + end.of"
+          [value]="end.multiplicity.value"
+          (change)="setText(end.multiplicity.key, $event)"
+          monospace
+          [suggestions]="multiplicities"
+        />
+        <input
+          class="input"
+          type="text"
+          maxlength="100"
+          placeholder="rôle"
+          [attr.aria-label]="'Rôle ' + end.of"
+          [value]="end.role.value"
+          (change)="setText(end.role.key, $event)"
+        />
+      </div>
+    </section>
+  }
+  <section>
+    <h4>Navigabilité</h4>
+    <div class="choices" role="group" aria-label="Navigabilité">
+      @for (entry of ways(); track entry.way) {
+        <button
+          type="button"
+          class="button"
+          [attr.aria-pressed]="target.navigability === entry.way"
+          (click)="linkChanged.emit({ navigability: entry.way })"
+        >
+          {{ entry.label }}
+        </button>
+      }
+    </div>
+    <p class="meta">Une flèche ouverte marque le sens dans lequel le lien se parcourt.</p>
+  </section>
+}

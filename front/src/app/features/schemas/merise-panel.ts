@@ -3,11 +3,13 @@ import {
   Component,
   ElementRef,
   inject,
+  computed,
   input,
   output,
   signal,
 } from '@angular/core';
 import { Icon } from '../../core/ui/icon';
+import { SuggestInput } from '../../core/ui/suggest-input';
 import { Cardinality, DiagramAttribute } from './diagram';
 import { CONSTRAINT_SIGLES, LinkChange, MeriseSelection } from './merise-editing';
 
@@ -18,7 +20,7 @@ const CARDINALITIES: Cardinality[] = ['0,1', '1,1', '0,n', '1,n'];
 // sélectionnée. Il montre et émet ; l'éditeur applique.
 @Component({
   selector: 'app-merise-panel',
-  imports: [Icon],
+  imports: [Icon, SuggestInput],
   templateUrl: './merise-panel.html',
   styleUrl: './merise-panel.css',
   host: { role: 'region', 'aria-label': 'Propriétés' },
@@ -29,6 +31,9 @@ export class MerisePanel {
   // Données existantes qu'un attribut peut reprendre : taper leur nom les désigne, au lieu
   // d'en créer une nouvelle.
   readonly suggestions = input<Pick<DiagramAttribute, 'id' | 'name'>[]>([]);
+  protected readonly suggestionNames = computed(() =>
+    this.suggestions().map((suggestion) => suggestion.name),
+  );
 
   // Noms d'attribut déjà pris ailleurs, avec l'élément qui les porte : dans un modèle, une
   // donnée n'a qu'un porteur. Vide pour un simple dessin.
@@ -54,7 +59,7 @@ export class MerisePanel {
 
   // Place le curseur dans le nom du dernier attribut, celui qui vient d'être ajouté.
   focusLastAttribute(): void {
-    const names = this.host.querySelectorAll<HTMLInputElement>('.attribute-name');
+    const names = this.host.querySelectorAll<HTMLInputElement>('.attribute-name input');
     names.item(names.length - 1)?.focus();
   }
 

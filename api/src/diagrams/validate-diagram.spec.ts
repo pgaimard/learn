@@ -28,6 +28,7 @@ describe('validateDiagram', () => {
     'diagram.example.json',
     'diagram-merise.example.json',
     'diagram-use-case.example.json',
+    'diagram-class.example.json',
   ])('accepte le schéma d’exemple partagé avec le front : %s', (name) => {
     const example: unknown = JSON.parse(
       readFileSync(
@@ -230,7 +231,7 @@ describe('validateDiagram en mode Merise', () => {
     ];
 
     expect(validateDiagram(diagram(nodes, [typed]))).toEqual([
-      'Le lien « e » est une inclusion, une extension ou une généralisation : cela n’existe que dans un diagramme de cas d’utilisation.',
+      'Le lien « e » a une nature (« relation ») : cela n’existe que dans un diagramme de cas d’utilisation ou de classes.',
     ]);
     expect(
       validateDiagram({ ...diagram(cases, [typed]), mode: 'use-case' }),
@@ -252,6 +253,163 @@ describe('validateDiagram en mode Merise', () => {
     expect(validateDiagram(diagram([node('s', { shape: 'actor' })]))).toEqual([
       'La forme « s » est de type « actor », qui n’existe pas dans un schéma de mode « free ».',
     ]);
+  });
+
+  function classes(nodes: unknown[], edges: unknown[] = []): Element {
+    return { version: 1, mode: 'class', nodes, edges };
+  }
+
+  const PAIR = [node('a', { shape: 'class' }), node('b', { shape: 'class' })];
+
+  it.each([
+    'aggregation',
+    'composition',
+    'generalization',
+    'realization',
+    'dependency',
+  ])('accepte un lien de classes de nature %s', (relation) => {
+    const typed = { ...edge('e', 'a', 'b'), relation };
+
+    expect(validateDiagram(classes(PAIR, [typed]))).toEqual([]);
+  });
+
+  it('réserve chaque nature de lien à son mode', () => {
+    const included = { ...edge('e', 'a', 'b'), relation: 'include' };
+    const composed = { ...edge('e', 'a', 'b'), relation: 'composition' };
+    const cases = [
+      node('a', { shape: 'use-case' }),
+      node('b', { shape: 'use-case' }),
+    ];
+
+    expect(validateDiagram(classes(PAIR, [included]))).toEqual([
+      'Le lien « e » est de nature « include », qui n’existe pas dans un schéma de mode « class » : aggregation, composition, generalization, realization, dependency.',
+    ]);
+    expect(
+      validateDiagram({ ...diagram(cases, [composed]), mode: 'use-case' }),
+    ).toEqual([
+      'Le lien « e » est de nature « composition », qui n’existe pas dans un schéma de mode « use-case » : include, extend, generalization.',
+    ]);
+  });
+
+  it('accepte multiplicités, rôles et navigabilité sur une association ou une composition', () => {
+    const ends = {
+      sourceMultiplicity: '1',
+      targetMultiplicity: '0..*',
+      sourceRole: 'commande',
+      targetRole: 'lignes',
+    };
+    const association = {
+      ...edge('e', 'a', 'b'),
+      ...ends,
+      navigability: 'both',
+    };
+    const composition = {
+      ...edge('f', 'a', 'b'),
+      ...ends,
+      relation: 'composition',
+      navigability: 'forward',
+    };
+
+    expect(validateDiagram(classes(PAIR, [association, composition]))).toEqual(
+      [],
+    );
+  });
+
+  it('refuse les bouts d’association ailleurs, et une composition parcourue vers son tout', () => {
+    const refusal =
+      'Le lien « e » porte une multiplicité, un rôle ou une navigabilité : ce doit être une association, une agrégation ou une composition d’un diagramme de classes.';
+    const inherited = {
+      ...edge('e', 'a', 'b'),
+      relation: 'generalization',
+      targetMultiplicity: '1',
+    };
+    const free = { ...edge('e', 'a', 'b'), navigability: 'forward' };
+    const backward = {
+      ...edge('e', 'a', 'b'),
+      relation: 'aggregation',
+      navigability: 'both',
+    };
+
+    expect(validateDiagram(classes(PAIR, [inherited]))).toEqual([refusal]);
+    expect(validateDiagram(diagram([node('a'), node('b')], [free]))).toEqual([
+      refusal,
+    ]);
+    expect(validateDiagram(classes(PAIR, [backward]))).toEqual([
+      'Le lien « e » est une agrégation ou une composition : sa navigabilité ne peut être que « forward », vers l’arrivée.',
+    ]);
+  });
+
+  it('accepte les membres d’une classe, avec leur signature', () => {
+    const members = [
+      { id: 'm1', kind: 'attribute', name: 'nom', visibility: 'private' },
+      {
+        id: 'm2',
+        kind: 'operation',
+        name: 'payer',
+        type: 'boolean',
+        parameters: [{ name: 'montant', type: 'float' }, { name: 'date' }],
+      },
+    ];
+    const account = node('c', {
+      shape: 'class',
+      classKind: 'abstract',
+      members,
+    });
+
+    expect(validateDiagram(classes([account]))).toEqual([]);
+  });
+
+  it('réserve la nature de classe et les membres à une classe', () => {
+    const note = node('n', { shape: 'note', classKind: 'interface' });
+
+    expect(validateDiagram(classes([note]))).toEqual([
+      'La forme « n » ne peut porter ni nature de classe ni membres : ce n’est pas une classe.',
+    ]);
+    expect(validateDiagram(diagram([node('c', { shape: 'class' })]))).toEqual([
+      'La forme « c » est de type « class », qui n’existe pas dans un schéma de mode « free ».',
+    ]);
+  });
+
+  it.each([
+    [{ id: 'm', kind: 'method', name: 'a' }, 'kind'],
+    [{ id: 'm', kind: 'attribute', name: 'a', visibility: '+' }, 'visibility'],
+    [
+      { id: 'm', kind: 'operation', name: 'a', parameters: [{ type: 'int' }] },
+      'parameters',
+    ],
+    [
+      {
+        id: 'm',
+        kind: 'operation',
+        name: 'a',
+        parameters: [{ name: 'x', value: 1 }],
+      },
+      'parameters',
+    ],
+  ])('refuse un membre mal formé : %j', (member, property) => {
+    const account = node('c', { shape: 'class', members: [member] });
+
+    expect(validateDiagram(classes([account]))).toEqual([
+      `Valeur non autorisée pour « ${property} » sur le membre « m ».`,
+    ]);
+  });
+
+  it('refuse des paramètres sur un attribut et un identifiant de membre en double', () => {
+    const typed = { id: 'm', kind: 'attribute', name: 'a', parameters: [] };
+    const twice = { id: 'c', kind: 'attribute', name: 'a' };
+
+    expect(
+      validateDiagram(
+        classes([node('c', { shape: 'class', members: [typed] })]),
+      ),
+    ).toEqual([
+      'Le membre « m » ne peut pas avoir de paramètres : ce n’est pas une opération.',
+    ]);
+    expect(
+      validateDiagram(
+        classes([node('c', { shape: 'class', members: [twice] })]),
+      ),
+    ).toEqual(['Identifiant en double dans le schéma : « c ».']);
   });
 
   function merise(nodes: unknown[], edges: unknown[] = []): Element {

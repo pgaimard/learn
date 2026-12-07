@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "mode": "class",
+  "nodes": [
+    { "id": "payable", "shape": "class", "x": 40, "y": 40, "width": 200, "height": 100, "text": "Payable", "classKind": "interface", "members": [
+      { "id": "payable-payer", "kind": "operation", "name": "payer", "visibility": "public", "type": "boolean", "parameters": [{ "name": "montant", "type": "float" }] }
+    ] },
+    { "id": "document", "shape": "class", "x": 300, "y": 40, "width": 220, "height": 100, "text": "Document", "classKind": "abstract", "members": [
+      { "id": "document-numero", "kind": "attribute", "name": "numero", "visibility": "protected", "type": "String" },
+      { "id": "document-total", "kind": "operation", "name": "total", "visibility": "public", "type": "float" }
+    ] },
+    { "id": "commande", "shape": "class", "x": 300, "y": 220, "width": 260, "height": 140, "text": "Commande", "members": [
+      { "id": "commande-date", "kind": "attribute", "name": "date", "visibility": "private", "type": "Date" },
+      { "id": "commande-etat", "kind": "attribute", "name": "etat", "visibility": "private", "type": "Etat" },
+      { "id": "commande-ajouter", "kind": "operation", "name": "ajouter", "visibility": "public", "parameters": [{ "name": "article", "type": "Article" }, { "name": "quantite", "type": "int" }] },
+      { "id": "commande-valider", "kind": "operation", "name": "valider", "visibility": "package" }
+    ] },
+    { "id": "etat", "shape": "class", "x": 620, "y": 220, "width": 160, "height": 120, "text": "Etat", "classKind": "enumeration", "members": [
+      { "id": "etat-brouillon", "kind": "attribute", "name": "BROUILLON" },
+      { "id": "etat-validee", "kind": "attribute", "name": "VALIDEE" },
+      { "id": "etat-livree", "kind": "attribute", "name": "LIVREE" }
+    ] },
+    { "id": "ligne", "shape": "class", "x": 620, "y": 400, "width": 140, "height": 60, "text": "Ligne" },
+    { "id": "client", "shape": "class", "x": 40, "y": 400, "width": 140, "height": 60, "text": "Client" },
+    { "id": "remarque", "shape": "note", "x": 40, "y": 240, "width": 180, "height": 60, "text": "Une commande validée ne change plus" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "commande", "target": "etat", "targetMultiplicity": "1", "navigability": "forward" },
+    { "id": "e2", "source": "remarque", "target": "commande", "dashed": true },
+    { "id": "e3", "source": "commande", "target": "document", "relation": "generalization" },
+    { "id": "e4", "source": "document", "target": "payable", "relation": "realization" },
+    { "id": "e5", "source": "commande", "target": "ligne", "relation": "composition", "sourceMultiplicity": "1", "targetMultiplicity": "1..*", "targetRole": "lignes", "navigability": "forward" },
+    { "id": "e6", "source": "client", "target": "commande", "relation": "aggregation", "sourceMultiplicity": "1", "targetMultiplicity": "0..*", "sourceRole": "acheteur" },
+    { "id": "e7", "source": "ligne", "target": "payable", "relation": "dependency", "routing": "orthogonal" },
+    { "id": "e8", "source": "client", "target": "client", "label": "parraine", "sourceRole": "parrain", "targetRole": "filleul", "navigability": "both" }
+  ]
+}

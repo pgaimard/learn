@@ -133,10 +133,13 @@ describe('ProjectDiagrams', () => {
     dialog.prompt.mockResolvedValue('Boutique');
     service.create.mockReturnValue(of(USE_CASES));
 
-    click('Nouveau diagramme');
+    click('Classes');
     await settle();
 
-    expect(service.create).toHaveBeenCalledWith(4, 'Boutique', 'use-case');
+    expect(dialog.prompt).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Nouveau diagramme : classes' }),
+    );
+    expect(service.create).toHaveBeenCalledWith(4, 'Boutique', 'class');
     expect(element().querySelector('.diagram h3')?.textContent).toBe('Boutique');
   });
 

@@ -19,15 +19,55 @@ export type NodeShape =
   // Mode cas d'utilisation : acteur, cas, frontière du système (qui contient ses cas).
   | 'actor'
   | 'use-case'
-  | 'system';
+  | 'system'
+  // Diagramme de classes : classe, interface ou énumération, selon sa nature.
+  | 'class';
 
 // « free » est le schéma libre, « merise » le modèle conceptuel de données, « use-case » le
-// diagramme de cas d'utilisation d'UML.
-export type DiagramMode = 'free' | 'merise' | 'use-case';
+// diagramme de cas d'utilisation d'UML, « class » son diagramme de classes.
+export type DiagramMode = 'free' | 'merise' | 'use-case' | 'class';
+
+// Nature d'une classe ; sans elle, c'est une classe concrète.
+export type ClassKind = 'abstract' | 'interface' | 'enumeration';
+
+// Visibilité d'un membre : +, -, # et ~ dans la notation.
+export type Visibility = 'public' | 'private' | 'protected' | 'package';
+
+// Paramètre d'une opération.
+export interface ClassParameter {
+  name: string;
+  type?: string;
+}
+
+// Attribut ou opération d'une classe ; son identifiant est unique dans le schéma. Chaque
+// partie de sa signature est une donnée à part : rien n'est à relire dans un texte. Les
+// attributs d'une énumération sont ses valeurs : seul leur nom s'affiche.
+export interface ClassMember {
+  id: string;
+  kind: 'attribute' | 'operation';
+  name: string;
+  // Absente : non précisée.
+  visibility?: Visibility;
+  // Type de l'attribut, ou type de retour de l'opération.
+  type?: string;
+  // Paramètres d'une opération, dans l'ordre.
+  parameters?: ClassParameter[];
+}
 
 // Nature d'un lien d'un diagramme de cas d'utilisation ; sans elle, c'est une association
 // entre un acteur et un cas.
 export type UseCaseRelation = 'include' | 'extend' | 'generalization';
+
+// Nature d'un lien d'un diagramme de classes ; sans elle, c'est une association. Le départ
+// d'une agrégation ou d'une composition est le tout ; « generalization » est l'héritage.
+export type ClassRelation =
+  'aggregation' | 'composition' | 'generalization' | 'realization' | 'dependency';
+
+export type EdgeRelation = UseCaseRelation | ClassRelation;
+
+// Sens dans lequel une association se parcourt, marqué d'une flèche ouverte : vers
+// l'arrivée, vers le départ ou dans les deux sens.
+export type Navigability = 'forward' | 'backward' | 'both';
 
 // Cardinalité d'une entité dans une association : minimum, maximum.
 export type Cardinality = '0,1' | '1,1' | '0,n' | '1,n';
@@ -74,6 +114,10 @@ export interface DiagramNode extends DiagramStyle {
   parent?: string;
   // Mode Merise : attributs d'une entité ou d'une association, dans l'ordre d'affichage.
   attributes?: DiagramAttribute[];
+  // Diagramme de classes : nature de la classe, puis ses attributs et ses opérations,
+  // dans l'ordre d'affichage de chaque compartiment.
+  classKind?: ClassKind;
+  members?: ClassMember[];
 }
 
 export interface DiagramEdge extends DiagramStyle {
@@ -95,9 +139,17 @@ export interface DiagramEdge extends DiagramStyle {
   cardinality?: Cardinality;
   role?: string;
   relative?: boolean;
-  // Mode cas d'utilisation : inclusion, extension ou généralisation. Elle fixe le dessin
-  // du lien, quelles que soient ses pointes.
-  relation?: UseCaseRelation;
+  // Cas d'utilisation : inclusion, extension ou généralisation. Diagramme de classes :
+  // agrégation, composition, héritage, réalisation ou dépendance. Elle fixe le dessin du
+  // lien, quelles que soient ses pointes.
+  relation?: EdgeRelation;
+  // Diagramme de classes, sur une association, une agrégation ou une composition :
+  // multiplicité et rôle de chaque bout, et sens de parcours.
+  sourceMultiplicity?: string;
+  targetMultiplicity?: string;
+  sourceRole?: string;
+  targetRole?: string;
+  navigability?: Navigability;
 }
 
 // L'ordre des formes est leur ordre d'empilement : la dernière est au-dessus.
