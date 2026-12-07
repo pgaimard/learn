@@ -5,8 +5,8 @@ export const DIAGRAM_VERSION = 1;
 
 // Un mode apporte sa palette et ses règles ; « free » est le schéma libre, « merise » le
 // modèle conceptuel de données (entités, associations, cardinalités), « use-case » le
-// diagramme de cas d'utilisation d'UML.
-export const DIAGRAM_MODES = ['free', 'merise', 'use-case'] as const;
+// diagramme de cas d'utilisation d'UML, « class » son diagramme de classes.
+export const DIAGRAM_MODES = ['free', 'merise', 'use-case', 'class'] as const;
 export type DiagramMode = (typeof DIAGRAM_MODES)[number];
 
 // « group » rassemble des formes sans rien dessiner ; « container » est une zone titrée.
@@ -26,6 +26,7 @@ export const NODE_SHAPES = [
   'actor',
   'use-case',
   'system',
+  'class',
 ] as const;
 type NodeShape = (typeof NODE_SHAPES)[number];
 
@@ -47,7 +48,24 @@ export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
   merise: ['entity', 'association', 'constraint', 'note', 'text'],
   // « system » est la frontière du système : elle contient ses cas d'utilisation.
   'use-case': ['actor', 'use-case', 'system', 'note', 'text'],
+  // « class » est une classe, une interface ou une énumération, selon « classKind ».
+  class: ['class', 'note', 'text'],
 };
+
+// Nature d'une classe ; sans elle, c'est une classe concrète.
+export const CLASS_KINDS = ['abstract', 'interface', 'enumeration'] as const;
+
+// Un membre est un attribut ou une opération. Les attributs d'une énumération sont ses
+// valeurs : seul leur nom s'affiche.
+export const MEMBER_KINDS = ['attribute', 'operation'] as const;
+
+// Visibilité d'un membre : +, -, # et ~ dans la notation.
+export const VISIBILITIES = [
+  'public',
+  'private',
+  'protected',
+  'package',
+] as const;
 
 // Nature d'un lien d'un diagramme de cas d'utilisation ; sans elle, c'est une association
 // entre un acteur et un cas. Elle fixe le dessin du lien : pointillé et flèche ouverte pour
@@ -107,6 +125,10 @@ export const MAX_NODE_SIZE = 10000;
 export const MAX_NODE_ATTRIBUTES = 60;
 export const MAX_ATTRIBUTE_NAME = 100;
 export const MAX_EDGE_ROLE = 100;
+export const MAX_NODE_MEMBERS = 60;
+export const MAX_MEMBER_NAME = 100;
+export const MAX_MEMBER_TYPE = 100;
+export const MAX_MEMBER_PARAMETERS = 10;
 
 export interface DiagramPoint {
   x: number;
@@ -128,6 +150,26 @@ export interface DiagramAttribute {
   identifier?: boolean;
 }
 
+// Paramètre d'une opération.
+export interface ClassParameter {
+  name: string;
+  type?: string;
+}
+
+// Attribut ou opération d'une classe. Son identifiant est unique dans le schéma. Chaque
+// partie de sa signature est une donnée à part : rien n'est à relire dans un texte.
+export interface ClassMember {
+  id: string;
+  kind: (typeof MEMBER_KINDS)[number];
+  name: string;
+  // Absente : non précisée.
+  visibility?: (typeof VISIBILITIES)[number];
+  // Type de l'attribut, ou type de retour de l'opération.
+  type?: string;
+  // Paramètres d'une opération, dans l'ordre.
+  parameters?: ClassParameter[];
+}
+
 // Position absolue du coin haut gauche, quelle que soit la forme parente.
 export interface DiagramNode extends DiagramStyle {
   id: string;
@@ -141,6 +183,10 @@ export interface DiagramNode extends DiagramStyle {
   parent?: string;
   // Mode Merise : attributs d'une entité ou d'une association, dans l'ordre d'affichage.
   attributes?: DiagramAttribute[];
+  // Diagramme de classes : nature de la classe, puis ses attributs et ses opérations,
+  // dans l'ordre d'affichage de chaque compartiment.
+  classKind?: (typeof CLASS_KINDS)[number];
+  members?: ClassMember[];
 }
 
 export interface DiagramEdge extends DiagramStyle {

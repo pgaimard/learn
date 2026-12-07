@@ -510,7 +510,9 @@ modèle conceptuel de données, avec une association réflexive et une identific
 `diagram-use-case.example.json` est un diagramme de cas d'utilisation UML : acteurs, cas rangés
 dans la frontière du système, et un lien de chaque nature (association, inclusion, extension,
 généralisation).
-L'API vérifie que sa liste blanche accepte les trois (`validate-diagram.spec.ts`).
+`diagram-class.example.json` est un diagramme de classes UML : une classe, une classe abstraite,
+une interface et une énumération, avec leurs membres.
+L'API vérifie que sa liste blanche accepte les quatre (`validate-diagram.spec.ts`).
 
 Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
 format et son contenu est la légende, comme pour une image. `course-content.example.json` en
@@ -563,8 +565,9 @@ d'une section ou d'un cours), se lit avec `read_blocks`, et se retouche sans le 
 
 Le format ne dépend pas de la bibliothèque de dessin :
 
-- `version` vaut 1 ; `mode` vaut `free` (schéma libre), `merise` (voir « Schéma Merise ») ou
-  `use-case` (voir « Diagramme de cas d'utilisation ») ;
+- `version` vaut 1 ; `mode` vaut `free` (schéma libre), `merise` (voir « Schéma Merise »),
+  `use-case` (voir « Diagramme de cas d'utilisation ») ou `class` (voir « Diagramme de
+  classes ») ;
 - `nodes` : les formes, dans leur ordre d'empilement (la dernière est au-dessus). Chacune a un
   `id` unique dans le schéma (lettres, chiffres, `-` et `_`, 40 caractères au plus), une `shape`
   (`rectangle`, `rounded`, `ellipse`, `diamond`, `cylinder`, `note`, `text`, `container`, `group`),
@@ -655,6 +658,29 @@ un exemple.
   cas). Le trait, la pointe et l'étiquette « include » ou « extend » en découlent : `dashed`,
   `startArrow`, `endArrow` et `label` sont inutiles sur un lien qui a une `relation` ;
 - `relation` est refusée hors de ce mode.
+
+### Diagramme de classes
+
+Avec `"mode": "class"`, le schéma est un diagramme de classes UML, rangé lui aussi dans la
+rubrique « UML » d'un projet ; `diagram-class.example.json` en est un exemple.
+
+- les formes sont `class` et, pour annoter, `note` et `text`. Les autres formes sont refusées,
+  comme `class` hors de ce mode ;
+- `classKind` donne la nature d'une classe : `abstract` (son nom s'écrit en italique),
+  `interface` ou `enumeration` (annoncées par leur stéréotype au-dessus du nom). Sans
+  `classKind`, c'est une classe concrète ;
+- `members` liste les membres d'une classe, dans l'ordre d'affichage : d'abord le compartiment
+  des attributs, puis celui des opérations. Un membre a un `id`, unique dans tout le schéma
+  comme celui d'une forme, un `kind` (`attribute` ou `operation`) et un `name`. Il peut porter
+  une `visibility` (`public`, `private`, `protected` ou `package` : +, -, # et ~ dans la
+  notation), un `type` (celui de l'attribut, ou le type de retour de l'opération) et, pour une
+  opération seulement, des `parameters` : une liste de `{ "name", "type" }`, le type étant
+  facultatif. Chaque partie de la signature est une donnée à part ; l'application écrit
+  elle-même « + payer(montant : float) : boolean » ;
+- les attributs d'une énumération sont ses valeurs : seul leur nom s'affiche ;
+- `classKind` et `members` sont refusés sur une autre forme.
+
+Limites : 60 membres par classe, 10 paramètres par opération, 100 caractères par nom ou type.
 
 Par le connecteur, les schémas d'un projet, diagrammes UML compris, se lisent avec
 `read_project_diagram`, se créent vides avec `create_project_diagram` et se retouchent avec

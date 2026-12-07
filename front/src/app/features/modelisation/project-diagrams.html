@@ -1,8 +1,12 @@
 <div class="page-header rubric-header">
   <h2 [id]="texts().id">{{ texts().title }}</h2>
-  <button type="button" class="button" (click)="add()">
-    <app-icon name="plus" />{{ texts().add }}
-  </button>
+  <div class="creations" role="group" [attr.aria-label]="texts().add">
+    @for (creation of creations(); track creation.label) {
+      <button type="button" class="button" (click)="add(creation.mode)">
+        <app-icon name="plus" />{{ creation.label }}
+      </button>
+    }
+  </div>
 </div>
 
 <div role="alert">
