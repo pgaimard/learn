@@ -1,5 +1,6 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import elkWorker from 'elkjs/lib/elk-worker.min.js';
+import { classSize } from './class-size.js';
 import {
   ATTRIBUTE_SHAPES,
   Diagram,
@@ -215,6 +216,18 @@ function textSize(node: DiagramNodeDraft): { width: number; height: number } {
   };
 }
 
+function estimatedSize(node: DiagramNodeDraft): {
+  width: number;
+  height: number;
+} {
+  if (node.shape === 'class') {
+    return classSize(node);
+  }
+  return PARENT_SHAPES.includes(node.shape)
+    ? EMPTY_PARENT_SIZE
+    : textSize(node);
+}
+
 function sized(node: DiagramNodeDraft): DiagramNodeDraft & {
   width: number;
   height: number;
@@ -222,9 +235,16 @@ function sized(node: DiagramNodeDraft): DiagramNodeDraft & {
   if (node.shape === 'actor') {
     return { ...node, ...ACTOR_SIZE };
   }
-  const estimate = PARENT_SHAPES.includes(node.shape)
-    ? EMPTY_PARENT_SIZE
-    : textSize(node);
+  const estimate = estimatedSize(node);
+  if (node.shape === 'class') {
+    // Comme dans l'éditeur : une classe a la hauteur de ses membres, et ne s'élargit que
+    // pour eux.
+    return {
+      ...node,
+      width: Math.max(node.width ?? 0, estimate.width),
+      height: estimate.height,
+    };
+  }
   if (ATTRIBUTE_SHAPES.includes(node.shape)) {
     // Une entité ou une association ne reste jamais plus petite que ses attributs : celle
     // qui en reçoit de nouveaux grandit, même si sa taille était donnée.

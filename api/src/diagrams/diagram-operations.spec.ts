@@ -200,4 +200,90 @@ describe('editDiagram', () => {
       ]),
     ).toThrow('il doit relier une entité et une association');
   });
+
+  it('construit un diagramme de classes par retouches, puis retire nature et relation par null', () => {
+    const empty: Diagram = { version: 1, mode: 'class', nodes: [], edges: [] };
+    const built = editDiagram(empty, [
+      {
+        op: 'add_node',
+        node: {
+          id: 'commande',
+          shape: 'class',
+          text: 'Commande',
+          classKind: 'abstract',
+          members: [
+            {
+              id: 'm1',
+              kind: 'attribute',
+              name: 'date',
+              visibility: 'private',
+              type: 'Date',
+            },
+            { id: 'm2', kind: 'operation', name: 'total', type: 'Real' },
+          ],
+        },
+      },
+      { op: 'add_node', node: { id: 'ligne', shape: 'class', text: 'Ligne' } },
+      {
+        op: 'add_edge',
+        edge: {
+          id: 'e1',
+          source: 'commande',
+          target: 'ligne',
+          relation: 'composition',
+          sourceMultiplicity: '1',
+          targetMultiplicity: '1..*',
+          targetRole: 'lignes',
+        },
+      },
+    ]);
+
+    expect(validateDiagram(built)).toEqual([]);
+    // Un bandeau de 30 et deux compartiments d'une ligne : 30 + 32 + 32, sur la grille.
+    expect(built.nodes[0].height).toBe(100);
+
+    const changed = editDiagram(built, [
+      { op: 'update_node', id: 'commande', changes: { classKind: null } },
+      {
+        op: 'update_edge',
+        id: 'e1',
+        changes: { relation: null, targetRole: null },
+      },
+    ]);
+
+    expect(changed.nodes[0]).not.toHaveProperty('classKind');
+    expect(changed.edges[0]).toEqual({
+      id: 'e1',
+      source: 'commande',
+      target: 'ligne',
+      sourceMultiplicity: '1',
+      targetMultiplicity: '1..*',
+    });
+  });
+
+  it('refuse une multiplicité sur un héritage', () => {
+    const diagram: Diagram = {
+      version: 1,
+      mode: 'class',
+      nodes: [
+        { id: 'a', shape: 'class', x: 0, y: 0, width: 140, height: 60 },
+        { id: 'b', shape: 'class', x: 300, y: 0, width: 140, height: 60 },
+      ],
+      edges: [],
+    };
+
+    expect(() =>
+      editDiagram(diagram, [
+        {
+          op: 'add_edge',
+          edge: {
+            source: 'a',
+            target: 'b',
+            relation: 'generalization',
+            sourceMultiplicity: '1',
+          },
+        },
+      ]),
+    ).toThrow(DiagramEditError);
+  });
 });

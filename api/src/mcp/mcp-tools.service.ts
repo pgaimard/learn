@@ -353,7 +353,7 @@ const diagramOperation = z.strictObject({
     .string()
     .optional()
     .describe(
-      'Forme. Schéma libre : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Schéma Merise : entity, association, constraint (contrainte entre associations : son texte est le sigle X, T, XT, I, S ou =, et des liens en pointillé la relient aux associations concernées), note ou text. Diagramme de cas d’utilisation : actor (acteur, de taille fixe, son nom dessous), use-case (cas), system (frontière du système, qui porte ses cas par « parent »), note ou text. Requis pour add_node.',
+      'Forme. Schéma libre : rectangle, rounded, ellipse, diamond, cylinder, note, text, container ou group. Schéma Merise : entity, association, constraint (contrainte entre associations : son texte est le sigle X, T, XT, I, S ou =, et des liens en pointillé la relient aux associations concernées), note ou text. Diagramme de cas d’utilisation : actor (acteur, de taille fixe, son nom dessous), use-case (cas), system (frontière du système, qui porte ses cas par « parent »), note ou text. Diagramme de classes : class (classe, interface ou énumération selon « classKind », son nom dans « text »), note ou text. Requis pour add_node.',
     ),
   text: z
     .string()
@@ -373,6 +373,50 @@ const diagramOperation = z.strictObject({
     .optional()
     .describe(
       'Schéma Merise : attributs d’une entité ou d’une association, dans l’ordre. La liste donnée remplace la précédente.',
+    ),
+  classKind: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Diagramme de classes, nature de la classe : abstract (classe abstraite), interface ou enumeration. Absent : classe concrète ; null pour la redevenir.',
+    ),
+  members: z
+    .array(
+      z.strictObject({
+        id: z
+          .string()
+          .describe('Identifiant du membre, unique dans le schéma.'),
+        kind: z
+          .string()
+          .describe(
+            'attribute (attribut, ou valeur d’une énumération) ou operation.',
+          ),
+        name: z.string().describe('Nom du membre, sans visibilité ni type.'),
+        visibility: z
+          .string()
+          .optional()
+          .describe(
+            'public (+), private (-), protected (#) ou package (~). Absent : non précisée.',
+          ),
+        type: z
+          .string()
+          .optional()
+          .describe('Type de l’attribut, ou type de retour de l’opération.'),
+        parameters: z
+          .array(
+            z.strictObject({
+              name: z.string().describe('Nom du paramètre.'),
+              type: z.string().optional().describe('Type du paramètre.'),
+            }),
+          )
+          .optional()
+          .describe('Paramètres d’une opération, dans l’ordre.'),
+      }),
+    )
+    .optional()
+    .describe(
+      'Diagramme de classes : membres d’une classe, chaque partie de la signature dans son champ. Les attributs s’affichent avant les opérations, chacun dans l’ordre donné. La liste donnée remplace la précédente ; la classe prend la hauteur de ses membres.',
     ),
   x: z
     .number()
@@ -439,9 +483,41 @@ const diagramOperation = z.strictObject({
     ),
   relation: z
     .string()
+    .nullable()
     .optional()
     .describe(
-      'Diagramme de cas d’utilisation, nature du lien : include (le cas de départ comprend toujours le cas d’arrivée), extend (le cas de départ complète parfois le cas d’arrivée) ou generalization (le départ est un cas particulier de l’arrivée, entre deux acteurs ou deux cas). Absent : association entre un acteur et un cas. Le trait, les pointes et l’étiquette en découlent : ne pas les donner.',
+      'Nature du lien ; le trait, les pointes et l’étiquette en découlent : ne pas les donner. Diagramme de cas d’utilisation : include (le cas de départ comprend toujours le cas d’arrivée), extend (le cas de départ complète parfois le cas d’arrivée) ou generalization (le départ est un cas particulier de l’arrivée, entre deux acteurs ou deux cas) ; absent : association entre un acteur et un cas. Diagramme de classes : aggregation ou composition (le départ est le tout, l’arrivée la partie : le losange est au départ), generalization (le départ hérite de l’arrivée), realization (le départ réalise l’interface d’arrivée) ou dependency (le départ dépend de l’arrivée) ; absent : association. null pour revenir à une association.',
+    ),
+  sourceMultiplicity: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Diagramme de classes, sur une association, une agrégation ou une composition : multiplicité écrite au départ du lien (1, 0..1, *, 0..*, 1..*…), 20 caractères au plus. null pour la retirer.',
+    ),
+  targetMultiplicity: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Multiplicité écrite à l’arrivée du lien, mêmes règles.'),
+  sourceRole: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Diagramme de classes, mêmes liens : rôle de la classe de départ, écrit près d’elle. null pour le retirer.',
+    ),
+  targetRole: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Rôle de la classe d’arrivée, mêmes règles.'),
+  navigability: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Diagramme de classes, mêmes liens, sens de parcours marqué par une flèche ouverte : forward (du départ vers l’arrivée), backward ou both ; une agrégation ou une composition n’accepte que forward. Absent ou null : non précisé.',
     ),
   color: z
     .string()
@@ -885,7 +961,7 @@ export class McpToolsService {
       {
         title: 'Lire un schéma d’un projet',
         description:
-          'Donne un schéma d’un projet (schéma libre ou diagramme UML), sa révision et son mode : « free » (schéma libre) ou « use-case » (diagramme de cas d’utilisation UML). « nodes » liste ses formes (identifiant, forme, texte, place, taille, « parent » pour une forme portée par une autre) et « edges » ses liens (formes de départ et d’arrivée, étiquette, pointes). Dans un diagramme de cas d’utilisation, les formes sont actor, use-case, system (frontière du système, qui porte ses cas), note et text ; un lien sans « relation » est une association entre un acteur et un cas, les autres portent « relation » : include, extend ou generalization. Le format complet est décrit par read_content_format. Le MCD d’un projet n’est pas un schéma : il se lit par read_project_model.',
+          'Donne un schéma d’un projet (schéma libre ou diagramme UML), sa révision et son mode : « free » (schéma libre), « use-case » (diagramme de cas d’utilisation UML) ou « class » (diagramme de classes UML). « nodes » liste ses formes (identifiant, forme, texte, place, taille, « parent » pour une forme portée par une autre) et « edges » ses liens (formes de départ et d’arrivée, étiquette, pointes). Dans un diagramme de cas d’utilisation, les formes sont actor, use-case, system (frontière du système, qui porte ses cas), note et text ; un lien sans « relation » est une association entre un acteur et un cas, les autres portent « relation » : include, extend ou generalization. Dans un diagramme de classes, les formes sont class, note et text ; une classe porte sa nature (« classKind » : abstract, interface ou enumeration, absent pour une classe concrète) et ses membres (« members » : attributs et opérations, avec visibilité, type et paramètres) ; un lien sans « relation » est une association, les autres portent aggregation, composition, generalization, realization ou dependency, et une association, une agrégation ou une composition peut porter multiplicités, rôles et navigabilité. Le format complet est décrit par read_content_format. Le MCD d’un projet n’est pas un schéma : il se lit par read_project_model.',
         inputSchema: { diagram: diagramId },
         annotations: READ_ONLY,
       },
@@ -1031,7 +1107,7 @@ export class McpToolsService {
       {
         title: 'Créer un schéma dans un projet',
         description:
-          'Crée un schéma vide dans un projet : un schéma libre (« free ») ou un diagramme de cas d’utilisation UML (« use-case »), rangé alors dans la rubrique UML du projet. Consulter read_project avant de créer, pour ne pas doubler un schéma existant. La création est inscrite dans les versions du schéma. La réponse donne son identifiant et sa révision : le remplir ensuite avec edit_project_diagram. L’IA ne peut ni renommer ni supprimer un schéma.',
+          'Crée un schéma vide dans un projet : un schéma libre (« free »), un diagramme de cas d’utilisation UML (« use-case ») ou un diagramme de classes UML (« class »), ces deux derniers rangés dans la rubrique UML du projet. Consulter read_project avant de créer, pour ne pas doubler un schéma existant. La création est inscrite dans les versions du schéma. La réponse donne son identifiant et sa révision : le remplir ensuite avec edit_project_diagram. L’IA ne peut ni renommer ni supprimer un schéma.',
         inputSchema: {
           project: projectId,
           name: z
@@ -1041,9 +1117,9 @@ export class McpToolsService {
             .max(200)
             .describe('Nom du schéma, 200 caractères au plus.'),
           mode: z
-            .enum(['free', 'use-case'])
+            .enum(['free', 'use-case', 'class'])
             .describe(
-              'Schéma libre (free) ou diagramme de cas d’utilisation (use-case).',
+              'Schéma libre (free), diagramme de cas d’utilisation (use-case) ou diagramme de classes (class).',
             ),
         },
         annotations: ADDING,
@@ -1058,7 +1134,7 @@ export class McpToolsService {
       {
         title: 'Retoucher un schéma d’un projet',
         description:
-          'Retouche un schéma d’un projet par opérations, sans le réécrire : ajouter, changer ou retirer une forme ou un lien. Lire d’abord le schéma avec read_project_diagram. Les opérations s’appliquent dans l’ordre, toutes ou aucune. Un identifiant absent à l’ajout est attribué ; en donner un permet de le citer dans les opérations suivantes du même appel. Une forme ajoutée sans « x » ni « y » est posée sous le dessin, sans déplacer les autres ; une forme retirée emporte celles qu’elle porte et leurs liens. Diagramme de cas d’utilisation : poser les cas dans la frontière du système par « parent », relier un acteur à un cas par un lien sans « relation », deux cas par include ou extend, et deux acteurs ou deux cas par generalization. L’écriture est refusée si le schéma a changé depuis la révision indiquée (le relire alors). L’état d’avant est gardé dans les versions du schéma. La réponse donne le schéma obtenu et sa nouvelle révision.',
+          'Retouche un schéma d’un projet par opérations, sans le réécrire : ajouter, changer ou retirer une forme ou un lien. Lire d’abord le schéma avec read_project_diagram. Les opérations s’appliquent dans l’ordre, toutes ou aucune. Un identifiant absent à l’ajout est attribué ; en donner un permet de le citer dans les opérations suivantes du même appel. Une forme ajoutée sans « x » ni « y » est posée sous le dessin, sans déplacer les autres ; une forme retirée emporte celles qu’elle porte et leurs liens. Diagramme de cas d’utilisation : poser les cas dans la frontière du système par « parent », relier un acteur à un cas par un lien sans « relation », deux cas par include ou extend, et deux acteurs ou deux cas par generalization. Diagramme de classes : une classe est une forme class, son nom dans « text », sa nature dans « classKind » et ses attributs et opérations dans « members » (ne pas les écrire dans « text ») ; relier deux classes par un lien, sans « relation » pour une association, avec multiplicités, rôles et navigabilité si besoin ; ne pas donner de taille à une classe, elle suit ses membres. Dans « update », null retire une propriété facultative (« parent », « classKind », « relation », multiplicités, rôles, « navigability »). L’écriture est refusée si le schéma a changé depuis la révision indiquée (le relire alors). L’état d’avant est gardé dans les versions du schéma. La réponse donne le schéma obtenu et sa nouvelle révision.',
         inputSchema: {
           diagram: diagramId,
           revision: z
