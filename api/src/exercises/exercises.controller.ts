@@ -19,7 +19,11 @@ import {
   SaveDraftDto,
   SubmitAttemptDto,
 } from './exercise.dto.js';
-import { ExerciseProgress, ExercisesService } from './exercises.service.js';
+import {
+  AttemptRecord,
+  ExerciseProgress,
+  ExercisesService,
+} from './exercises.service.js';
 
 // Un identifiant non numérique désigne quelque chose qui n'existe pas.
 const parseCourseId = new ParseIntPipe({
@@ -37,6 +41,15 @@ export class ExercisesController {
   @Get('courses/:id/exercise-answers')
   answers(@Param('id', parseCourseId) id: number): Promise<ExerciseAttempt[]> {
     return this.exercisesService.answers(id);
+  }
+
+  // Où en est chaque exercice du cours : ses réponses, sans leur contenu.
+  @Get('courses/:id/exercise-attempts')
+  async history(
+    @Param('id', parseCourseId) id: number,
+  ): Promise<AttemptRecord[]> {
+    await this.exercisesService.checkCourse(id);
+    return this.exercisesService.history(id);
   }
 
   @Get('courses/:id/exercises/:key')

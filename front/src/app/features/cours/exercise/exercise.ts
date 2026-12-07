@@ -10,6 +10,8 @@ export interface OpenedExercise {
   // Énoncé et corrigé, chacun comme un document à afficher.
   statement: ContentNode;
   solution: ContentNode;
+  // Tentative à montrer d'emblée, choisie dans l'historique de l'exercice.
+  attemptId?: number;
 }
 
 // Blocs admis dans l'énoncé et le corrigé : tout bloc du cours sauf un titre, qui
@@ -121,7 +123,10 @@ export const Exercise = Node.create({
           editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'title', field.value));
         }
       });
-      header.append(label, title, field);
+      // Lecture : où l'on en est (« Fait », « Commencé »), écrit par la page.
+      const tags = document.createElement('span');
+      tags.className = 'exercise-tags';
+      header.append(label, title, field, tags);
       const contentDOM = document.createElement('div');
       contentDOM.className = 'exercise-body';
       // Lecture : le bouton qui ouvre la fenêtre de l'exercice ; la page le reçoit.
@@ -132,11 +137,15 @@ export const Exercise = Node.create({
       open.type = 'button';
       open.className = 'button button-primary exercise-open';
       open.textContent = 'Faire l’exercice';
-      footer.append(open);
+      // Lecture : l'historique des réponses validées, écrit par la page.
+      const history = document.createElement('div');
+      history.className = 'exercise-history';
+      footer.append(open, history);
       dom.append(header, contentDOM, footer);
 
       const show = (shown: ProseMirrorNode): void => {
         const text = String(shown.attrs['title'] ?? '');
+        dom.dataset['key'] = String(shown.attrs['key'] ?? '');
         title.textContent = text;
         if (field.value !== text) {
           field.value = text;
