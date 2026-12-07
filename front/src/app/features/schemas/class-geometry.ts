@@ -13,8 +13,26 @@ const TEXT_PADDING = 32;
 const GRID = 10;
 const MINIMUM_WIDTH = 140;
 const FONT_SIZES: Record<TextSize, number> = { small: 11, medium: 13, large: 16 };
-// Largeur moyenne d'un caractère, en proportion du corps.
-const CHARACTER_WIDTH = 0.6;
+// Largeur d'un caractère, en proportion du corps : une signature est faite pour beaucoup
+// d'espaces et de ponctuation, bien plus étroits qu'une capitale.
+const NARROW_WIDTH = 0.27;
+const CAPITAL_WIDTH = 0.64;
+const LETTER_WIDTH = 0.54;
+// Le nom de la classe et son stéréotype s'écrivent en gras.
+const BOLD_RATIO = 1.2;
+
+function characterWidth(character: string): number {
+  if (/[\s.,:;()'|ilj]/.test(character)) {
+    return NARROW_WIDTH;
+  }
+  return /\p{Lu}/u.test(character) ? CAPITAL_WIDTH : LETTER_WIDTH;
+}
+
+// Largeur estimée d'un texte, en corps : l'unité est la taille de la police.
+function textWidth(text: string, bold = false): number {
+  const width = [...text].reduce((sum, character) => sum + characterWidth(character), 0);
+  return bold ? width * BOLD_RATIO : width;
+}
 
 const SYMBOLS: Record<Visibility, string> = {
   public: '+',
@@ -93,18 +111,16 @@ export function classSize(
   textSize: TextSize = 'medium',
 ): { width: number; height: number } {
   const { attributes, operations } = classCompartments(members, kind);
-  const longest = Math.max(
-    name.length,
-    classStereotype(kind).length,
-    ...members.map((member) => memberText(member, kind).length),
+  const widest = Math.max(
+    textWidth(name, true),
+    textWidth(classStereotype(kind), true),
+    ...members.map((member) => textWidth(memberText(member, kind))),
   );
   const body =
     compartmentHeight(attributes.length) +
     (operations === null ? 0 : compartmentHeight(operations.length));
   return {
-    width: snapUp(
-      Math.max(longest * FONT_SIZES[textSize] * CHARACTER_WIDTH + TEXT_PADDING, MINIMUM_WIDTH),
-    ),
+    width: snapUp(Math.max(widest * FONT_SIZES[textSize] + TEXT_PADDING, MINIMUM_WIDTH)),
     height: snapUp(classTitleHeight(kind) + body),
   };
 }

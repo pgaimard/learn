@@ -35,6 +35,29 @@ describe('classSize', () => {
     expect(size.height).toBe(120);
   });
 
+  it('mesure une signature au plus près : espaces et ponctuation sont étroits', () => {
+    const size = classSize({
+      id: 'c',
+      shape: 'class',
+      text: 'Commande',
+      members: [
+        {
+          id: 'm1',
+          kind: 'operation',
+          name: 'ajouter',
+          visibility: 'public',
+          parameters: [
+            { name: 'article', type: 'Article' },
+            { name: 'quantite', type: 'Integer' },
+          ],
+        },
+      ],
+    });
+
+    // À l'écran, cette signature de 48 caractères mesure 254 px en corps 13.
+    expect(size.width).toBe(320);
+  });
+
   it('ne donne à une énumération sans opération que le compartiment de ses valeurs', () => {
     const size = classSize({
       id: 'e',

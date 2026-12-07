@@ -12,7 +12,29 @@ const TEXT_PADDING = 32;
 const GRID = 10;
 const MINIMUM_WIDTH = 140;
 const FONT_SIZES = { small: 11, medium: 13, large: 16 };
-const CHARACTER_WIDTH = 0.6;
+// Largeur d'un caractère, en proportion du corps : une signature est faite pour beaucoup
+// d'espaces et de ponctuation, bien plus étroits qu'une capitale.
+const NARROW_WIDTH = 0.27;
+const CAPITAL_WIDTH = 0.64;
+const LETTER_WIDTH = 0.54;
+// Le nom de la classe et son stéréotype s'écrivent en gras.
+const BOLD_RATIO = 1.2;
+
+function characterWidth(character: string): number {
+  if (/[\s.,:;()'|ilj]/.test(character)) {
+    return NARROW_WIDTH;
+  }
+  return /\p{Lu}/u.test(character) ? CAPITAL_WIDTH : LETTER_WIDTH;
+}
+
+// Largeur estimée d'un texte, en corps : l'unité est la taille de la police.
+function textWidth(text: string, bold = false): number {
+  const width = [...text].reduce(
+    (sum, character) => sum + characterWidth(character),
+    0,
+  );
+  return bold ? width * BOLD_RATIO : width;
+}
 
 const SYMBOLS = { public: '+', private: '-', protected: '#', package: '~' };
 const STEREOTYPES: Partial<Record<string, string>> = {
@@ -61,17 +83,16 @@ export function classSize(node: DiagramNodeDraft): {
       ? compartmentHeight(members.length)
       : compartmentHeight(members.length - operations.length) +
         compartmentHeight(operations.length);
-  const longest = Math.max(
-    (node.text ?? '').length,
-    stereotype.length,
-    ...members.map((member) => memberText(member, node.classKind).length),
+  const widest = Math.max(
+    textWidth(node.text ?? '', true),
+    textWidth(stereotype, true),
+    ...members.map((member) => textWidth(memberText(member, node.classKind))),
   );
   const title = TITLE_HEIGHT + (stereotype === '' ? 0 : STEREOTYPE_HEIGHT);
   return {
     width: snapUp(
       Math.max(
-        longest * FONT_SIZES[node.textSize ?? 'medium'] * CHARACTER_WIDTH +
-          TEXT_PADDING,
+        widest * FONT_SIZES[node.textSize ?? 'medium'] + TEXT_PADDING,
         MINIMUM_WIDTH,
       ),
     ),
