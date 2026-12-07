@@ -128,9 +128,11 @@ describe('édition d’un diagramme de classes', () => {
       'Integer',
       'Real',
       'String',
+      'Client',
       'Commande',
       'Document',
       'Etat',
+      'Ligne',
       'Payable',
     ]);
   });

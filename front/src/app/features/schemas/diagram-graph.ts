@@ -1,6 +1,7 @@
 import {
   AbstractCanvas2D,
   Cell,
+  ConnectorShape,
   CylinderShape,
   EllipseShape,
   EventObject,
@@ -22,6 +23,7 @@ import {
   ACTOR_PERIMETER,
   ACTOR_SHAPE,
   ASSOCIATION_SHAPE,
+  CLASS_LINK_SHAPE,
   CLASS_SHAPE,
   CONSTRAINT_SHAPE,
   defaultEndArrow,
@@ -338,6 +340,88 @@ export function fitClass(graph: Graph, cell: Cell): void {
   graph.getDataModel().setGeometry(cell, fitted);
 }
 
+// Écart d'un texte de bout de lien : le long du lien, pour dégager la forme et la pointe,
+// puis de côté, pour dégager le trait.
+const END_ALONG = 18;
+const END_ASIDE = 11;
+
+// Place du texte écrit près d'un bout de lien : `end` est le bout, `next` le point suivant
+// du tracé, `side` le côté du trait (1 ou -1). Le texte, centré sur ce point, s'écarte
+// d'autant plus qu'il est large dans la direction concernée.
+export function endLabelPlace(
+  end: DiagramPoint,
+  next: DiagramPoint,
+  width: number,
+  side: 1 | -1,
+): DiagramPoint {
+  const length = Math.hypot(next.x - end.x, next.y - end.y) || 1;
+  const along = { x: (next.x - end.x) / length, y: (next.y - end.y) / length };
+  // La normale qui monte ; pour un trait vertical, celle qui part à droite.
+  const up = along.x === 0 ? { x: 1, y: 0 } : { x: along.y, y: -along.x };
+  const normal = up.y > 0 ? { x: -up.x, y: -up.y } : up;
+  const forward = END_ALONG + (width / 2) * Math.abs(along.x);
+  const aside = side * (END_ASIDE + (width / 2) * Math.abs(normal.x));
+  return {
+    x: end.x + along.x * forward + normal.x * aside,
+    y: end.y + along.y * forward + normal.y * aside,
+  };
+}
+
+// Lien d'un diagramme de classes : près de chaque bout, la multiplicité d'un côté du trait
+// et le rôle de l'autre. Ils sont dessinés avec le lien : tous les formats d'export les
+// rendent.
+class ClassLinkShape extends ConnectorShape {
+  override paintEdgeShape(c: AbstractCanvas2D, pts: Point[]): void {
+    super.paintEdgeShape(c, pts);
+    const style = this.style as MeriseStyle | null;
+    if (!style || pts.length < 2) {
+      return;
+    }
+    const fontSize = style.fontSize ?? 13;
+    const fontFamily = style.fontFamily ?? 'sans-serif';
+    c.setFontColor(style.fontColor ?? null);
+    c.setFontFamily(fontFamily);
+    c.setFontSize(fontSize);
+    c.setFontStyle(0);
+    const last = pts.length - 1;
+    const ends = [
+      { end: pts[0], next: pts[1], above: style.sourceMultiplicity, below: style.sourceRole },
+      {
+        end: pts[last],
+        next: pts[last - 1],
+        above: style.targetMultiplicity,
+        below: style.targetRole,
+      },
+    ];
+    for (const { end, next, above, below } of ends) {
+      for (const [text, side] of [
+        [above, 1],
+        [below, -1],
+      ] as const) {
+        if (!text) {
+          continue;
+        }
+        const place = endLabelPlace(end, next, textWidth(text, fontSize, fontFamily), side);
+        c.text(
+          place.x,
+          place.y,
+          0,
+          0,
+          text,
+          'center',
+          'middle',
+          false,
+          '',
+          'visible',
+          false,
+          0,
+          '',
+        );
+      }
+    }
+  }
+}
+
 // Mode du schéma dessiné dans chaque graphe : il n'est porté par aucune cellule.
 const MODES = new WeakMap<Graph, DiagramMode>();
 
@@ -355,6 +439,7 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   ShapeRegistry.add(ACTOR_SHAPE, ActorShape);
   ShapeRegistry.add(USE_CASE_SHAPE, UseCaseShape);
   ShapeRegistry.add(CLASS_SHAPE, ClassShape);
+  ShapeRegistry.add(CLASS_LINK_SHAPE, ClassLinkShape);
   PerimeterRegistry.add(ACTOR_PERIMETER, actorPerimeter);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci

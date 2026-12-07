@@ -182,6 +182,13 @@
         (memberAdded)="addMember($event)"
       />
     }
+    @if (!locked() && classLink(); as selected) {
+      <app-class-link-panel
+        [selection]="selected"
+        (relationChanged)="changeClassRelation($event)"
+        (linkChanged)="changeClassLink($event)"
+      />
+    }
     @if (menu(); as target) {
       <app-diagram-menu
         [selection]="target.selection"

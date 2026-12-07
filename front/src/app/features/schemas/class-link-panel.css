@@ -1,0 +1,76 @@
+:host {
+  --field-height: 1.5rem;
+  --field-padding: 0.4375rem;
+  --field-font-size: 0.75rem;
+
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 28rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+h3,
+h4 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+h4 {
+  font-size: 0.8125rem;
+}
+
+.meta {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+
+.relations {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.choices .button {
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+
+.choices .button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.row {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.row input,
+.row app-suggest-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.row .multiplicity {
+  flex: none;
+  width: 7rem;
+}

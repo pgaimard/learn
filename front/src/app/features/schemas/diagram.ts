@@ -58,6 +58,17 @@ export interface ClassMember {
 // entre un acteur et un cas.
 export type UseCaseRelation = 'include' | 'extend' | 'generalization';
 
+// Nature d'un lien d'un diagramme de classes ; sans elle, c'est une association. Le départ
+// d'une agrégation ou d'une composition est le tout ; « generalization » est l'héritage.
+export type ClassRelation =
+  'aggregation' | 'composition' | 'generalization' | 'realization' | 'dependency';
+
+export type EdgeRelation = UseCaseRelation | ClassRelation;
+
+// Sens dans lequel une association se parcourt, marqué d'une flèche ouverte : vers
+// l'arrivée, vers le départ ou dans les deux sens.
+export type Navigability = 'forward' | 'backward' | 'both';
+
 // Cardinalité d'une entité dans une association : minimum, maximum.
 export type Cardinality = '0,1' | '1,1' | '0,n' | '1,n';
 
@@ -128,9 +139,17 @@ export interface DiagramEdge extends DiagramStyle {
   cardinality?: Cardinality;
   role?: string;
   relative?: boolean;
-  // Mode cas d'utilisation : inclusion, extension ou généralisation. Elle fixe le dessin
-  // du lien, quelles que soient ses pointes.
-  relation?: UseCaseRelation;
+  // Cas d'utilisation : inclusion, extension ou généralisation. Diagramme de classes :
+  // agrégation, composition, héritage, réalisation ou dépendance. Elle fixe le dessin du
+  // lien, quelles que soient ses pointes.
+  relation?: EdgeRelation;
+  // Diagramme de classes, sur une association, une agrégation ou une composition :
+  // multiplicité et rôle de chaque bout, et sens de parcours.
+  sourceMultiplicity?: string;
+  targetMultiplicity?: string;
+  sourceRole?: string;
+  targetRole?: string;
+  navigability?: Navigability;
 }
 
 // L'ordre des formes est leur ordre d'empilement : la dernière est au-dessus.

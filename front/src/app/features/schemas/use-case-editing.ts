@@ -1,5 +1,5 @@
 import { Graph } from '@maxgraph/core';
-import { Diagram, DiagramNode, UseCaseRelation } from './diagram';
+import { Diagram, DiagramNode, EdgeRelation, UseCaseRelation } from './diagram';
 import { cellText, graphMode } from './diagram-graph';
 import { edgeFields, edgeStyle } from './diagram-style';
 
@@ -28,7 +28,7 @@ export const USE_CASE_LINKS: { relation: UseCaseRelation | null; label: string; 
 ];
 
 export interface UseCaseSelection {
-  relation: UseCaseRelation | null;
+  relation: EdgeRelation | null;
   source: string;
   target: string;
 }
@@ -70,7 +70,7 @@ function quoted(node: DiagramNode): string {
 // Ce qui cloche dans un lien, ou null. Un lien vers une note ou un texte annote : il est
 // libre.
 function linkAlert(
-  relation: UseCaseRelation | undefined,
+  relation: EdgeRelation | undefined,
   source: DiagramNode,
   target: DiagramNode,
 ): string | null {
