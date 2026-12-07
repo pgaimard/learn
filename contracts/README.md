@@ -703,4 +703,7 @@ rôle, 20 par multiplicité.
 
 Par le connecteur, les schémas d'un projet, diagrammes UML compris, se lisent avec
 `read_project_diagram`, se créent vides avec `create_project_diagram` et se retouchent avec
-`edit_project_diagram`, par les mêmes opérations que `edit_diagram`.
+`edit_project_diagram`, par les mêmes opérations que `edit_diagram`. Dans une
+modification (`update_node`, `update_edge`), `null` retire une propriété facultative : `parent`,
+`classKind`, `relation`, une multiplicité, un rôle ou `navigability`. Une classe n'a pas besoin
+de taille : elle prend la hauteur de ses membres, et s'élargit pour eux.

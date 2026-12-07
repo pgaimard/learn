@@ -44,6 +44,23 @@ describe('classSize', () => {
     expect(classSize('Payable', [], 'interface').height).toBe(80);
   });
 
+  it('mesure une signature au plus près : espaces et ponctuation sont étroits', () => {
+    const add: ClassMember = {
+      id: 'm1',
+      kind: 'operation',
+      name: 'ajouter',
+      visibility: 'public',
+      parameters: [
+        { name: 'article', type: 'Article' },
+        { name: 'quantite', type: 'Integer' },
+      ],
+    };
+
+    // À l'écran, cette signature de 48 caractères mesure 254 px en corps 13. L'API
+    // (class-size) donne la même largeur.
+    expect(classSize('Commande', [add]).width).toBe(320);
+  });
+
   it('ne garde qu’un compartiment pour une énumération sans opération', () => {
     expect(classSize('Etat', [], 'enumeration').height).toBe(60);
     expect(classSize('Etat', [PAY], 'enumeration').height).toBe(100);
