@@ -2,6 +2,7 @@ import {
   ARROW_KINDS,
   ATTRIBUTE_SHAPES,
   CARDINALITIES,
+  CLASS_KINDS,
   Diagram,
   DiagramDraft,
   DIAGRAM_COLORS,
@@ -16,15 +17,21 @@ import {
   MAX_EDGE_LABEL,
   MAX_EDGE_POINTS,
   MAX_EDGE_ROLE,
+  MAX_MEMBER_NAME,
+  MAX_MEMBER_PARAMETERS,
+  MAX_MEMBER_TYPE,
   MAX_NODE_ATTRIBUTES,
+  MAX_NODE_MEMBERS,
   MAX_NODE_SIZE,
   MAX_NODE_TEXT,
+  MEMBER_KINDS,
   MODE_SHAPES,
   NODE_SHAPES,
   PARENT_SHAPES,
   STROKE_WIDTHS,
   TEXT_SIZES,
   USE_CASE_RELATIONS,
+  VISIBILITIES,
 } from './diagram.js';
 
 // Liste blanche d'un schéma. Tout ce qui n'y figure pas est refusé : le schéma reçu est
@@ -82,6 +89,18 @@ const isPoints: Check = (value) =>
   value.length <= MAX_EDGE_POINTS &&
   value.every(isPoint);
 
+// Paramètre d'une opération : un nom, et peut-être un type.
+const isParameter: Check = (value) =>
+  isRecord(value) &&
+  Object.keys(value).every((key) => key === 'name' || key === 'type') &&
+  isTextUpTo(MAX_MEMBER_NAME)(value['name']) &&
+  (value['type'] === undefined || isTextUpTo(MAX_MEMBER_TYPE)(value['type']));
+
+const isParameters: Check = (value) =>
+  Array.isArray(value) &&
+  value.length <= MAX_MEMBER_PARAMETERS &&
+  value.every(isParameter);
+
 const STYLE_FIELDS: Record<string, Field> = {
   color: { check: isOneOf(DIAGRAM_COLORS) },
   strokeWidth: { check: isOneOf(STROKE_WIDTHS) },
@@ -101,7 +120,20 @@ const NODE_FIELDS: Record<string, Field> = {
     check: (value) =>
       Array.isArray(value) && value.length <= MAX_NODE_ATTRIBUTES,
   },
+  classKind: { check: isOneOf(CLASS_KINDS) },
+  members: {
+    check: (value) => Array.isArray(value) && value.length <= MAX_NODE_MEMBERS,
+  },
   ...STYLE_FIELDS,
+};
+
+const MEMBER_FIELDS: Record<string, Field> = {
+  id: { check: isId, required: true },
+  kind: { check: isOneOf(MEMBER_KINDS), required: true },
+  name: { check: isTextUpTo(MAX_MEMBER_NAME), required: true },
+  visibility: { check: isOneOf(VISIBILITIES) },
+  type: { check: isTextUpTo(MAX_MEMBER_TYPE) },
+  parameters: { check: isParameters },
 };
 
 const ATTRIBUTE_FIELDS: Record<string, Field> = {
@@ -158,6 +190,10 @@ const ATTRIBUTE_KIND: Kind = {
   the: 'l’attribut',
   one: 'Un élément « attributes »',
 };
+const MEMBER_KIND: Kind = {
+  the: 'le membre',
+  one: 'Un élément « members »',
+};
 
 class DiagramValidator {
   readonly errors = new Set<string>();
@@ -192,6 +228,7 @@ class DiagramValidator {
       this.checkPlacement(id, node);
       this.checkShape(id, node);
       this.checkAttributes(id, node);
+      this.checkMembers(id, node);
     }
     for (const [id, node] of this.nodes) {
       this.checkParent(id, node);
@@ -313,6 +350,31 @@ class DiagramValidator {
       if (attribute?.['identifier'] === true && node['shape'] !== 'entity') {
         this.errors.add(
           `L’attribut « ${String(attribute['id'])} » ne peut pas être un identifiant : « ${id} » n’est pas une entité.`,
+        );
+      }
+    }
+  }
+
+  // Seule une classe a une nature et des membres ; seule une opération a des paramètres.
+  private checkMembers(id: string, node: Element): void {
+    const members = node['members'] as unknown[] | undefined;
+    if (members === undefined && node['classKind'] === undefined) {
+      return;
+    }
+    if (node['shape'] !== 'class') {
+      this.errors.add(
+        `La forme « ${id} » ne peut porter ni nature de classe ni membres : ce n’est pas une classe.`,
+      );
+      return;
+    }
+    for (const value of members ?? []) {
+      const member = this.checkElement(value, MEMBER_FIELDS, MEMBER_KIND);
+      if (
+        member?.['parameters'] !== undefined &&
+        member['kind'] !== 'operation'
+      ) {
+        this.errors.add(
+          `Le membre « ${String(member['id'])} » ne peut pas avoir de paramètres : ce n’est pas une opération.`,
         );
       }
     }

@@ -30,7 +30,24 @@ import {
 } from '@maxgraph/core';
 import { Icon } from '../../core/ui/icon';
 import { lockPageScroll } from '../../core/ui/page-scroll-lock';
-import { Diagram, DiagramAttribute, DiagramMode, UseCaseRelation } from './diagram';
+import {
+  classAlerts,
+  classSelection,
+  ClassSelection,
+  freshMemberId,
+  setClassKind,
+  setMembers,
+  typeSuggestions,
+} from './class-editing';
+import { ClassPanel, MembersChange } from './class-panel';
+import {
+  ClassKind,
+  ClassMember,
+  Diagram,
+  DiagramAttribute,
+  DiagramMode,
+  UseCaseRelation,
+} from './diagram';
 import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
 import { createGraph, drawDiagram, readDiagram, reserveIds, setGraphMode } from './diagram-graph';
 import { exportDiagram, ExportFormat } from './diagram-export';
@@ -111,12 +128,18 @@ const MAX_SCALE = 4;
 // Décalage entre deux formes ajoutées à la suite, pour qu'elles ne se recouvrent pas.
 const INSERT_SHIFT = 20;
 
+// Vérifications légères propres à un mode, montrées sous la zone de dessin.
+const ALERTS: Partial<Record<DiagramMode, (diagram: Diagram) => string[]>> = {
+  'use-case': useCaseAlerts,
+  class: classAlerts,
+};
+
 // Éditeur de schémas, dans une fenêtre qui occupe presque tout l'écran. Il reçoit un schéma,
 // signale chacune de ses modifications et rend, à sa fermeture, le schéma tel qu'il a été
 // laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [DiagramMenu, DiagramStyleBar, Icon, MerisePanel, UseCasePanel],
+  imports: [ClassPanel, DiagramMenu, DiagramStyleBar, Icon, MerisePanel, UseCasePanel],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -189,11 +212,16 @@ export class DiagramEditor {
   // Cas d'utilisation : lien sélectionné, dont le panneau montre la nature, et points à
   // vérifier du diagramme.
   protected readonly useCase = signal<UseCaseSelection | null>(null);
+  // Diagramme de classes : classe sélectionnée, dont le panneau montre les membres.
+  protected readonly classShape = signal<ClassSelection | null>(null);
+  // Types proposés au panneau des classes : ceux d'UML et les classes du diagramme.
+  protected readonly classTypes = signal<string[]>([]);
   protected readonly alerts = signal<string[]>([]);
   // Noms d'attribut que la forme sélectionnée ne peut pas prendre : ceux des autres formes
   // du dessin et ceux des éléments du modèle hors de la vue.
   protected readonly takenAttributes = signal<{ name: string; owner: string }[]>([]);
   private readonly panel = viewChild(MerisePanel);
+  private readonly classPanel = viewChild(ClassPanel);
   // Barre d'espace tenue : glisser déplace la zone de dessin au lieu d'agir sur les formes.
   protected readonly isPanning = signal(false);
   // Menu des actions, ouvert par un clic droit ou par le bouton de l'en-tête : sa place
@@ -375,9 +403,11 @@ export class DiagramEditor {
     this.style.set(this.graph ? selectionStyle(this.graph) : null);
     this.merise.set(this.graph ? meriseSelection(this.graph) : null);
     this.useCase.set(this.graph ? useCaseSelection(this.graph) : null);
-    this.alerts.set(
-      this.graph && this.modeName() === 'use-case' ? useCaseAlerts(readDiagram(this.graph)) : [],
-    );
+    this.classShape.set(this.graph ? classSelection(this.graph) : null);
+    const check = ALERTS[this.modeName()];
+    const drawn = this.graph && this.modeName() !== 'free' ? readDiagram(this.graph) : null;
+    this.alerts.set(drawn && check ? check(drawn) : []);
+    this.classTypes.set(drawn?.mode === 'class' ? typeSuggestions(drawn) : []);
     this.takenAttributes.set(this.graph ? this.attributesTaken(this.graph) : []);
     this.isEmpty.set((this.graph?.getDefaultParent().getChildren().length ?? 0) === 0);
   }
@@ -438,6 +468,39 @@ export class DiagramEditor {
       setRelation(this.graph, relation);
       this.refresh();
     }
+  }
+
+  protected changeClassKind(kind: ClassKind | null): void {
+    if (this.graph) {
+      setClassKind(this.graph, kind);
+      this.refresh();
+    }
+  }
+
+  // Le changement part des membres lus dans le dessin, pas de ceux que le panneau montrait.
+  protected changeMembers(change: MembersChange): void {
+    const selection = this.graph ? classSelection(this.graph) : null;
+    if (this.graph && selection) {
+      setMembers(this.graph, change(selection.members));
+      this.refresh();
+    }
+  }
+
+  // Ajoute un membre sans nom à la classe sélectionnée, prêt à être nommé : un attribut
+  // est privé et une opération publique, sauf la valeur d'une énumération.
+  protected addMember(kind: ClassMember['kind']): void {
+    const graph = this.graph;
+    const selection = graph ? classSelection(graph) : null;
+    if (!graph || !selection) {
+      return;
+    }
+    const isValue = selection.kind === 'enumeration' && kind === 'attribute';
+    const visibility = kind === 'attribute' ? ('private' as const) : ('public' as const);
+    const member = { id: freshMemberId(graph), kind, name: '', ...(isValue ? {} : { visibility }) };
+    setMembers(graph, [...selection.members, member]);
+    this.refresh();
+    // Le champ du nouveau membre n'existe qu'au rendu suivant.
+    setTimeout(() => this.classPanel()?.focusLast(kind));
   }
 
   protected changeLink(change: LinkChange): void {

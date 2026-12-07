@@ -1,0 +1,171 @@
+@let target = selection();
+
+<h3>Classe « {{ target.name }} »</h3>
+<div class="kinds" role="group" aria-label="Nature de la classe">
+  @for (entry of kinds; track entry.label) {
+    <button
+      type="button"
+      class="button"
+      [attr.aria-pressed]="target.kind === entry.kind"
+      (click)="kindChanged.emit(entry.kind)"
+    >
+      {{ entry.label }}
+    </button>
+  }
+</div>
+
+@for (group of groups(); track group.kind) {
+  <section [attr.data-kind]="group.kind" [attr.aria-label]="group.title">
+    <div class="group-header">
+      <h4>{{ group.title }}</h4>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        [title]="group.add"
+        [attr.aria-label]="group.add"
+        (click)="memberAdded.emit(group.kind)"
+      >
+        <app-icon name="plus" [size]="14" />
+      </button>
+    </div>
+    @if (group.members.length === 0) {
+      <p class="meta">{{ group.empty }}</p>
+    } @else {
+      <ul class="members">
+        @for (member of group.members; track member.id) {
+          @let plain = isEnumeration() && group.kind === 'attribute';
+          <li class="member" [attr.data-member]="member.id">
+            <div class="row">
+              @if (!plain) {
+                <select
+                  class="visibility"
+                  title="Visibilité"
+                  [attr.aria-label]="'Visibilité de ' + group.one + ' ' + member.name"
+                  (change)="setVisibility(member, $event)"
+                >
+                  <option value="" [selected]="member.visibility === undefined">&nbsp;</option>
+                  @for (entry of visibilities; track entry.visibility) {
+                    <option
+                      [value]="entry.visibility"
+                      [selected]="member.visibility === entry.visibility"
+                      [title]="visibilityLabel(entry.visibility)"
+                    >
+                      {{ entry.symbol }}
+                    </option>
+                  }
+                </select>
+              }
+              <input
+                class="member-name"
+                type="text"
+                maxlength="100"
+                placeholder="nom"
+                [attr.aria-label]="'Nom de ' + group.one + ' ' + ($index + 1)"
+                [value]="member.name"
+                (change)="rename(member, $event)"
+              />
+              @if (!plain) {
+                <input
+                  type="text"
+                  maxlength="100"
+                  [placeholder]="group.kind === 'operation' ? 'type de retour' : 'type'"
+                  list="class-types"
+                  [attr.aria-label]="
+                    (group.kind === 'operation' ? 'Type de retour de ' : 'Type de ') +
+                    group.one +
+                    ' ' +
+                    member.name
+                  "
+                  [value]="member.type ?? ''"
+                  (change)="setType(member, $event)"
+                />
+              }
+              @if (group.kind === 'operation') {
+                <button
+                  type="button"
+                  class="button button-icon button-ghost"
+                  title="Ajouter un paramètre"
+                  [attr.aria-label]="'Ajouter un paramètre à ' + member.name"
+                  [disabled]="(member.parameters ?? []).length >= 10"
+                  (click)="addParameter(member)"
+                >
+                  <app-icon name="plus" [size]="14" />
+                </button>
+              }
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                title="Monter"
+                [attr.aria-label]="'Monter ' + member.name"
+                [disabled]="$first"
+                (click)="move(member, -1)"
+              >
+                <app-icon name="arrow-up" [size]="14" />
+              </button>
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                title="Descendre"
+                [attr.aria-label]="'Descendre ' + member.name"
+                [disabled]="$last"
+                (click)="move(member, 1)"
+              >
+                <app-icon name="arrow-down" [size]="14" />
+              </button>
+              <button
+                type="button"
+                class="button button-icon button-ghost"
+                title="Supprimer"
+                [attr.aria-label]="'Supprimer ' + member.name"
+                (click)="remove(member)"
+              >
+                <app-icon name="trash" [size]="14" />
+              </button>
+            </div>
+            @if (group.kind === 'operation') {
+              @for (parameter of member.parameters ?? []; track $index) {
+                <div class="row parameter">
+                  <input
+                    class="parameter-name"
+                    type="text"
+                    maxlength="100"
+                    placeholder="paramètre"
+                    [attr.aria-label]="'Nom du paramètre ' + ($index + 1) + ' de ' + member.name"
+                    [value]="parameter.name"
+                    (change)="setParameter(member, $index, 'name', $event)"
+                  />
+                  <input
+                    type="text"
+                    maxlength="100"
+                    placeholder="type"
+                    list="class-types"
+                    [attr.aria-label]="'Type du paramètre ' + ($index + 1) + ' de ' + member.name"
+                    [value]="parameter.type ?? ''"
+                    (change)="setParameter(member, $index, 'type', $event)"
+                  />
+                  <button
+                    type="button"
+                    class="button button-icon button-ghost"
+                    title="Supprimer le paramètre"
+                    [attr.aria-label]="
+                      'Supprimer le paramètre ' + ($index + 1) + ' de ' + member.name
+                    "
+                    (click)="removeParameter(member, $index)"
+                  >
+                    <app-icon name="trash" [size]="14" />
+                  </button>
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+<datalist id="class-types">
+  @for (type of types(); track type) {
+    <option [value]="type"></option>
+  }
+</datalist>

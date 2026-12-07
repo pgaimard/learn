@@ -22,6 +22,7 @@ import {
   ACTOR_PERIMETER,
   ACTOR_SHAPE,
   ASSOCIATION_SHAPE,
+  CLASS_SHAPE,
   CONSTRAINT_SHAPE,
   defaultEndArrow,
   edgeFields,
@@ -36,6 +37,16 @@ import {
   TEXT_SHAPE,
   USE_CASE_SHAPE,
 } from './diagram-style';
+import {
+  CLASS_COMPARTMENT_PADDING,
+  CLASS_MEMBER_HEIGHT,
+  classCompartments,
+  classSize,
+  classStereotype,
+  classTitleHeight,
+  compartmentHeight,
+  memberText,
+} from './class-geometry';
 import {
   associationSize,
   associationTitleHeight,
@@ -265,6 +276,68 @@ class MeriseShape extends RectangleShape {
   }
 }
 
+// Classe : sous le nom, un trait puis les attributs, un trait puis les opérations.
+class ClassShape extends RectangleShape {
+  override paintForeground(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    super.paintForeground(c, x, y, w, h);
+    const style = this.style as MeriseStyle | null;
+    if (!style) {
+      return;
+    }
+    const { attributes, operations } = classCompartments(style.members, style.classKind);
+    c.setFontColor(style.fontColor ?? null);
+    c.setFontFamily(style.fontFamily ?? 'sans-serif');
+    c.setFontSize(style.fontSize ?? 13);
+    c.setFontStyle(0);
+    let top = y + classTitleHeight(style.classKind);
+    for (const members of operations === null ? [attributes] : [attributes, operations]) {
+      c.begin();
+      c.moveTo(x, top);
+      c.lineTo(x + w, top);
+      c.stroke();
+      for (const [index, member] of members.entries()) {
+        const middle = top + CLASS_COMPARTMENT_PADDING + (index + 0.5) * CLASS_MEMBER_HEIGHT;
+        const text = memberText(member, style.classKind);
+        c.text(
+          x + ATTRIBUTE_MARGIN,
+          middle,
+          0,
+          0,
+          text,
+          'left',
+          'middle',
+          false,
+          '',
+          'visible',
+          false,
+          0,
+          '',
+        );
+      }
+      top += compartmentHeight(members.length);
+    }
+  }
+}
+
+function isClass(cell: Cell | null | undefined): cell is Cell {
+  return cell?.isVertex() === true && cell.getStyle().shape === CLASS_SHAPE;
+}
+
+// Donne à une classe la hauteur de ses membres et l'élargit pour eux, sans la déplacer.
+// Ne fait rien pour une autre forme.
+export function fitClass(graph: Graph, cell: Cell): void {
+  const geometry = cell.getGeometry();
+  if (!geometry || !isClass(cell)) {
+    return;
+  }
+  const { members, classKind, textSize } = nodeFields(cell.getStyle());
+  const size = classSize(cellText(cell), members, classKind, textSize);
+  const fitted = geometry.clone();
+  fitted.width = Math.max(geometry.width, size.width);
+  fitted.height = size.height;
+  graph.getDataModel().setGeometry(cell, fitted);
+}
+
 // Mode du schéma dessiné dans chaque graphe : il n'est porté par aucune cellule.
 const MODES = new WeakMap<Graph, DiagramMode>();
 
@@ -281,6 +354,7 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   ShapeRegistry.add(CONSTRAINT_SHAPE, ConstraintShape);
   ShapeRegistry.add(ACTOR_SHAPE, ActorShape);
   ShapeRegistry.add(USE_CASE_SHAPE, UseCaseShape);
+  ShapeRegistry.add(CLASS_SHAPE, ClassShape);
   PerimeterRegistry.add(ACTOR_PERIMETER, actorPerimeter);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
@@ -301,6 +375,11 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
     if (cell?.isEdge()) {
       return linkLabel(cell.getStyle(), label ?? '');
     }
+    // Une interface et une énumération s'annoncent au-dessus de leur nom.
+    const stereotype = isClass(cell) ? classStereotype(nodeFields(cell.getStyle()).classKind) : '';
+    if (stereotype !== '') {
+      return `${stereotype}\n${label ?? ''}`;
+    }
     // Le nom d'une association trop long pour sa largeur maximale s'écrit sur deux lignes.
     return cell && isAssociation(cell)
       ? wrapAssociationName(label ?? '', nodeFields(cell.getStyle()).textSize).join('\n')
@@ -315,6 +394,7 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
       fitAssociation(graph, cell);
     }
     fitNote(graph, cell);
+    fitClass(graph, cell);
   };
   // Dans un MCD, un lien relie une entité et une association ; une note ou un texte se
   // relie à tout, pour annoter.
@@ -503,9 +583,15 @@ function nameCells(cells: Cell[], reserved: ReadonlySet<string>): void {
   }
 }
 
-// Une forme copiée emporte les identifiants de ses attributs : le doublon en reçoit de
-// nouveaux, posés sur la cellule comme les identifiants des formes.
-function nameAttributes(cells: Cell[], reserved: ReadonlySet<string>): void {
+// Une forme copiée emporte les identifiants de ses attributs ou de ses membres : le doublon
+// en reçoit de nouveaux, posés sur la cellule comme les identifiants des formes.
+function nameListed(
+  cells: Cell[],
+  reserved: ReadonlySet<string>,
+  key: 'attributes' | 'members',
+  prefix: string,
+): void {
+  const listed = (cell: Cell): { id: string }[] => (cell.getStyle() as MeriseStyle)[key] ?? [];
   // Un attribut garde son identifiant, même réservé : c'est le sien dans le modèle. Seul
   // un second attribut du même identifiant, venu d'une copie, en reçoit un nouveau, pris
   // hors de tout ce qui existe déjà.
@@ -513,31 +599,26 @@ function nameAttributes(cells: Cell[], reserved: ReadonlySet<string>): void {
   const used = new Set<string | null>([
     ...reserved,
     ...seen,
-    ...cells.flatMap((cell) =>
-      ((cell.getStyle() as MeriseStyle).attributes ?? []).map((attribute) => attribute.id),
-    ),
+    ...cells.flatMap((cell) => listed(cell).map((item) => item.id)),
   ]);
   let next = 1;
   for (const cell of cells) {
-    const style = cell.getStyle() as MeriseStyle;
-    if (!style.attributes) {
-      continue;
-    }
-    const attributes = style.attributes.map((attribute) => {
-      if (!seen.has(attribute.id)) {
-        seen.add(attribute.id);
-        return attribute;
+    const items = listed(cell);
+    const named = items.map((item) => {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        return item;
       }
-      while (used.has(`attr-${next}`)) {
+      while (used.has(`${prefix}-${next}`)) {
         next += 1;
       }
-      const id = `attr-${next}`;
+      const id = `${prefix}-${next}`;
       used.add(id);
       seen.add(id);
-      return { ...attribute, id };
+      return { ...item, id };
     });
-    if (attributes.some((attribute, index) => attribute !== style.attributes?.[index])) {
-      cell.setStyle({ ...style, attributes } as MeriseStyle);
+    if (named.some((item, index) => item !== items[index])) {
+      cell.setStyle({ ...cell.getStyle(), [key]: named } as MeriseStyle);
     }
   }
 }
@@ -598,7 +679,8 @@ export function readDiagram(graph: Graph): Diagram {
   const diagram: Diagram = { version: 1, mode: graphMode(graph), nodes: [], edges: [] };
   const cells = descendants(graph.getDefaultParent());
   nameCells(cells, reservedIds(graph));
-  nameAttributes(cells, reservedIds(graph));
+  nameListed(cells, reservedIds(graph), 'attributes', 'attr');
+  nameListed(cells, reservedIds(graph), 'members', 'member');
   readCells(graph.getDefaultParent(), { x: 0, y: 0 }, diagram);
   return diagram;
 }

@@ -2,6 +2,8 @@ import type { CellStyle } from '@maxgraph/core';
 import {
   ArrowKind,
   Cardinality,
+  ClassKind,
+  ClassMember,
   DiagramAttribute,
   DiagramColor,
   DiagramEdge,
@@ -25,9 +27,11 @@ export const ASSOCIATION_SHAPE = 'diagramAssociation';
 export const CONSTRAINT_SHAPE = 'diagramConstraint';
 export const ACTOR_SHAPE = 'diagramActor';
 export const USE_CASE_SHAPE = 'diagramUseCase';
+export const CLASS_SHAPE = 'diagramClass';
 // Contour d'accroche d'un acteur, inscrit sous ce nom dans la bibliothèque (diagram-graph).
 export const ACTOR_PERIMETER = 'diagramActorPerimeter';
 const BOLD = 1;
+const ITALIC = 2;
 
 // Ce que le style d'une cellule porte en plus pour un schéma Merise. La bibliothèque garde
 // ces propriétés sans les lire : elles suivent la cellule quand on la copie ou qu'on annule.
@@ -40,6 +44,9 @@ export type MeriseStyle = CellStyle & {
   // comme un conteneur.
   relation?: UseCaseRelation;
   system?: boolean;
+  // Diagramme de classes : nature de la classe et membres, dessinés sous son nom.
+  classKind?: ClassKind;
+  members?: ClassMember[];
 };
 
 // Hauteur du bandeau qui porte le titre d'un conteneur.
@@ -128,6 +135,8 @@ const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
     fontStyle: BOLD,
     system: true,
   } as CellStyle,
+  // Le nom est en gras, en haut de la forme ; les membres sont dessinés dessous.
+  class: { shape: CLASS_SHAPE, fontStyle: BOLD, verticalAlign: 'top', spacingTop: 4 },
 };
 
 // Nom de forme de la bibliothèque → forme du format ; sans nom, un rectangle.
@@ -144,6 +153,7 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [CONSTRAINT_SHAPE]: 'constraint',
   [ACTOR_SHAPE]: 'actor',
   [USE_CASE_SHAPE]: 'use-case',
+  [CLASS_SHAPE]: 'class',
 };
 
 // Dessin imposé par la nature d'un lien de cas d'utilisation, et ce qu'il affiche.
@@ -201,7 +211,10 @@ function textStyle(size: TextSize | undefined, color = TEXT_COLOR): CellStyle {
   return { fontFamily: FONT_FAMILY, fontColor: color, fontSize: FONT_SIZES[size ?? 'medium'] };
 }
 
-type NodeStyleFields = Pick<DiagramNode, 'shape' | 'attributes' | keyof StyleFields>;
+type NodeStyleFields = Pick<
+  DiagramNode,
+  'shape' | 'attributes' | 'classKind' | 'members' | keyof StyleFields
+>;
 
 export function nodeStyle(node: NodeStyleFields): MeriseStyle {
   const tones = TONES[node.color ?? 'neutral'];
@@ -219,6 +232,10 @@ export function nodeStyle(node: NodeStyleFields): MeriseStyle {
       ? { verticalAlign: 'middle' as const, spacingTop: 0 }
       : {}),
     ...(attributes.length > 0 ? { attributes } : {}),
+    // Le nom d'une classe abstraite s'écrit en italique.
+    ...(node.classKind === 'abstract' ? { fontStyle: BOLD + ITALIC } : {}),
+    ...(node.classKind ? { classKind: node.classKind } : {}),
+    ...(node.members?.length ? { members: node.members } : {}),
   };
 }
 
@@ -272,6 +289,8 @@ export function nodeFields(style: MeriseStyle): NodeStyleFields {
     shape,
     ...styleFields(style, shape === 'text' ? style.fontColor : style.strokeColor),
     ...(style.attributes?.length ? { attributes: style.attributes } : {}),
+    ...(style.classKind ? { classKind: style.classKind } : {}),
+    ...(style.members?.length ? { members: style.members } : {}),
   };
 }
 

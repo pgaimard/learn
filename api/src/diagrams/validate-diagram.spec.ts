@@ -28,6 +28,7 @@ describe('validateDiagram', () => {
     'diagram.example.json',
     'diagram-merise.example.json',
     'diagram-use-case.example.json',
+    'diagram-class.example.json',
   ])('accepte le schéma d’exemple partagé avec le front : %s', (name) => {
     const example: unknown = JSON.parse(
       readFileSync(
@@ -252,6 +253,83 @@ describe('validateDiagram en mode Merise', () => {
     expect(validateDiagram(diagram([node('s', { shape: 'actor' })]))).toEqual([
       'La forme « s » est de type « actor », qui n’existe pas dans un schéma de mode « free ».',
     ]);
+  });
+
+  function classes(nodes: unknown[]): Element {
+    return { version: 1, mode: 'class', nodes, edges: [] };
+  }
+
+  it('accepte les membres d’une classe, avec leur signature', () => {
+    const members = [
+      { id: 'm1', kind: 'attribute', name: 'nom', visibility: 'private' },
+      {
+        id: 'm2',
+        kind: 'operation',
+        name: 'payer',
+        type: 'boolean',
+        parameters: [{ name: 'montant', type: 'float' }, { name: 'date' }],
+      },
+    ];
+    const account = node('c', {
+      shape: 'class',
+      classKind: 'abstract',
+      members,
+    });
+
+    expect(validateDiagram(classes([account]))).toEqual([]);
+  });
+
+  it('réserve la nature de classe et les membres à une classe', () => {
+    const note = node('n', { shape: 'note', classKind: 'interface' });
+
+    expect(validateDiagram(classes([note]))).toEqual([
+      'La forme « n » ne peut porter ni nature de classe ni membres : ce n’est pas une classe.',
+    ]);
+    expect(validateDiagram(diagram([node('c', { shape: 'class' })]))).toEqual([
+      'La forme « c » est de type « class », qui n’existe pas dans un schéma de mode « free ».',
+    ]);
+  });
+
+  it.each([
+    [{ id: 'm', kind: 'method', name: 'a' }, 'kind'],
+    [{ id: 'm', kind: 'attribute', name: 'a', visibility: '+' }, 'visibility'],
+    [
+      { id: 'm', kind: 'operation', name: 'a', parameters: [{ type: 'int' }] },
+      'parameters',
+    ],
+    [
+      {
+        id: 'm',
+        kind: 'operation',
+        name: 'a',
+        parameters: [{ name: 'x', value: 1 }],
+      },
+      'parameters',
+    ],
+  ])('refuse un membre mal formé : %j', (member, property) => {
+    const account = node('c', { shape: 'class', members: [member] });
+
+    expect(validateDiagram(classes([account]))).toEqual([
+      `Valeur non autorisée pour « ${property} » sur le membre « m ».`,
+    ]);
+  });
+
+  it('refuse des paramètres sur un attribut et un identifiant de membre en double', () => {
+    const typed = { id: 'm', kind: 'attribute', name: 'a', parameters: [] };
+    const twice = { id: 'c', kind: 'attribute', name: 'a' };
+
+    expect(
+      validateDiagram(
+        classes([node('c', { shape: 'class', members: [typed] })]),
+      ),
+    ).toEqual([
+      'Le membre « m » ne peut pas avoir de paramètres : ce n’est pas une opération.',
+    ]);
+    expect(
+      validateDiagram(
+        classes([node('c', { shape: 'class', members: [twice] })]),
+      ),
+    ).toEqual(['Identifiant en double dans le schéma : « c ».']);
   });
 
   function merise(nodes: unknown[], edges: unknown[] = []): Element {

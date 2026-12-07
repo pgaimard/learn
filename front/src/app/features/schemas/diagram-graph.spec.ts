@@ -1,4 +1,5 @@
 import { Cell } from '@maxgraph/core';
+import classExample from '../../../../../contracts/diagram-class.example.json';
 import meriseExample from '../../../../../contracts/diagram-merise.example.json';
 import useCaseExample from '../../../../../contracts/diagram-use-case.example.json';
 import example from '../../../../../contracts/diagram.example.json';
@@ -102,6 +103,23 @@ describe('readDiagram', () => {
     const diagram = useCaseExample as Diagram;
 
     expect(roundTrip(diagram)).toEqual(diagram);
+  });
+
+  it('relit à l’identique le diagramme de classes d’exemple partagé avec l’API', () => {
+    const diagram = classExample as Diagram;
+
+    expect(roundTrip(diagram)).toEqual(diagram);
+  });
+
+  it('donne de nouveaux identifiants aux membres d’une classe copiée', () => {
+    const diagram = classExample as Diagram;
+    const [first] = diagram.nodes;
+    const copied = { ...diagram, nodes: [first, { ...first, id: 'copie' }], edges: [] };
+
+    const [original, copy] = roundTrip(copied).nodes;
+
+    expect(original.members?.map((member) => member.id)).toEqual(['payable-payer']);
+    expect(copy.members?.map((member) => member.id)).toEqual(['member-1']);
   });
 
   it('garde une pointe demandée sur un lien Merise, qui n’en a pas par défaut', () => {
