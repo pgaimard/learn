@@ -76,6 +76,33 @@ export const USE_CASE_RELATIONS = [
   'generalization',
 ] as const;
 
+// Nature d'un lien d'un diagramme de classes ; sans elle, c'est une association. Elle fixe
+// aussi le dessin du lien : losange vide (agrégation) ou plein (composition) du côté du
+// départ, qui est le tout ; triangle vide à l'arrivée pour un héritage (generalization), en
+// pointillé pour une réalisation ; pointillé et flèche ouverte pour une dépendance.
+export const CLASS_RELATIONS = [
+  'aggregation',
+  'composition',
+  'generalization',
+  'realization',
+  'dependency',
+] as const;
+
+export const EDGE_RELATIONS = [
+  ...new Set([...USE_CASE_RELATIONS, ...CLASS_RELATIONS]),
+];
+
+// Natures d'un lien de classes qui gardent des bouts d'association : multiplicité, rôle et
+// navigabilité.
+export const WHOLE_RELATIONS: readonly string[] = [
+  'aggregation',
+  'composition',
+];
+
+// Sens dans lequel une association se parcourt, marqué d'une flèche ouverte : vers
+// l'arrivée, vers le départ ou dans les deux sens. Absente : non précisée.
+export const NAVIGABILITIES = ['forward', 'backward', 'both'] as const;
+
 // Formes Merise qui portent des attributs.
 export const ATTRIBUTE_SHAPES: readonly string[] = ['entity', 'association'];
 
@@ -125,6 +152,7 @@ export const MAX_NODE_SIZE = 10000;
 export const MAX_NODE_ATTRIBUTES = 60;
 export const MAX_ATTRIBUTE_NAME = 100;
 export const MAX_EDGE_ROLE = 100;
+export const MAX_EDGE_MULTIPLICITY = 20;
 export const MAX_NODE_MEMBERS = 60;
 export const MAX_MEMBER_NAME = 100;
 export const MAX_MEMBER_TYPE = 100;
@@ -208,8 +236,16 @@ export interface DiagramEdge extends DiagramStyle {
   cardinality?: (typeof CARDINALITIES)[number];
   role?: string;
   relative?: boolean;
-  // Mode cas d'utilisation : inclusion, extension ou généralisation.
-  relation?: (typeof USE_CASE_RELATIONS)[number];
+  // Cas d'utilisation : inclusion, extension ou généralisation. Diagramme de classes :
+  // agrégation, composition, héritage, réalisation ou dépendance.
+  relation?: (typeof EDGE_RELATIONS)[number];
+  // Diagramme de classes, sur une association, une agrégation ou une composition :
+  // multiplicité et rôle de chaque bout, et sens de parcours.
+  sourceMultiplicity?: string;
+  targetMultiplicity?: string;
+  sourceRole?: string;
+  targetRole?: string;
+  navigability?: (typeof NAVIGABILITIES)[number];
 }
 
 // Forme d'une ébauche : sa position et sa taille peuvent manquer.

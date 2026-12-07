@@ -9,7 +9,12 @@ export function diagramText(diagram: Diagram): string {
       ...(node.attributes ?? []).map((attribute) => attribute.name),
       ...(node.members ?? []).map((member) => member.name),
     ]),
-    ...diagram.edges.flatMap((edge) => [edge.label ?? '', edge.role ?? '']),
+    ...diagram.edges.flatMap((edge) => [
+      edge.label ?? '',
+      edge.role ?? '',
+      edge.sourceRole ?? '',
+      edge.targetRole ?? '',
+    ]),
   ];
   return texts
     .map((text) => text.replace(/\s+/g, ' ').trim())

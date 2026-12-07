@@ -511,7 +511,7 @@ modèle conceptuel de données, avec une association réflexive et une identific
 dans la frontière du système, et un lien de chaque nature (association, inclusion, extension,
 généralisation).
 `diagram-class.example.json` est un diagramme de classes UML : une classe, une classe abstraite,
-une interface et une énumération, avec leurs membres.
+une interface et une énumération, avec leurs membres, et un lien de chaque nature.
 L'API vérifie que sa liste blanche accepte les quatre (`validate-diagram.spec.ts`).
 
 Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
@@ -678,9 +678,28 @@ rubrique « UML » d'un projet ; `diagram-class.example.json` en est un exemple.
   facultatif. Chaque partie de la signature est une donnée à part ; l'application écrit
   elle-même « + payer(montant : float) : boolean » ;
 - les attributs d'une énumération sont ses valeurs : seul leur nom s'affiche ;
-- `classKind` et `members` sont refusés sur une autre forme.
+- `classKind` et `members` sont refusés sur une autre forme ;
+- un lien sans `relation` est une association : un trait simple ;
+- `relation` donne la nature des autres liens : `aggregation` et `composition` (le départ est
+  le tout, l'arrivée la partie : losange vide ou plein au départ), `generalization` (héritage :
+  le départ est un cas particulier de l'arrivée, triangle vide à l'arrivée), `realization` (le
+  départ réalise l'interface d'arrivée : pointillé et triangle vide) ou `dependency` (le départ
+  utilise l'arrivée : pointillé et flèche ouverte). Le trait et les pointes en découlent :
+  `dashed`, `startArrow` et `endArrow` sont inutiles sur un lien qui a une `relation`. Les
+  natures du diagramme de cas d'utilisation (`include`, `extend`) sont refusées ici, et celles-ci
+  là-bas ;
+- une association, une agrégation ou une composition peut porter, pour chaque bout,
+  `sourceMultiplicity` et `targetMultiplicity` (`1`, `0..1`, `*`, `1..*`…) et `sourceRole` et
+  `targetRole`, écrits près du bout concerné, de part et d'autre du trait ; `label` reste le nom
+  de l'association ;
+- `navigability` donne le sens dans lequel elle se parcourt, marqué d'une flèche ouverte :
+  `forward` (vers l'arrivée), `backward` (vers le départ) ou `both`. Elle fixe les pointes
+  d'une association. Une agrégation ou une composition, dont le losange occupe le départ,
+  n'accepte que `forward` ;
+- multiplicités, rôles et navigabilité sont refusés sur les autres liens et hors de ce mode.
 
-Limites : 60 membres par classe, 10 paramètres par opération, 100 caractères par nom ou type.
+Limites : 60 membres par classe, 10 paramètres par opération, 100 caractères par nom, type ou
+rôle, 20 par multiplicité.
 
 Par le connecteur, les schémas d'un projet, diagrammes UML compris, se lisent avec
 `read_project_diagram`, se créent vides avec `create_project_diagram` et se retouchent avec

@@ -9,9 +9,10 @@ import {
   DiagramEdge,
   DiagramMode,
   DiagramNode,
+  EdgeRelation,
+  Navigability,
   NodeShape,
   TextSize,
-  UseCaseRelation,
 } from './diagram';
 
 // Traduit le style d'une forme ou d'un lien entre le format des schémas et celui de la
@@ -28,6 +29,8 @@ export const CONSTRAINT_SHAPE = 'diagramConstraint';
 export const ACTOR_SHAPE = 'diagramActor';
 export const USE_CASE_SHAPE = 'diagramUseCase';
 export const CLASS_SHAPE = 'diagramClass';
+// Lien d'un diagramme de classes qui écrit multiplicités et rôles près de ses bouts.
+export const CLASS_LINK_SHAPE = 'diagramClassLink';
 // Contour d'accroche d'un acteur, inscrit sous ce nom dans la bibliothèque (diagram-graph).
 export const ACTOR_PERIMETER = 'diagramActorPerimeter';
 const BOLD = 1;
@@ -42,8 +45,14 @@ export type MeriseStyle = CellStyle & {
   relative?: boolean;
   // Cas d'utilisation : nature du lien, et marque de la frontière du système, dessinée
   // comme un conteneur.
-  relation?: UseCaseRelation;
+  relation?: EdgeRelation;
   system?: boolean;
+  // Diagramme de classes : bouts d'une association.
+  sourceMultiplicity?: string;
+  targetMultiplicity?: string;
+  sourceRole?: string;
+  targetRole?: string;
+  navigability?: Navigability;
   // Diagramme de classes : nature de la classe et membres, dessinés sous son nom.
   classKind?: ClassKind;
   members?: ClassMember[];
@@ -156,12 +165,68 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [CLASS_SHAPE]: 'class',
 };
 
-// Dessin imposé par la nature d'un lien de cas d'utilisation, et ce qu'il affiche.
-const RELATIONS: Record<UseCaseRelation, { end: ArrowKind; dashed: boolean; label: string }> = {
-  include: { end: 'open', dashed: true, label: '«include»' },
-  extend: { end: 'open', dashed: true, label: '«extend»' },
-  generalization: { end: 'triangle', dashed: false, label: '' },
+// Dessin imposé par la nature d'un lien, et ce qu'il affiche.
+interface RelationDrawing {
+  start: ArrowKind;
+  end: ArrowKind;
+  dashed: boolean;
+  label: string;
+}
+
+const RELATIONS: Record<EdgeRelation, RelationDrawing> = {
+  include: { start: 'none', end: 'open', dashed: true, label: '«include»' },
+  extend: { start: 'none', end: 'open', dashed: true, label: '«extend»' },
+  generalization: { start: 'none', end: 'triangle', dashed: false, label: '' },
+  // Le losange est du côté du tout, qui est le départ.
+  aggregation: { start: 'diamond', end: 'none', dashed: false, label: '' },
+  composition: { start: 'diamond-filled', end: 'none', dashed: false, label: '' },
+  realization: { start: 'none', end: 'triangle', dashed: true, label: '' },
+  dependency: { start: 'none', end: 'open', dashed: true, label: '' },
 };
+
+// Natures d'un lien de classes qui gardent des bouts d'association.
+const WHOLE_RELATIONS: EdgeRelation[] = ['aggregation', 'composition'];
+
+// Vrai si un lien de cette nature porte multiplicités, rôles et navigabilité.
+export function hasAssociationEnds(relation: EdgeRelation | undefined): boolean {
+  return relation === undefined || WHOLE_RELATIONS.includes(relation);
+}
+
+type AssociationEnds = Pick<
+  DiagramEdge,
+  'sourceMultiplicity' | 'targetMultiplicity' | 'sourceRole' | 'targetRole' | 'navigability'
+>;
+
+// Bouts d'association d'un lien ou d'un style ; les textes vides sont omis.
+function associationEnds(from: AssociationEnds & { relation?: EdgeRelation }): AssociationEnds {
+  if (!hasAssociationEnds(from.relation)) {
+    return {};
+  }
+  return {
+    ...(from.sourceMultiplicity ? { sourceMultiplicity: from.sourceMultiplicity } : {}),
+    ...(from.targetMultiplicity ? { targetMultiplicity: from.targetMultiplicity } : {}),
+    ...(from.sourceRole ? { sourceRole: from.sourceRole } : {}),
+    ...(from.targetRole ? { targetRole: from.targetRole } : {}),
+    ...(from.navigability ? { navigability: from.navigability } : {}),
+  };
+}
+
+// Pointes d'un lien : celles de sa nature, puis la flèche ouverte de sa navigabilité, sinon
+// celles qu'il donne.
+function arrows(
+  edge: Partial<DiagramEdge>,
+  ends: AssociationEnds,
+  defaultEnd: ArrowKind,
+): { start: ArrowKind; end: ArrowKind } {
+  const typed = edge.relation ? RELATIONS[edge.relation] : null;
+  const way = ends.navigability;
+  const free = way ? 'none' : null;
+  return {
+    start:
+      typed?.start ?? (way && way !== 'forward' ? 'open' : (free ?? edge.startArrow ?? 'none')),
+    end: way && way !== 'backward' ? 'open' : (typed?.end ?? free ?? edge.endArrow ?? defaultEnd),
+  };
+}
 
 // Pointe de la bibliothèque pour chaque pointe du format : son nom, si elle est pleine, sa taille.
 interface Marker {
@@ -245,8 +310,13 @@ export function edgeStyle(
   defaultEnd: ArrowKind = 'arrow',
 ): MeriseStyle {
   const typed = edge.relation ? RELATIONS[edge.relation] : null;
+  const ends = associationEnds(edge);
+  const { start, end } = arrows(edge, ends, defaultEnd);
+  const labelled = Object.keys(ends).some((key) => key !== 'navigability');
   return {
     ...(edge.relation ? { relation: edge.relation } : {}),
+    ...ends,
+    ...(labelled ? { shape: CLASS_LINK_SHAPE } : {}),
     ...(edge.cardinality ? { cardinality: edge.cardinality } : {}),
     ...(edge.role ? { role: edge.role } : {}),
     ...(edge.relative === true ? { relative: true } : {}),
@@ -254,8 +324,8 @@ export function edgeStyle(
     strokeColor: TONES[edge.color ?? 'neutral'].stroke,
     strokeWidth: edge.strokeWidth ?? 1,
     labelBackgroundColor: SURFACE,
-    ...markerStyle('start', typed ? 'none' : (edge.startArrow ?? 'none')),
-    ...markerStyle('end', typed?.end ?? edge.endArrow ?? defaultEnd),
+    ...markerStyle('start', start),
+    ...markerStyle('end', end),
     dashed: typed ? typed.dashed : edge.dashed === true,
     ...(edge.routing === 'orthogonal' ? { edgeStyle: ORTHOGONAL } : {}),
   };
@@ -304,17 +374,19 @@ type EdgeFields = Pick<
   | 'role'
   | 'relative'
   | 'relation'
+  | keyof AssociationEnds
 > &
   StyleFields;
 
 // Tracé et style d'un lien, relus dans le style que lui a donné edgeStyle.
 export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'): EdgeFields {
-  // La nature d'un lien de cas d'utilisation fixe ses pointes et son trait : ils ne
-  // s'enregistrent pas.
+  const ends = associationEnds(style);
+  // La nature d'un lien fixe ses pointes et son trait : ils ne s'enregistrent pas.
   if (style.relation) {
     return {
       ...(style.edgeStyle === ORTHOGONAL ? { routing: 'orthogonal' as const } : {}),
       relation: style.relation,
+      ...ends,
       ...styleFields(style, style.strokeColor),
     };
   }
@@ -323,9 +395,11 @@ export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'):
   const end = arrowKind(style.endArrow, style.endFill) ?? defaultEnd;
   return {
     ...(style.edgeStyle === ORTHOGONAL ? { routing: 'orthogonal' as const } : {}),
-    ...(start === 'none' ? {} : { startArrow: start }),
-    ...(end === defaultEnd ? {} : { endArrow: end }),
+    // La navigabilité d'une association fixe ses pointes, elle aussi.
+    ...(start === 'none' || ends.navigability ? {} : { startArrow: start }),
+    ...(end === defaultEnd || ends.navigability ? {} : { endArrow: end }),
     ...(style.dashed === true ? { dashed: true } : {}),
+    ...ends,
     ...(style.cardinality ? { cardinality: style.cardinality } : {}),
     ...(style.role ? { role: style.role } : {}),
     ...(style.relative === true ? { relative: true } : {}),

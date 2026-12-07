@@ -231,7 +231,7 @@ describe('validateDiagram en mode Merise', () => {
     ];
 
     expect(validateDiagram(diagram(nodes, [typed]))).toEqual([
-      'Le lien « e » est une inclusion, une extension ou une généralisation : cela n’existe que dans un diagramme de cas d’utilisation.',
+      'Le lien « e » a une nature (« relation ») : cela n’existe que dans un diagramme de cas d’utilisation ou de classes.',
     ]);
     expect(
       validateDiagram({ ...diagram(cases, [typed]), mode: 'use-case' }),
@@ -255,9 +255,89 @@ describe('validateDiagram en mode Merise', () => {
     ]);
   });
 
-  function classes(nodes: unknown[]): Element {
-    return { version: 1, mode: 'class', nodes, edges: [] };
+  function classes(nodes: unknown[], edges: unknown[] = []): Element {
+    return { version: 1, mode: 'class', nodes, edges };
   }
+
+  const PAIR = [node('a', { shape: 'class' }), node('b', { shape: 'class' })];
+
+  it.each([
+    'aggregation',
+    'composition',
+    'generalization',
+    'realization',
+    'dependency',
+  ])('accepte un lien de classes de nature %s', (relation) => {
+    const typed = { ...edge('e', 'a', 'b'), relation };
+
+    expect(validateDiagram(classes(PAIR, [typed]))).toEqual([]);
+  });
+
+  it('réserve chaque nature de lien à son mode', () => {
+    const included = { ...edge('e', 'a', 'b'), relation: 'include' };
+    const composed = { ...edge('e', 'a', 'b'), relation: 'composition' };
+    const cases = [
+      node('a', { shape: 'use-case' }),
+      node('b', { shape: 'use-case' }),
+    ];
+
+    expect(validateDiagram(classes(PAIR, [included]))).toEqual([
+      'Le lien « e » est de nature « include », qui n’existe pas dans un schéma de mode « class » : aggregation, composition, generalization, realization, dependency.',
+    ]);
+    expect(
+      validateDiagram({ ...diagram(cases, [composed]), mode: 'use-case' }),
+    ).toEqual([
+      'Le lien « e » est de nature « composition », qui n’existe pas dans un schéma de mode « use-case » : include, extend, generalization.',
+    ]);
+  });
+
+  it('accepte multiplicités, rôles et navigabilité sur une association ou une composition', () => {
+    const ends = {
+      sourceMultiplicity: '1',
+      targetMultiplicity: '0..*',
+      sourceRole: 'commande',
+      targetRole: 'lignes',
+    };
+    const association = {
+      ...edge('e', 'a', 'b'),
+      ...ends,
+      navigability: 'both',
+    };
+    const composition = {
+      ...edge('f', 'a', 'b'),
+      ...ends,
+      relation: 'composition',
+      navigability: 'forward',
+    };
+
+    expect(validateDiagram(classes(PAIR, [association, composition]))).toEqual(
+      [],
+    );
+  });
+
+  it('refuse les bouts d’association ailleurs, et une composition parcourue vers son tout', () => {
+    const refusal =
+      'Le lien « e » porte une multiplicité, un rôle ou une navigabilité : ce doit être une association, une agrégation ou une composition d’un diagramme de classes.';
+    const inherited = {
+      ...edge('e', 'a', 'b'),
+      relation: 'generalization',
+      targetMultiplicity: '1',
+    };
+    const free = { ...edge('e', 'a', 'b'), navigability: 'forward' };
+    const backward = {
+      ...edge('e', 'a', 'b'),
+      relation: 'aggregation',
+      navigability: 'both',
+    };
+
+    expect(validateDiagram(classes(PAIR, [inherited]))).toEqual([refusal]);
+    expect(validateDiagram(diagram([node('a'), node('b')], [free]))).toEqual([
+      refusal,
+    ]);
+    expect(validateDiagram(classes(PAIR, [backward]))).toEqual([
+      'Le lien « e » est une agrégation ou une composition : sa navigabilité ne peut être que « forward », vers l’arrivée.',
+    ]);
+  });
 
   it('accepte les membres d’une classe, avec leur signature', () => {
     const members = [

@@ -39,10 +39,20 @@ import {
   setMembers,
   typeSuggestions,
 } from './class-editing';
+import {
+  classLinkAlerts,
+  ClassLinkChange,
+  classLinkSelection,
+  ClassLinkSelection,
+  setClassLink,
+  setClassRelation,
+} from './class-link-editing';
+import { ClassLinkPanel } from './class-link-panel';
 import { ClassPanel, MembersChange } from './class-panel';
 import {
   ClassKind,
   ClassMember,
+  ClassRelation,
   Diagram,
   DiagramAttribute,
   DiagramMode,
@@ -131,7 +141,7 @@ const INSERT_SHIFT = 20;
 // Vérifications légères propres à un mode, montrées sous la zone de dessin.
 const ALERTS: Partial<Record<DiagramMode, (diagram: Diagram) => string[]>> = {
   'use-case': useCaseAlerts,
-  class: classAlerts,
+  class: (diagram) => [...classAlerts(diagram), ...classLinkAlerts(diagram)],
 };
 
 // Éditeur de schémas, dans une fenêtre qui occupe presque tout l'écran. Il reçoit un schéma,
@@ -139,7 +149,15 @@ const ALERTS: Partial<Record<DiagramMode, (diagram: Diagram) => string[]>> = {
 // laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [ClassPanel, DiagramMenu, DiagramStyleBar, Icon, MerisePanel, UseCasePanel],
+  imports: [
+    ClassLinkPanel,
+    ClassPanel,
+    DiagramMenu,
+    DiagramStyleBar,
+    Icon,
+    MerisePanel,
+    UseCasePanel,
+  ],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -214,6 +232,8 @@ export class DiagramEditor {
   protected readonly useCase = signal<UseCaseSelection | null>(null);
   // Diagramme de classes : classe sélectionnée, dont le panneau montre les membres.
   protected readonly classShape = signal<ClassSelection | null>(null);
+  // Diagramme de classes : lien sélectionné, dont le panneau montre la nature et les bouts.
+  protected readonly classLink = signal<ClassLinkSelection | null>(null);
   // Types proposés au panneau des classes : ceux d'UML et les classes du diagramme.
   protected readonly classTypes = signal<string[]>([]);
   protected readonly alerts = signal<string[]>([]);
@@ -404,6 +424,7 @@ export class DiagramEditor {
     this.merise.set(this.graph ? meriseSelection(this.graph) : null);
     this.useCase.set(this.graph ? useCaseSelection(this.graph) : null);
     this.classShape.set(this.graph ? classSelection(this.graph) : null);
+    this.classLink.set(this.graph ? classLinkSelection(this.graph) : null);
     const check = ALERTS[this.modeName()];
     const drawn = this.graph && this.modeName() !== 'free' ? readDiagram(this.graph) : null;
     this.alerts.set(drawn && check ? check(drawn) : []);
@@ -466,6 +487,20 @@ export class DiagramEditor {
   protected changeRelation(relation: UseCaseRelation | null): void {
     if (this.graph) {
       setRelation(this.graph, relation);
+      this.refresh();
+    }
+  }
+
+  protected changeClassRelation(relation: ClassRelation | null): void {
+    if (this.graph) {
+      setClassRelation(this.graph, relation);
+      this.refresh();
+    }
+  }
+
+  protected changeClassLink(change: ClassLinkChange): void {
+    if (this.graph) {
+      setClassLink(this.graph, change);
       this.refresh();
     }
   }

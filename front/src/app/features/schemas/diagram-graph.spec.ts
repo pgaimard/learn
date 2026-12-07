@@ -4,7 +4,7 @@ import meriseExample from '../../../../../contracts/diagram-merise.example.json'
 import useCaseExample from '../../../../../contracts/diagram-use-case.example.json';
 import example from '../../../../../contracts/diagram.example.json';
 import { Diagram } from './diagram';
-import { createGraph, drawDiagram, readDiagram } from './diagram-graph';
+import { createGraph, drawDiagram, endLabelPlace, readDiagram } from './diagram-graph';
 import { renderDiagram } from './diagram-renderer';
 
 function roundTrip(diagram: Diagram): Diagram {
@@ -270,5 +270,23 @@ describe('renderDiagram en mode Merise', () => {
     );
 
     expect(written).toEqual(expect.arrayContaining(['est rattachée', 'administrativement à']));
+  });
+});
+
+describe('endLabelPlace', () => {
+  it('écrit au-dessus et au-dessous d’un trait horizontal, au-delà de la forme', () => {
+    const end = { x: 100, y: 50 };
+
+    expect(endLabelPlace(end, { x: 300, y: 50 }, 20, 1)).toEqual({ x: 128, y: 39 });
+    expect(endLabelPlace(end, { x: 300, y: 50 }, 20, -1)).toEqual({ x: 128, y: 61 });
+    // Vers la gauche, le texte reste au-dessus pour le même côté.
+    expect(endLabelPlace(end, { x: 0, y: 50 }, 20, 1)).toEqual({ x: 72, y: 39 });
+  });
+
+  it('écrit à droite et à gauche d’un trait vertical, sans le toucher', () => {
+    const end = { x: 100, y: 50 };
+
+    expect(endLabelPlace(end, { x: 100, y: 200 }, 20, 1)).toEqual({ x: 121, y: 68 });
+    expect(endLabelPlace(end, { x: 100, y: 200 }, 20, -1)).toEqual({ x: 79, y: 68 });
   });
 });
