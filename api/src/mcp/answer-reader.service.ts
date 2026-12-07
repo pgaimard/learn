@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ContentNode } from '../courses/content/content-node.js';
 import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
 import { CoursesService } from '../courses/courses.service.js';
+import { isAiCorrection } from '../exercises/ai-correction.js';
 import type {
   ExerciseAttempt,
   QuizAnswers,
@@ -80,8 +81,39 @@ function quizMarkdown(quiz: ContentNode, checked: boolean[][]): string {
   return questions.join('\n\n');
 }
 
-// Ce que l'IA lit des réponses données aux exercices et aux QCM d'un cours. Lecture
-// seule : ni les réponses ni les notes ne se modifient par le connecteur.
+// Bloc de correction : un encadré « correction », « (Claude) » quand l'IA l'a écrit.
+function correctionMarkdown(block: ContentNode, losses: Set<string>): string {
+  const body = contentToMarkdown({ type: 'doc', content: block.content ?? [] });
+  body.losses.forEach((loss) => losses.add(loss));
+  const author = isAiCorrection(block) ? ' (Claude)' : '';
+  const lines = body.markdown.trim().split('\n');
+  return [`> [!correction]${author}`, ...lines.map((line) => `> ${line}`)]
+    .join('\n')
+    .replace(/> $/gm, '>');
+}
+
+// Réponse rédigée, avec ses corrections. Chaque bloc de la réponse est précédé de son
+// numéro, qui sert à placer une correction ; les blocs de correction n'en ont pas.
+function answerMarkdown(answer: ContentNode): {
+  markdown: string;
+  losses: string[];
+} {
+  const losses = new Set<string>();
+  let rank = 0;
+  const parts = (answer.content ?? []).map((block) => {
+    if (block.type === 'correction') {
+      return correctionMarkdown(block, losses);
+    }
+    rank++;
+    const written = contentToMarkdown({ type: 'doc', content: [block] });
+    written.losses.forEach((loss) => losses.add(loss));
+    return `<!-- bloc ${rank} -->\n${written.markdown.trim()}`;
+  });
+  return { markdown: `${parts.join('\n\n')}\n`, losses: [...losses] };
+}
+
+// Ce que l'IA lit des réponses données aux exercices et aux QCM d'un cours. Les réponses
+// ne se modifient pas ici : la correction passe par AnswerWriterService.
 @Injectable()
 export class AnswerReaderService {
   constructor(
@@ -154,7 +186,9 @@ export class AnswerReaderService {
       };
     }
     if (attempt.kind === 'exercise') {
-      return contentToMarkdown(attempt.answer as ContentNode);
+      return answerMarkdown(
+        attempt.correction ?? (attempt.answer as ContentNode),
+      );
     }
     const { checked } = attempt.answer as QuizAnswers;
     if (target?.kind !== 'quiz') {

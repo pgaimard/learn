@@ -1379,6 +1379,10 @@
   content: 'Correction';
 }
 
+.course-content .correction[data-author='ai']::before {
+  content: 'Correction de Claude';
+}
+
 .course-content .correction > :last-child {
   margin-bottom: 0;
 }

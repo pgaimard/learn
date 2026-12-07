@@ -256,7 +256,12 @@ export const NODE_RULES: Record<string, NodeRule> = {
   exerciseSolution: { children: EXERCISE_BLOCKS, minChildren: 1 },
   // Bloc de correction, ajouté à une réponse validée. Il ne se place qu'au premier niveau
   // de la correction d'une réponse, nulle part ailleurs.
-  correction: { children: EXERCISE_BLOCKS, minChildren: 1 },
+  // « author » : « ai » quand l'IA l'a écrit, absent quand c'est l'utilisateur.
+  correction: {
+    children: EXERCISE_BLOCKS,
+    minChildren: 1,
+    attrs: { author: isNullable(isOneOf(['ai'])) },
+  },
   hardBreak: { children: 'none' },
 };
 
