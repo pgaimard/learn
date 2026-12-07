@@ -25,6 +25,7 @@ export interface DiagramOperationInput {
   cardinality?: string;
   role?: string;
   relative?: boolean;
+  relation?: string;
   color?: string;
   strokeWidth?: number;
   textSize?: string;
@@ -53,6 +54,7 @@ const EDGE_FIELDS = [
   'cardinality',
   'role',
   'relative',
+  'relation',
   ...STYLE_FIELDS,
 ] as const;
 

@@ -1,7 +1,7 @@
 <div class="page-header rubric-header">
-  <h2 id="diagrams-title">Schémas</h2>
+  <h2 [id]="texts().id">{{ texts().title }}</h2>
   <button type="button" class="button" (click)="add()">
-    <app-icon name="plus" />Nouveau schéma
+    <app-icon name="plus" />{{ texts().add }}
   </button>
 </div>
 
@@ -12,7 +12,7 @@
 </div>
 
 @if (diagrams().length === 0) {
-  <p class="empty">Aucun schéma pour l’instant.</p>
+  <p class="empty">{{ texts().empty }}</p>
 } @else {
   <ul class="diagram-grid">
     @for (diagram of diagrams(); track diagram.id) {
@@ -20,22 +20,35 @@
         <button
           type="button"
           class="preview"
-          [attr.aria-label]="'Ouvrir le schéma ' + diagram.name"
+          [attr.aria-label]="'Ouvrir le ' + texts().one + ' ' + diagram.name"
           (click)="open(diagram)"
         >
           @if (diagram.diagram.nodes.length === 0) {
-            <span class="meta">Schéma vide</span>
+            <span class="meta">{{ kind() === 'uml' ? 'Diagramme vide' : 'Schéma vide' }}</span>
           } @else {
             <app-diagram-preview [diagram]="diagram.diagram" />
           }
         </button>
         <div class="diagram-bottom">
-          <h3>{{ diagram.name }}</h3>
+          <div class="diagram-name">
+            <h3>{{ diagram.name }}</h3>
+            @if (kind() === 'uml') {
+              <span class="meta">{{ typeOf(diagram) }}</span>
+            }
+          </div>
           <span class="diagram-actions">
+            <a
+              class="button button-icon button-ghost"
+              [routerLink]="['/modelisation', projectId(), 'schemas', diagram.id, 'versions']"
+              [attr.aria-label]="'Versions précédentes du ' + texts().one + ' ' + diagram.name"
+              title="Versions précédentes"
+            >
+              <app-icon name="history" />
+            </a>
             <button
               type="button"
               class="button button-icon button-ghost"
-              [attr.aria-label]="'Renommer le schéma ' + diagram.name"
+              [attr.aria-label]="'Renommer le ' + texts().one + ' ' + diagram.name"
               title="Renommer"
               (click)="rename(diagram)"
             >
@@ -44,7 +57,7 @@
             <button
               type="button"
               class="button button-icon button-ghost"
-              [attr.aria-label]="'Supprimer le schéma ' + diagram.name"
+              [attr.aria-label]="'Supprimer le ' + texts().one + ' ' + diagram.name"
               title="Supprimer"
               (click)="remove(diagram)"
             >

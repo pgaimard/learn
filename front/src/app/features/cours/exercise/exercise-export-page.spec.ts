@@ -50,6 +50,7 @@ function answer(exerciseKey: string, text: string, submittedAt: string | null): 
     exerciseKey,
     kind: 'exercise',
     answer: documentOf(text),
+    correction: null,
     score: 14,
     maxScore: 20,
     submittedAt,

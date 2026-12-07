@@ -14,6 +14,13 @@ export interface AttemptSummary {
   submittedAt: string;
 }
 
+// Réponse donnée dans un cours, sans son contenu : validée, ou brouillon (submittedAt null).
+export interface AttemptRecord extends Omit<AttemptSummary, 'submittedAt'> {
+  exerciseKey: string;
+  submittedAt: string | null;
+  updatedAt: string;
+}
+
 // Cases cochées d'un QCM : une liste par question, un booléen par choix.
 export interface QuizAnswers {
   checked: boolean[][];
@@ -23,6 +30,9 @@ export interface Attempt extends Omit<AttemptSummary, 'submittedAt'> {
   // Réponse rédigée d'un exercice, ou cases cochées d'un QCM ; null pour un QCM validé
   // avant que ses cases ne soient gardées.
   answer: ContentNode | QuizAnswers | null;
+  // Réponse validée d'un exercice, annotée de corrections ; null tant qu'elle n'est pas
+  // corrigée.
+  correction: ContentNode | null;
   // null : c'est le brouillon en cours.
   submittedAt: string | null;
 }
@@ -93,6 +103,11 @@ export class ExerciseAttemptsService {
     return this.http.get<ExerciseAnswer[]>(`/api/courses/${courseId}/exercise-answers`);
   }
 
+  // Toutes les réponses données dans le cours, brouillons compris, sans leur contenu.
+  history(courseId: number): Observable<AttemptRecord[]> {
+    return this.http.get<AttemptRecord[]>(`/api/courses/${courseId}/exercise-attempts`);
+  }
+
   find(id: number): Observable<Attempt> {
     return this.http.get<Attempt>(`/api/exercise-attempts/${id}`);
   }
@@ -100,6 +115,11 @@ export class ExerciseAttemptsService {
   // Rouvre une réponse validée : elle redevient le brouillon de son exercice.
   reopen(id: number): Observable<Attempt> {
     return this.http.post<Attempt>(`/api/exercise-attempts/${id}/reopen`, {});
+  }
+
+  // Enregistre la réponse annotée de ses corrections ; la réponse d'origine est gardée.
+  correct(id: number, correction: ContentNode): Observable<Attempt> {
+    return this.http.put<Attempt>(`/api/exercise-attempts/${id}/correction`, { correction });
   }
 
   grade(id: number, score: number | null): Observable<Attempt> {

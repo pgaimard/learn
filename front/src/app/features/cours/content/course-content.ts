@@ -25,6 +25,9 @@ import { revealPosition } from '../editor/sections/section-folding';
 import { SlashMenuState } from '../editor/slash/slash-menu-state';
 import { CodeBlockTarget } from '../editor/selection/selection-watcher';
 import { createCourseExtensions } from './course-extensions';
+import { setCorrecting } from '../correction/correction';
+import { AttemptRecord } from '../exercise/exercise-attempts.service';
+import { showExerciseProgress } from '../exercise/exercise-progress';
 import { MentionTerm, setMentionTerms } from './term-mentions';
 
 // Affiche un contenu (cours ou définition d'un terme) avec le moteur de l'éditeur : le rendu est le même
@@ -95,6 +98,12 @@ export class CourseContent {
 
   // Éditeur des exercices d'un cours : le seul où s'insèrent un QCM et un exercice.
   readonly exercises = input(false);
+  // Réponses données aux exercices du cours, sans leur contenu : chaque exercice affiché
+  // dit où l'on en est et montre son historique.
+  readonly exerciseRecords = input<AttemptRecord[]>([]);
+  // Correction d'une réponse validée : la réponse est figée, on n'y ajoute que des
+  // corrections.
+  readonly correcting = input(false);
 
   // Termes à rendre cliquables dans le texte, en lecture.
   readonly terms = input<MentionTerm[]>([]);
@@ -208,6 +217,19 @@ export class CourseContent {
       );
       this.focusBlock(untracked(this.startBlock));
     });
+    effect(() => {
+      const records = this.exerciseRecords();
+      if (this.editor() && !this.editable()) {
+        const exercises = this.host.nativeElement.querySelectorAll<HTMLElement>('.exercise');
+        for (const exercise of exercises) {
+          const key = exercise.dataset['key'];
+          showExerciseProgress(
+            exercise,
+            records.filter((record) => record.kind === 'exercise' && record.exerciseKey === key),
+          );
+        }
+      }
+    });
     // Les QCM commencés retrouvent leurs cases, une fois le cours dessiné.
     effect(() => {
       const drafts = this.quizDrafts();
@@ -239,6 +261,13 @@ export class CourseContent {
       const view = this.editor()?.view;
       if (view) {
         setBookmarkBlock(view, block);
+      }
+    });
+    effect(() => {
+      const correcting = this.correcting();
+      const view = this.editor()?.view;
+      if (view) {
+        setCorrecting(view, correcting);
       }
     });
     effect(() => {
@@ -292,7 +321,7 @@ export class CourseContent {
   }
 
   // Retrouve dans le document l'exercice dessiné par cet élément, et le fait ouvrir.
-  private openExercise(element: HTMLElement): void {
+  private openExercise(element: HTMLElement, attemptId?: number): void {
     const editor = this.editor();
     if (!editor) {
       return;
@@ -301,7 +330,7 @@ export class CourseContent {
     for (let depth = $pos.depth; depth >= 0; depth--) {
       const node = $pos.node(depth);
       if (node.type.name === 'exercise') {
-        this.exerciseOpened.emit(openedExercise(node));
+        this.exerciseOpened.emit({ ...openedExercise(node), attemptId });
         return;
       }
     }
@@ -326,10 +355,12 @@ export class CourseContent {
       this.termOpened.emit(Number(mention.dataset['termId']));
       return;
     }
-    const exercise = image.closest('.exercise-open')?.closest<HTMLElement>('.exercise');
-    if (exercise) {
+    const opener = image.closest<HTMLElement>('.exercise-open, .exercise-attempt');
+    const exercise = opener?.closest<HTMLElement>('.exercise');
+    if (opener && exercise) {
       event.preventDefault();
-      this.openExercise(exercise);
+      const attempt = opener.dataset['attempt'];
+      this.openExercise(exercise, attempt === undefined ? undefined : Number(attempt));
       return;
     }
     const slideshow = image.closest<HTMLElement>('.slideshow');

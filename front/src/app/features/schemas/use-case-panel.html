@@ -1,0 +1,23 @@
+@let target = selection();
+
+<h3>Lien</h3>
+<p class="meta">De « {{ target.source }} » vers « {{ target.target }} »</p>
+<div class="relations" role="group" aria-label="Nature du lien">
+  @for (link of links; track link.label) {
+    <button
+      type="button"
+      class="button"
+      [title]="link.hint"
+      [attr.aria-pressed]="target.relation === link.relation"
+      (click)="relationChanged.emit(link.relation)"
+    >
+      {{ link.label }}
+    </button>
+  }
+</div>
+@for (link of links; track link.label) {
+  @if (target.relation === link.relation) {
+    <p class="meta">{{ link.hint }}</p>
+  }
+}
+<p class="meta">La nature du lien fixe son trait et sa pointe.</p>

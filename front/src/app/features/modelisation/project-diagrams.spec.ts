@@ -1,6 +1,7 @@
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
@@ -13,6 +14,13 @@ const EMPTY: Diagram = { version: 1, mode: 'free', nodes: [], edges: [] };
 const DRAWN: Diagram = {
   ...EMPTY,
   nodes: [{ id: 'api', shape: 'rectangle', x: 0, y: 0, width: 120, height: 60, text: 'API' }],
+};
+const USE_CASES: ProjectDiagram = {
+  id: 9,
+  name: 'Boutique',
+  diagram: { ...EMPTY, mode: 'use-case' },
+  revision: 1,
+  updatedAt: '2026-12-02T10:00:00.000Z',
 };
 const DEPLOYMENT: ProjectDiagram = {
   id: 7,
@@ -42,17 +50,22 @@ describe('ProjectDiagrams', () => {
     fixture.detectChanges();
   }
 
-  function setup(diagrams: ProjectDiagram[] = [DEPLOYMENT]): void {
+  function setup(
+    diagrams: ProjectDiagram[] = [DEPLOYMENT],
+    kind: 'schemas' | 'uml' = 'schemas',
+  ): void {
     vi.resetAllMocks();
     service.list.mockReturnValue(of(diagrams));
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: DialogService, useValue: dialog },
         { provide: ProjectDiagramService, useValue: service },
       ],
     });
     fixture = TestBed.createComponent(ProjectDiagrams);
     fixture.componentRef.setInput('projectId', 4);
+    fixture.componentRef.setInput('kind', kind);
     fixture.detectChanges();
   }
 
@@ -99,8 +112,32 @@ describe('ProjectDiagrams', () => {
     click('Nouveau schéma');
     await settle();
 
-    expect(service.create).toHaveBeenCalledWith(4, 'Déploiement');
+    expect(service.create).toHaveBeenCalledWith(4, 'Déploiement', undefined);
     expect(await renderEditor()).not.toBeNull();
+  });
+
+  it('ne montre dans chaque rubrique que ses schémas', () => {
+    setup([DEPLOYMENT, USE_CASES]);
+    expect(element().querySelectorAll('.diagram')).toHaveLength(1);
+    expect(element().querySelector('.diagram h3')?.textContent).toBe('Déploiement');
+
+    TestBed.resetTestingModule();
+    setup([DEPLOYMENT, USE_CASES], 'uml');
+    expect(element().querySelectorAll('.diagram')).toHaveLength(1);
+    expect(element().querySelector('.diagram h3')?.textContent).toBe('Boutique');
+    expect(element().textContent).toContain('Cas d’utilisation');
+  });
+
+  it('crée un diagramme UML avec son type', async () => {
+    setup([], 'uml');
+    dialog.prompt.mockResolvedValue('Boutique');
+    service.create.mockReturnValue(of(USE_CASES));
+
+    click('Nouveau diagramme');
+    await settle();
+
+    expect(service.create).toHaveBeenCalledWith(4, 'Boutique', 'use-case');
+    expect(element().querySelector('.diagram h3')?.textContent).toBe('Boutique');
   });
 
   it('enregistre le dessin une fois les modifications posées, avec la révision lue', async () => {

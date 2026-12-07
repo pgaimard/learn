@@ -7,6 +7,9 @@ import {
   Graph,
   GraphPluginConstructor,
   InternalEvent,
+  Perimeter,
+  PerimeterFunction,
+  PerimeterRegistry,
   Point,
   Rectangle,
   RectangleShape,
@@ -16,6 +19,8 @@ import {
 import { Diagram, DiagramEdge, DiagramMode, DiagramNode, DiagramPoint } from './diagram';
 import { spreadAnchors } from './diagram-anchors';
 import {
+  ACTOR_PERIMETER,
+  ACTOR_SHAPE,
   ASSOCIATION_SHAPE,
   CONSTRAINT_SHAPE,
   defaultEndArrow,
@@ -29,6 +34,7 @@ import {
   nodeStyle,
   NOTE_SHAPE,
   TEXT_SHAPE,
+  USE_CASE_SHAPE,
 } from './diagram-style';
 import {
   associationSize,
@@ -85,6 +91,41 @@ class TextShape extends RectangleShape {}
 class GroupShape extends RectangleShape {}
 // Contrainte Merise : une ellipse, inscrite sous son propre nom pour la même raison.
 class ConstraintShape extends EllipseShape {}
+// Cas d'utilisation : une ellipse, sous son propre nom elle aussi.
+class UseCaseShape extends EllipseShape {}
+
+// Acteur : un bonhomme en traits, qui occupe toute la forme ; son nom s'écrit dessous.
+class ActorShape extends Shape {
+  override paintVertexShape(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    const head = Math.min(w, h * 0.3) / 2;
+    const middle = x + w / 2;
+    const neck = y + 2 * head;
+    const hips = y + h * 0.68;
+    c.ellipse(middle - head, y, 2 * head, 2 * head);
+    c.fillAndStroke();
+    c.begin();
+    c.moveTo(middle, neck);
+    c.lineTo(middle, hips);
+    c.moveTo(x, neck + (hips - neck) * 0.3);
+    c.lineTo(x + w, neck + (hips - neck) * 0.3);
+    c.moveTo(middle, hips);
+    c.lineTo(x, y + h);
+    c.moveTo(middle, hips);
+    c.lineTo(x + w, y + h);
+    c.stroke();
+  }
+}
+
+// Un lien s'arrête au bord de l'acteur et de son nom, écrit dessous : il ne passe pas sur
+// le texte.
+const actorPerimeter: PerimeterFunction = (bounds, vertex, next, orthogonal) => {
+  const whole = bounds.clone();
+  const label = vertex.text?.boundingBox;
+  if (label) {
+    whole.add(label);
+  }
+  return Perimeter.RectanglePerimeter(whole, vertex, next, orthogonal);
+};
 
 export function cellText(cell: Cell | null | undefined): string {
   const value: unknown = cell?.getValue();
@@ -118,6 +159,35 @@ export function fitAssociation(graph: Graph, cell: Cell): void {
   fitted.y = Math.round(geometry.y + (geometry.height - size.height) / 2);
   fitted.width = size.width;
   fitted.height = size.height;
+  graph.getDataModel().setGeometry(cell, fitted);
+}
+
+const NOTE_MARGIN = 12;
+const NOTE_MIN_WIDTH = 80;
+const NOTE_MIN_HEIGHT = 40;
+// Hauteur d'une ligne de texte dans la bibliothèque, en proportion du corps.
+const LINE_HEIGHT = 1.2;
+
+// Donne à une note la taille de son texte, ligne par ligne, sans déplacer son coin haut
+// gauche. Ne fait rien pour une autre forme.
+export function fitNote(graph: Graph, cell: Cell): void {
+  const geometry = cell.getGeometry();
+  const style = cell.getStyle();
+  if (!geometry || style.shape !== NOTE_SHAPE) {
+    return;
+  }
+  const fontSize = style.fontSize ?? 13;
+  const lines = cellText(cell).split('\n');
+  const widest = Math.max(
+    ...lines.map((line) => textWidth(line, fontSize, style.fontFamily ?? 'sans-serif')),
+  );
+  const fitted = geometry.clone();
+  // Le coin replié mord sur la droite : le texte garde sa marge de ce côté aussi.
+  fitted.width = Math.max(NOTE_MIN_WIDTH, Math.ceil(widest) + 2 * NOTE_MARGIN + NOTE_FOLD);
+  fitted.height = Math.max(
+    NOTE_MIN_HEIGHT,
+    Math.ceil(lines.length * fontSize * LINE_HEIGHT) + 2 * NOTE_MARGIN,
+  );
   graph.getDataModel().setGeometry(cell, fitted);
 }
 
@@ -209,6 +279,9 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   ShapeRegistry.add(ENTITY_SHAPE, MeriseShape);
   ShapeRegistry.add(ASSOCIATION_SHAPE, MeriseShape);
   ShapeRegistry.add(CONSTRAINT_SHAPE, ConstraintShape);
+  ShapeRegistry.add(ACTOR_SHAPE, ActorShape);
+  ShapeRegistry.add(USE_CASE_SHAPE, UseCaseShape);
+  PerimeterRegistry.add(ACTOR_PERIMETER, actorPerimeter);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
   // remplace son cylindre.
@@ -233,13 +306,15 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
       ? wrapAssociationName(label ?? '', nodeFields(cell.getStyle()).textSize).join('\n')
       : label;
   };
-  // Une association renommée reprend la taille de son nom, autour de son centre.
+  // Une association renommée reprend la taille de son nom, autour de son centre ; une note
+  // celle de son texte.
   const renameCell = graph.cellLabelChanged.bind(graph);
   graph.cellLabelChanged = (cell, value, autoSize) => {
     renameCell(cell, value, autoSize);
     if (isAssociation(cell)) {
       fitAssociation(graph, cell);
     }
+    fitNote(graph, cell);
   };
   // Dans un MCD, un lien relie une entité et une association ; une note ou un texte se
   // relie à tout, pour annoter.

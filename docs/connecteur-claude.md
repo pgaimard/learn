@@ -36,13 +36,15 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `read_tool` | Un outil aux clés de `commandes.json`, la liste de ses commandes et sa fiche en Markdown. |
 | `read_commands` | Toutes les commandes d'un outil, aux clés de `commandes.json`. |
 | `list_exercise_answers` | Les réponses données aux exercices et aux QCM d'un cours : brouillons, tentatives validées, dates et notes. |
-| `read_exercise_answer` | Une réponse, en Markdown ; pour un QCM, les cases cochées et les choix attendus. Lecture seule. |
+| `read_exercise_answer` | Une réponse, en Markdown, avec ses corrections et ses blocs numérotés ; pour un QCM, les cases cochées et les choix attendus. Lecture seule. |
+| `correct_exercise_answer` | Corrige une réponse validée à un exercice : blocs de correction (« Correction de Claude »), erreurs soulignées ou surlignées, note sur 20. La réponse elle-même ne change pas ; un nouvel appel remplace les corrections précédentes de Claude, pas celles de l'utilisateur. |
 | `view_image` | Une image d'un contenu (cours, réponse, terme, document de projet), à partir de son adresse dans le Markdown. |
 | `search` | La recherche de l'interface : cours, définitions, acronymes, fichiers, outils, commandes. |
 | `list_projects` | Les projets du module Modélisation, archivés compris. |
 | `read_project` | Un projet et ce qu'il contient, sans le contenu : documents, schémas, pièces jointes, résumé du modèle de données. |
 | `read_project_document` | Un document d'un projet en Markdown, avec sa révision. |
 | `read_project_attachment` | Le texte d'une pièce jointe d'un projet (texte, PDF, Word, Excel, PowerPoint, OpenDocument), par tranches. |
+| `read_project_diagram` | Un schéma d'un projet (schéma libre ou diagramme UML) : formes, liens, mode et révision. |
 | `read_project_model` | Le modèle de données d'un projet : dictionnaire, MCD, révision et alertes des vérifications. |
 | `read_project_mld` | Le MLD d'un projet, calculé à partir de son MCD. |
 | `replace_section` | Remplace une section d'un document par du Markdown, sans toucher au reste. |
@@ -61,6 +63,8 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `update_project` | Renomme ou décrit un projet. |
 | `create_project_document` | Crée un document dans un projet, avec son texte en Markdown s'il est donné. |
 | `set_project_document` | Change le titre d'un document de projet, ou remplace tout son texte, sur la révision lue. |
+| `create_project_diagram` | Crée un schéma vide dans un projet : schéma libre ou diagramme de cas d'utilisation. |
+| `edit_project_diagram` | Retouche un schéma d'un projet par opérations (formes et liens), toutes ou aucune, sur la révision lue. |
 | `edit_project_model` | Retouche le dictionnaire et le MCD d'un projet par opérations, toutes ou aucune, sur la révision lue. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 
@@ -83,6 +87,12 @@ dit le modèle (données, entités, associations, liens), pas ce qui est dessin�
 MCD, ni la disposition du MLD. Un élément qu'elle ajoute n'apparaît dans aucune vue tant qu'il
 n'y est pas posé à la main. L'état d'avant, vues comprises, se retrouve dans les versions du
 modèle (icône « Versions précédentes » du dictionnaire et du MCD).
+
+Un schéma d'un projet, diagramme UML compris, se retouche lui aussi sur la révision lue, par
+les opérations de `edit_diagram` (ajouter, changer ou retirer une forme ou un lien). Une forme
+ajoutée sans place est posée sous le dessin, sans déplacer les autres. L'état d'avant se
+retrouve dans les versions du schéma (icône « Versions précédentes » de sa carte, sur la page
+du projet), d'où il se restaure. L'IA ne peut ni renommer ni supprimer un schéma.
 
 Le texte d'une pièce jointe est extrait à la demande, sans rien enregistrer : fichiers texte,
 PDF, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`. Seul le texte est rendu, par tranches de

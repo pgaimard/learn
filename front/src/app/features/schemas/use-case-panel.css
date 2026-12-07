@@ -1,0 +1,38 @@
+:host {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 17.5rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.meta {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.relations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+
+.relations .button {
+  justify-content: center;
+}
+
+.relations .button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}

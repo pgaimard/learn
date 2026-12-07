@@ -64,9 +64,13 @@ app-diagram-preview {
   padding: 0 0.375rem;
 }
 
-h3 {
+/* Nom du schéma et, pour un diagramme UML, son type en dessous. */
+.diagram-name {
   flex: 1;
   min-width: 0;
+}
+
+h3 {
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;

@@ -29,7 +29,8 @@ import {
   VertexHandlerConfig,
 } from '@maxgraph/core';
 import { Icon } from '../../core/ui/icon';
-import { Diagram, DiagramAttribute, DiagramMode } from './diagram';
+import { lockPageScroll } from '../../core/ui/page-scroll-lock';
+import { Diagram, DiagramAttribute, DiagramMode, UseCaseRelation } from './diagram';
 import { DiagramAction, nudge, runAction, selectionState, SelectionState } from './diagram-actions';
 import { createGraph, drawDiagram, readDiagram, reserveIds, setGraphMode } from './diagram-graph';
 import { exportDiagram, ExportFormat } from './diagram-export';
@@ -48,6 +49,8 @@ import {
   setLink,
 } from './merise-editing';
 import { MerisePanel } from './merise-panel';
+import { setRelation, useCaseAlerts, useCaseSelection, UseCaseSelection } from './use-case-editing';
+import { UseCasePanel } from './use-case-panel';
 
 // Raccourcis avec Ctrl ou Cmd, puis touches seules.
 const COMMAND_KEYS: Partial<Record<string, DiagramAction>> = {
@@ -113,7 +116,7 @@ const INSERT_SHIFT = 20;
 // laissé.
 @Component({
   selector: 'app-diagram-editor',
-  imports: [DiagramMenu, DiagramStyleBar, Icon, MerisePanel],
+  imports: [DiagramMenu, DiagramStyleBar, Icon, MerisePanel, UseCasePanel],
   templateUrl: './diagram-editor.html',
   styleUrl: './diagram-editor.css',
   host: {
@@ -164,10 +167,10 @@ export class DiagramEditor {
       (entry) => this.annotations() || (entry.shape !== 'note' && entry.shape !== 'text'),
     ),
   );
-  protected readonly modes = (Object.keys(DIAGRAM_MODES) as DiagramMode[]).map((name) => ({
-    name,
-    choice: DIAGRAM_MODES[name].choice,
-  }));
+  protected readonly modes = (Object.keys(DIAGRAM_MODES) as DiagramMode[]).flatMap((name) => {
+    const { choice } = DIAGRAM_MODES[name];
+    return choice === undefined ? [] : [{ name, choice }];
+  });
   // Un schéma vide peut encore changer de mode ; ensuite ses formes le fixent.
   protected readonly isEmpty = signal(true);
   protected readonly canUndo = signal(false);
@@ -183,6 +186,10 @@ export class DiagramEditor {
   protected readonly style = signal<SelectionStyle | null>(null);
   // MCD : entité, association ou lien sélectionné, montré par le panneau de propriétés.
   protected readonly merise = signal<MeriseSelection | null>(null);
+  // Cas d'utilisation : lien sélectionné, dont le panneau montre la nature, et points à
+  // vérifier du diagramme.
+  protected readonly useCase = signal<UseCaseSelection | null>(null);
+  protected readonly alerts = signal<string[]>([]);
   // Noms d'attribut que la forme sélectionnée ne peut pas prendre : ceux des autres formes
   // du dessin et ceux des éléments du modèle hors de la vue.
   protected readonly takenAttributes = signal<{ name: string; owner: string }[]>([]);
@@ -198,6 +205,7 @@ export class DiagramEditor {
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
   private readonly history = new UndoManager();
   private graph: Graph | null = null;
+  private unlockPage: (() => void) | null = null;
   private inserted = 0;
 
   constructor() {
@@ -209,10 +217,16 @@ export class DiagramEditor {
       } else {
         dialog.setAttribute('open', '');
       }
+      // La bibliothèque situe mal la souris dans une fenêtre posée sur une page défilée :
+      // un lien en cours de tracé partait ailleurs. La page est figée le temps du dessin.
+      this.unlockPage = lockPageScroll();
       this.graph = this.open(this.canvas().nativeElement);
       this.refresh();
     });
-    inject(DestroyRef).onDestroy(() => this.graph?.destroy());
+    inject(DestroyRef).onDestroy(() => {
+      this.graph?.destroy();
+      this.unlockPage?.();
+    });
     // Le modèle change pendant qu'on dessine : ses nouveaux identifiants restent réservés.
     effect(() => {
       const ids = this.reservedIds();
@@ -360,6 +374,10 @@ export class DiagramEditor {
     this.canRedo.set(this.history.canRedo());
     this.style.set(this.graph ? selectionStyle(this.graph) : null);
     this.merise.set(this.graph ? meriseSelection(this.graph) : null);
+    this.useCase.set(this.graph ? useCaseSelection(this.graph) : null);
+    this.alerts.set(
+      this.graph && this.modeName() === 'use-case' ? useCaseAlerts(readDiagram(this.graph)) : [],
+    );
     this.takenAttributes.set(this.graph ? this.attributesTaken(this.graph) : []);
     this.isEmpty.set((this.graph?.getDefaultParent().getChildren().length ?? 0) === 0);
   }
@@ -411,6 +429,13 @@ export class DiagramEditor {
   protected changeConstraint(sigle: string): void {
     if (this.graph) {
       setConstraint(this.graph, sigle);
+      this.refresh();
+    }
+  }
+
+  protected changeRelation(relation: UseCaseRelation | null): void {
+    if (this.graph) {
+      setRelation(this.graph, relation);
       this.refresh();
     }
   }
@@ -468,6 +493,10 @@ export class DiagramEditor {
       size: [entry.width, entry.height],
       style: nodeStyle({ shape: entry.shape }),
     });
+    if (entry.shape === 'system') {
+      // La frontière se glisse derrière ce qui est déjà dessiné, au lieu de le recouvrir.
+      graph.orderCells(true, [cell]);
+    }
     graph.setSelectionCell(cell);
     container.focus();
   }

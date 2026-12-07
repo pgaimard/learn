@@ -24,12 +24,13 @@ import {
   VERTICAL_ALIGNMENTS,
   VerticalAlignment,
 } from '../content/text-align';
+import { insertCorrection } from '../correction/correction';
 import { editLink } from './selection/edit-link';
 import { insertShapedTable, TableShape } from './tables/table-commands';
 import { TablePicker } from './tables/table-picker';
 
 type BlockStyle = 'paragraph' | 'h2' | 'h3' | 'h4' | 'h5';
-type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'code';
+type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'mistake' | 'highlight';
 type Chain = ReturnType<Editor['chain']>;
 type Command = (chain: Chain) => Chain;
 
@@ -54,6 +55,8 @@ interface AlignmentOption<T> {
 })
 export class EditorToolbar {
   readonly editor = input.required<Editor>();
+  // Correction d'une réponse validée : ses outils s'ajoutent à la barre.
+  readonly correcting = input(false);
 
   private readonly dialog = inject(DialogService);
 
@@ -238,6 +241,14 @@ export class EditorToolbar {
   protected insertTable(shape: TableShape): void {
     this.isPickingTable.set(false);
     insertShapedTable(this.editor(), shape);
+  }
+
+  protected addCorrection(): void {
+    this.editor()
+      .chain()
+      .focus()
+      .command(({ tr }) => insertCorrection(tr))
+      .run();
   }
 
   protected run(command: Command): void {

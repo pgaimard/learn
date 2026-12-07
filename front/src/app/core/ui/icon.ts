@@ -61,6 +61,7 @@ const ICONS = {
   diagram: 'M4 4h7v5H4zM13 15h7v5h-7zM7.5 9v5a3.5 3.5 0 0 0 3.5 3.5h2',
   'shape-rectangle': 'M4 7h16v10H4z',
   'shape-rounded': 'M7 7h10a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z',
+  'shape-actor': 'M12 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 8v7M7 11h10M12 15l-4 6M12 15l4 6',
   'shape-ellipse': 'M3 12a9 6 0 1 0 18 0a9 6 0 1 0-18 0',
   'shape-diamond': 'M12 4l9 8-9 8-9-8z',
   'shape-cylinder': 'M6 7a6 2.5 0 1 0 12 0a6 2.5 0 1 0-12 0M6 7v10a6 2.5 0 0 0 12 0V7',

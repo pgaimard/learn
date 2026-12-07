@@ -38,6 +38,7 @@ function attempt(id: number, text: string, score: number | null = null): Attempt
     id,
     kind: 'exercise',
     answer: documentOf(text),
+    correction: null,
     score,
     maxScore: score === null ? null : 20,
     submittedAt: '2026-11-27T09:30:00.000Z',
@@ -56,6 +57,7 @@ describe('ExerciseWorkspace', () => {
     find: ReturnType<typeof vi.fn>;
     grade: ReturnType<typeof vi.fn>;
     reopen: ReturnType<typeof vi.fn>;
+    correct: ReturnType<typeof vi.fn>;
   };
   // Réponse donnée à la confirmation de « Valider ».
   let confirm: ReturnType<typeof vi.fn<DialogService['confirm']>>;
@@ -71,7 +73,7 @@ describe('ExerciseWorkspace', () => {
     fixture.detectChanges();
   }
 
-  async function setup(initial: ExerciseProgress): Promise<void> {
+  async function setup(initial: ExerciseProgress, exercise = EXERCISE): Promise<void> {
     progress = initial;
     service = {
       progress: vi.fn(() => of(progress)),
@@ -80,6 +82,9 @@ describe('ExerciseWorkspace', () => {
       find: vi.fn(() => of(attempt(3, 'Ancienne réponse', 12))),
       grade: vi.fn((_id: number, score: number | null) => of(attempt(4, 'Ma réponse', score))),
       reopen: vi.fn(() => of({ ...attempt(3, 'Ancienne réponse'), submittedAt: null })),
+      correct: vi.fn((_id: number, correction: ContentNode) =>
+        of({ ...attempt(3, 'Ancienne réponse', 12), correction }),
+      ),
     };
     confirm = vi.fn<DialogService['confirm']>().mockResolvedValue(true);
     uploadImage = vi
@@ -98,7 +103,7 @@ describe('ExerciseWorkspace', () => {
     });
     fixture = TestBed.createComponent(ExerciseWorkspace);
     fixture.componentRef.setInput('courseId', 7);
-    fixture.componentRef.setInput('exercise', EXERCISE);
+    fixture.componentRef.setInput('exercise', exercise);
     host = fixture.nativeElement as HTMLElement;
     closed = 0;
     fixture.componentInstance.closed.subscribe(() => closed++);
@@ -241,6 +246,62 @@ describe('ExerciseWorkspace', () => {
     expect(host.querySelector('app-content-editor')?.textContent).toContain('Ancienne réponse');
     expect(button('Corrigé').disabled).toBe(true);
     expect(button('Historique').textContent.trim()).toBe('Historique (0)');
+  });
+
+  async function openOld(): Promise<void> {
+    button('Historique').click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('.history-list button')?.click();
+    await settle();
+  }
+
+  it('corrige une réponse validée dans l’éditeur verrouillé, et enregistre la correction', async () => {
+    await setup({ draft: null, attempts: [OLD] });
+    await openOld();
+
+    button('Corriger').click();
+    await settle();
+    const editor = fixture.debugElement.query(By.directive(ContentEditor))
+      .componentInstance as ContentEditor;
+    expect(editor.correcting()).toBe(true);
+    expect(host.querySelector('app-content-editor')?.textContent).toContain('Ancienne réponse');
+
+    edit();
+    button('Terminer').click();
+    await settle();
+
+    expect(service.correct).toHaveBeenCalledWith(3, editor.getContent());
+    expect(service.saveDraft).not.toHaveBeenCalled();
+    expect(host.querySelector('app-content-editor')).toBeNull();
+    expect(button('Corriger')).toBeDefined();
+  });
+
+  it('montre la correction d’une réponse, et prévient avant de la perdre en la rouvrant', async () => {
+    await setup({ draft: null, attempts: [OLD] });
+    const corrected = documentOf('Ancienne réponse');
+    corrected.content?.push({
+      type: 'correction',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Voici l’erreur.' }] }],
+    });
+    service.find.mockReturnValue(of({ ...attempt(3, 'Ancienne réponse'), correction: corrected }));
+    await openOld();
+
+    expect(host.querySelector('.correction')?.textContent).toContain('Voici l’erreur.');
+
+    confirm.mockResolvedValue(false);
+    button('Modifier ma réponse').click();
+    await settle();
+
+    expect(confirm).toHaveBeenCalled();
+    expect(service.reopen).not.toHaveBeenCalled();
+  });
+
+  it('ouvre d’emblée la tentative choisie dans l’historique de l’exercice', async () => {
+    await setup({ draft: null, attempts: [OLD] }, { ...EXERCISE, attemptId: 3 });
+
+    expect(service.find).toHaveBeenCalledWith(3);
+    expect(host.textContent).toContain('Ancienne réponse');
+    expect(host.textContent).toContain('La moyenne vaut 4,67.');
   });
 
   it('envoie une image ajoutée à la réponse et l’insère comme image du cours', async () => {

@@ -33,6 +33,7 @@ import {
 import { buildOutline } from './content/build-outline';
 import { OpenedExercise } from './exercise/exercise';
 import {
+  AttemptRecord,
   AttemptSummary,
   ExerciseAttemptsService,
   isQuizAnswers,
@@ -229,6 +230,8 @@ export class CourseReadPage {
   protected readonly quizHistory = signal<AttemptSummary[] | null>(null);
   // Exercice ouvert dans sa fenêtre de travail.
   protected readonly exercise = signal<OpenedExercise | null>(null);
+  // Réponses données aux exercices du cours, sans leur contenu : étiquettes et historique.
+  protected readonly exerciseRecords = signal<AttemptRecord[]>([]);
   // Terme dont la définition est affichée dans une fenêtre ; null quand elle est fermée.
   protected readonly shownTerm = signal<Term | null>(null);
   // Commandes étiquetées avec ce cours, rangées sous leur outil.
@@ -243,6 +246,12 @@ export class CourseReadPage {
       const content = this.shownContent();
       if (course) {
         untracked(() => this.loadQuizDrafts(course.id, content));
+      }
+    });
+    effect(() => {
+      const course = this.course();
+      if (course && this.isExercises()) {
+        untracked(() => this.loadExerciseRecords(course.id));
       }
     });
     inject(DestroyRef).onDestroy(() => this.quizTimers.forEach((timer) => clearTimeout(timer)));
@@ -380,6 +389,14 @@ export class CourseReadPage {
         error: () => undefined,
       });
     }
+  }
+
+  // Relit où en est chaque exercice ; un échec laisse les exercices sans étiquette.
+  protected loadExerciseRecords(courseId: number): void {
+    this.attemptsService.history(courseId).subscribe({
+      next: (records) => this.exerciseRecords.set(records),
+      error: () => this.exerciseRecords.set([]),
+    });
   }
 
   protected showQuizHistory(courseId: number, key: string): void {

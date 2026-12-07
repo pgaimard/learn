@@ -61,7 +61,10 @@ const CONSTRAINT_SIZE = 40;
 const CONSTRAINT_PADDING = 16;
 // Place gardée autour du texte ; une ellipse ou un losange en demande davantage.
 const TEXT_PADDING = { width: 32, height: 24 };
-const ROUND_SHAPES = ['ellipse', 'diamond'];
+const ROUND_SHAPES = ['ellipse', 'diamond', 'use-case'];
+// Un acteur a une taille fixe, celle que l'éditeur lui donne, quelle que soit celle qui
+// est demandée ; son nom s'écrit dessous.
+const ACTOR_SIZE = { width: 32, height: 64 };
 const ROUND_SHAPE_RATIO = 1.4;
 // Hauteur du bandeau de titre d'un conteneur, comme dans l'éditeur.
 const CONTAINER_TITLE = 26;
@@ -216,6 +219,9 @@ function sized(node: DiagramNodeDraft): DiagramNodeDraft & {
   width: number;
   height: number;
 } {
+  if (node.shape === 'actor') {
+    return { ...node, ...ACTOR_SIZE };
+  }
   const estimate = PARENT_SHAPES.includes(node.shape)
     ? EMPTY_PARENT_SIZE
     : textSize(node);
@@ -247,7 +253,8 @@ function toElk(node: DiagramNodeDraft, nodes: DiagramNodeDraft[]): ElkNode {
     const { width, height } = sized(node);
     return { id: node.id, width, height };
   }
-  const top = node.shape === 'container' ? CONTAINER_TITLE : 0;
+  const titled = node.shape === 'container' || node.shape === 'system';
+  const top = titled ? CONTAINER_TITLE : 0;
   return {
     id: node.id,
     children: children.map((child) => toElk(child, nodes)),
@@ -303,7 +310,14 @@ function arrange(draft: DiagramDraft): Diagram {
   return {
     ...draft,
     nodes: draft.nodes.map(
-      (node) => ({ ...sized(node), ...boxes.get(node.id) }) as DiagramNode,
+      // La taille calculée ici vaut pour tout, sauf pour un acteur, dont la taille est
+      // fixe : il ne garde que sa place.
+      (node) =>
+        ({
+          ...sized(node),
+          ...boxes.get(node.id),
+          ...(node.shape === 'actor' ? ACTOR_SIZE : {}),
+        }) as DiagramNode,
     ),
     // Les coudes posés à la main valaient pour d'autres places : le tracé est recalculé.
     edges: draft.edges.map(withoutPoints),

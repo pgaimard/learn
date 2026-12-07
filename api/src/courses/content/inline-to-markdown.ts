@@ -43,11 +43,23 @@ function isSameMark(a: ContentMark, b: ContentMark): boolean {
   );
 }
 
+// Erreurs marquées dans une réponse corrigée : soulignée, surlignée.
+const TAGS: Record<string, string> = {
+  mistake: 'u',
+  highlight: 'mark',
+};
+
 function opener(mark: ContentMark): string {
+  if (mark.type in TAGS) {
+    return `<${TAGS[mark.type]}>`;
+  }
   return mark.type === 'link' ? '[' : DELIMITERS[mark.type];
 }
 
 function closer(mark: ContentMark): string {
+  if (mark.type in TAGS) {
+    return `</${TAGS[mark.type]}>`;
+  }
   if (mark.type !== 'link') {
     return DELIMITERS[mark.type];
   }
@@ -148,7 +160,11 @@ class InlineWriter {
 
   private expressible(marks: ContentMark[]): ContentMark[] {
     return marks.filter((mark) => {
-      if (mark.type === 'link' || mark.type in DELIMITERS) {
+      if (
+        mark.type === 'link' ||
+        mark.type in DELIMITERS ||
+        mark.type in TAGS
+      ) {
         return true;
       }
       this.report(

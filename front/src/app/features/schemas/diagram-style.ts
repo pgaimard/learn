@@ -9,6 +9,7 @@ import {
   DiagramNode,
   NodeShape,
   TextSize,
+  UseCaseRelation,
 } from './diagram';
 
 // Traduit le style d'une forme ou d'un lien entre le format des schémas et celui de la
@@ -22,6 +23,10 @@ export const GROUP_SHAPE = 'diagramGroup';
 export const ENTITY_SHAPE = 'diagramEntity';
 export const ASSOCIATION_SHAPE = 'diagramAssociation';
 export const CONSTRAINT_SHAPE = 'diagramConstraint';
+export const ACTOR_SHAPE = 'diagramActor';
+export const USE_CASE_SHAPE = 'diagramUseCase';
+// Contour d'accroche d'un acteur, inscrit sous ce nom dans la bibliothèque (diagram-graph).
+export const ACTOR_PERIMETER = 'diagramActorPerimeter';
 const BOLD = 1;
 
 // Ce que le style d'une cellule porte en plus pour un schéma Merise. La bibliothèque garde
@@ -31,6 +36,10 @@ export type MeriseStyle = CellStyle & {
   cardinality?: Cardinality;
   role?: string;
   relative?: boolean;
+  // Cas d'utilisation : nature du lien, et marque de la frontière du système, dessinée
+  // comme un conteneur.
+  relation?: UseCaseRelation;
+  system?: boolean;
 };
 
 // Hauteur du bandeau qui porte le titre d'un conteneur.
@@ -99,6 +108,26 @@ const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
   },
   // Un rond autour du sigle de la contrainte, auquel les liens s'accrochent.
   constraint: { shape: CONSTRAINT_SHAPE, perimeter: 'ellipsePerimeter', fontStyle: BOLD },
+  // Un bonhomme, son nom écrit dessous.
+  // Un acteur garde sa taille : il ne se redimensionne pas.
+  actor: {
+    shape: ACTOR_SHAPE,
+    perimeter: ACTOR_PERIMETER,
+    verticalLabelPosition: 'bottom',
+    verticalAlign: 'top',
+    resizable: false,
+  },
+  'use-case': { shape: USE_CASE_SHAPE, perimeter: 'ellipsePerimeter' },
+  // Frontière du système : un cadre qui porte son nom en haut et contient ses cas.
+  system: {
+    shape: 'swimlane',
+    startSize: CONTAINER_TITLE_HEIGHT,
+    foldable: false,
+    swimlaneLine: false,
+    swimlaneFillColor: SURFACE,
+    fontStyle: BOLD,
+    system: true,
+  } as CellStyle,
 };
 
 // Nom de forme de la bibliothèque → forme du format ; sans nom, un rectangle.
@@ -113,6 +142,15 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [ENTITY_SHAPE]: 'entity',
   [ASSOCIATION_SHAPE]: 'association',
   [CONSTRAINT_SHAPE]: 'constraint',
+  [ACTOR_SHAPE]: 'actor',
+  [USE_CASE_SHAPE]: 'use-case',
+};
+
+// Dessin imposé par la nature d'un lien de cas d'utilisation, et ce qu'il affiche.
+const RELATIONS: Record<UseCaseRelation, { end: ArrowKind; dashed: boolean; label: string }> = {
+  include: { end: 'open', dashed: true, label: '«include»' },
+  extend: { end: 'open', dashed: true, label: '«extend»' },
+  generalization: { end: 'triangle', dashed: false, label: '' },
 };
 
 // Pointe de la bibliothèque pour chaque pointe du format : son nom, si elle est pleine, sa taille.
@@ -189,7 +227,9 @@ export function edgeStyle(
   edge: Partial<DiagramEdge>,
   defaultEnd: ArrowKind = 'arrow',
 ): MeriseStyle {
+  const typed = edge.relation ? RELATIONS[edge.relation] : null;
   return {
+    ...(edge.relation ? { relation: edge.relation } : {}),
     ...(edge.cardinality ? { cardinality: edge.cardinality } : {}),
     ...(edge.role ? { role: edge.role } : {}),
     ...(edge.relative === true ? { relative: true } : {}),
@@ -197,9 +237,9 @@ export function edgeStyle(
     strokeColor: TONES[edge.color ?? 'neutral'].stroke,
     strokeWidth: edge.strokeWidth ?? 1,
     labelBackgroundColor: SURFACE,
-    ...markerStyle('start', edge.startArrow ?? 'none'),
-    ...markerStyle('end', edge.endArrow ?? defaultEnd),
-    dashed: edge.dashed === true,
+    ...markerStyle('start', typed ? 'none' : (edge.startArrow ?? 'none')),
+    ...markerStyle('end', typed?.end ?? edge.endArrow ?? defaultEnd),
+    dashed: typed ? typed.dashed : edge.dashed === true,
     ...(edge.routing === 'orthogonal' ? { edgeStyle: ORTHOGONAL } : {}),
   };
 }
@@ -223,7 +263,8 @@ function styleFields(style: CellStyle, tone: unknown): StyleFields {
 
 // Forme et style d'une forme, relus dans le style que lui a donné nodeStyle.
 export function nodeFields(style: MeriseStyle): NodeStyleFields {
-  const shape = SHAPES_BY_NAME[String(style.shape)] ?? (style.rounded ? 'rounded' : 'rectangle');
+  const named = SHAPES_BY_NAME[String(style.shape)] ?? (style.rounded ? 'rounded' : 'rectangle');
+  const shape = style.system === true ? 'system' : named;
   if (shape === 'group') {
     return { shape };
   }
@@ -236,12 +277,28 @@ export function nodeFields(style: MeriseStyle): NodeStyleFields {
 
 type EdgeFields = Pick<
   DiagramEdge,
-  'routing' | 'startArrow' | 'endArrow' | 'dashed' | 'cardinality' | 'role' | 'relative'
+  | 'routing'
+  | 'startArrow'
+  | 'endArrow'
+  | 'dashed'
+  | 'cardinality'
+  | 'role'
+  | 'relative'
+  | 'relation'
 > &
   StyleFields;
 
 // Tracé et style d'un lien, relus dans le style que lui a donné edgeStyle.
 export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'): EdgeFields {
+  // La nature d'un lien de cas d'utilisation fixe ses pointes et son trait : ils ne
+  // s'enregistrent pas.
+  if (style.relation) {
+    return {
+      ...(style.edgeStyle === ORTHOGONAL ? { routing: 'orthogonal' as const } : {}),
+      relation: style.relation,
+      ...styleFields(style, style.strokeColor),
+    };
+  }
   const start = arrowKind(style.startArrow, style.startFill) ?? 'none';
   // Un lien tracé sans style prend la pointe par défaut du mode.
   const end = arrowKind(style.endArrow, style.endFill) ?? defaultEnd;
@@ -257,16 +314,18 @@ export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'):
   };
 }
 
-// Pointe d'arrivée d'un lien qui n'en donne pas : une flèche, sauf dans un schéma Merise.
+// Pointe d'arrivée d'un lien qui n'en donne pas : une flèche dans un schéma libre, aucune
+// dans un MCD ou un diagramme de cas d'utilisation, où un trait simple est une association.
 export function defaultEndArrow(mode: DiagramMode): ArrowKind {
-  return mode === 'merise' ? 'none' : 'arrow';
+  return mode === 'free' ? 'arrow' : 'none';
 }
 
 // Ce qu'un lien Merise affiche : sa cardinalité, entre parenthèses pour une identification
 // relative, puis le rôle de l'entité, puis son étiquette.
 export function linkLabel(style: MeriseStyle, label: string): string {
   const cardinality = style.relative === true ? `(${style.cardinality})` : style.cardinality;
-  return [style.cardinality ? cardinality : '', style.role ?? '', label]
+  const relation = style.relation ? RELATIONS[style.relation].label : '';
+  return [relation, style.cardinality ? cardinality : '', style.role ?? '', label]
     .filter((part) => part !== '')
     .join('\n');
 }

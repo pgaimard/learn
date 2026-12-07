@@ -27,6 +27,25 @@ function byId(nodes: DiagramNode[], id: string): DiagramNode {
 }
 
 describe('layoutDiagram', () => {
+  it('donne à un acteur sa taille fixe, quelle que soit celle demandée', () => {
+    const { nodes } = layoutDiagram({
+      version: 1,
+      mode: 'use-case',
+      nodes: [
+        { id: 'client', shape: 'actor', text: 'Client' },
+        { id: 'membre', shape: 'actor', text: 'Membre', width: 90, height: 90 },
+        { id: 'payer', shape: 'use-case', text: 'Payer' },
+      ],
+      edges: [{ id: 'e', source: 'client', target: 'payer' }],
+    });
+
+    expect(byId(nodes, 'client')).toMatchObject({ width: 32, height: 64 });
+    expect(byId(nodes, 'membre')).toMatchObject({ width: 32, height: 64 });
+    expect(
+      validateDiagram({ version: 1, mode: 'use-case', nodes, edges: [] }),
+    ).toEqual([]);
+  });
+
   it('place les formes d’une ébauche et rend un schéma que la liste blanche accepte', () => {
     const result = layoutDiagram(
       draft(

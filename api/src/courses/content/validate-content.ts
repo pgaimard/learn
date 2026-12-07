@@ -1,6 +1,7 @@
 import { ContentNode } from './content-node.js';
 import {
   BLOCK_TYPES,
+  CORRECTION_MARKS,
   EXERCISE_ONLY_TYPES,
   INLINE_TYPES,
   MARK_RULES,
@@ -51,6 +52,9 @@ function imposedChild(
 export interface ContentRules {
   // Document « Exercices » d'un cours : les QCM et les exercices y sont admis.
   exercises?: boolean;
+  // Correction d'une réponse validée : le bloc de correction et les marques d'erreur y
+  // sont admis.
+  corrections?: boolean;
 }
 
 class ContentValidator {
@@ -104,7 +108,7 @@ class ContentValidator {
       );
       return;
     }
-    const others = allowedChildren(rule);
+    const others = this.allowedIn(type, rule);
     const last = children.length - 1;
     for (const [index, child] of (children as unknown[]).entries()) {
       // Le premier et le dernier enfant imposés ne sont acceptés qu'à leur place ; les
@@ -129,6 +133,14 @@ class ContentValidator {
         this.checkNode(child, depth + 1);
       }
     }
+  }
+
+  // Le bloc de correction s'ajoute au premier niveau de la correction d'une réponse.
+  private allowedIn(type: string, rule: NodeRule): readonly string[] {
+    const allowed = allowedChildren(rule);
+    return type === 'doc' && this.rules.corrections === true
+      ? [...allowed, 'correction']
+      : allowed;
   }
 
   // QCM ou exercice au premier niveau d'un document qui n'est pas celui des exercices.
@@ -160,7 +172,11 @@ class ContentValidator {
       this.errors.add('Les marques d’un texte sont mal formées.');
       return;
     }
-    if (!(mark['type'] in MARK_RULES)) {
+    if (
+      !(mark['type'] in MARK_RULES) ||
+      (this.rules.corrections !== true &&
+        CORRECTION_MARKS.includes(mark['type']))
+    ) {
       this.errors.add(`Marque non autorisée : « ${mark['type']} ».`);
       return;
     }

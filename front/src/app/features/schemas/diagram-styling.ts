@@ -1,6 +1,6 @@
 import { Cell, Graph } from '@maxgraph/core';
 import { ArrowKind, DiagramColor, DiagramEdge, TextSize } from './diagram';
-import { graphMode } from './diagram-graph';
+import { fitNote, graphMode } from './diagram-graph';
 import {
   defaultEndArrow,
   edgeFields,
@@ -84,6 +84,10 @@ function restyleNode(graph: Graph, cell: Cell, change: StyleChange): void {
     ...(textSize ? { textSize } : {}),
   };
   graph.getDataModel().setStyle(cell, nodeStyle(fields));
+  if (textSize) {
+    // Une note suit la taille de son texte.
+    fitNote(graph, cell);
+  }
 }
 
 function restyleEdge(graph: Graph, cell: Cell, change: StyleChange): void {

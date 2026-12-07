@@ -24,6 +24,7 @@ import {
   PARENT_SHAPES,
   STROKE_WIDTHS,
   TEXT_SIZES,
+  USE_CASE_RELATIONS,
 } from './diagram.js';
 
 // Liste blanche d'un schéma. Tout ce qui n'y figure pas est refusé : le schéma reçu est
@@ -125,6 +126,7 @@ const EDGE_FIELDS: Record<string, Field> = {
   cardinality: { check: isOneOf(CARDINALITIES) },
   role: { check: isTextUpTo(MAX_EDGE_ROLE) },
   relative: { check: isBoolean },
+  relation: { check: isOneOf(USE_CASE_RELATIONS) },
   ...STYLE_FIELDS,
 };
 
@@ -339,6 +341,11 @@ class DiagramValidator {
       }
     }
     this.checkMeriseEdge(edge);
+    if (edge['relation'] !== undefined && this.mode !== 'use-case') {
+      this.errors.add(
+        `Le lien « ${String(edge['id'])} » est une inclusion, une extension ou une généralisation : cela n’existe que dans un diagramme de cas d’utilisation.`,
+      );
+    }
   }
 
   // Cardinalité, rôle et identification relative : seulement dans un schéma Merise, sur un

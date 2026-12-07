@@ -43,6 +43,11 @@ export class ExerciseAttempt {
   @Column({ type: 'jsonb', nullable: true })
   answer!: ContentNode | QuizAnswers | null;
 
+  // Réponse validée d'un exercice, annotée après coup : des blocs de correction, des
+  // erreurs soulignées ou surlignées. La réponse d'origine reste dans « answer ».
+  @Column({ type: 'jsonb', nullable: true })
+  correction!: ContentNode | null;
+
   // Note donnée (exercice) ou nombre de bonnes réponses (QCM), sur maxScore.
   @Column({
     type: 'numeric',
