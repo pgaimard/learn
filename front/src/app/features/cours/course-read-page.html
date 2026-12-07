@@ -65,6 +65,7 @@
           (sectionReferenced)="followReference($event)"
           (termOpened)="openTerm($event)"
           (exerciseOpened)="exercise.set($event)"
+          [exerciseRecords]="exerciseRecords()"
           [quizDrafts]="quizDrafts()"
           (quizChanged)="keepQuiz(course.id, $event)"
           (quizChecked)="recordQuiz(course.id, $event)"
@@ -301,7 +302,7 @@
       [exercise]="opened"
       [terms]="allTerms()"
       (termOpened)="openTerm($event)"
-      (closed)="exercise.set(null)"
+      (closed)="exercise.set(null); loadExerciseRecords(course.id)"
     />
   }
 } @else {

@@ -73,7 +73,7 @@ describe('ExerciseWorkspace', () => {
     fixture.detectChanges();
   }
 
-  async function setup(initial: ExerciseProgress): Promise<void> {
+  async function setup(initial: ExerciseProgress, exercise = EXERCISE): Promise<void> {
     progress = initial;
     service = {
       progress: vi.fn(() => of(progress)),
@@ -103,7 +103,7 @@ describe('ExerciseWorkspace', () => {
     });
     fixture = TestBed.createComponent(ExerciseWorkspace);
     fixture.componentRef.setInput('courseId', 7);
-    fixture.componentRef.setInput('exercise', EXERCISE);
+    fixture.componentRef.setInput('exercise', exercise);
     host = fixture.nativeElement as HTMLElement;
     closed = 0;
     fixture.componentInstance.closed.subscribe(() => closed++);
@@ -294,6 +294,14 @@ describe('ExerciseWorkspace', () => {
 
     expect(confirm).toHaveBeenCalled();
     expect(service.reopen).not.toHaveBeenCalled();
+  });
+
+  it('ouvre d’emblée la tentative choisie dans l’historique de l’exercice', async () => {
+    await setup({ draft: null, attempts: [OLD] }, { ...EXERCISE, attemptId: 3 });
+
+    expect(service.find).toHaveBeenCalledWith(3);
+    expect(host.textContent).toContain('Ancienne réponse');
+    expect(host.textContent).toContain('La moyenne vaut 4,67.');
   });
 
   it('envoie une image ajoutée à la réponse et l’insère comme image du cours', async () => {

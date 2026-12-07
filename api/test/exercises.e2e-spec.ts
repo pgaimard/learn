@@ -458,6 +458,37 @@ describe('Réponses aux exercices', () => {
     }
   });
 
+  it('rend l’état des exercices du cours, sans le contenu des réponses', async () => {
+    const response = await client(
+      'get',
+      `/api/courses/${courseId}/exercise-attempts`,
+    );
+    const records = response.body as Record<string, unknown>[];
+
+    expect(response.status).toBe(200);
+    expect(records.length).toBeGreaterThan(0);
+    expect(records.some((record) => record['submittedAt'] === null)).toBe(true);
+    expect(Object.keys(records[0]).sort()).toEqual([
+      'exerciseKey',
+      'id',
+      'kind',
+      'maxScore',
+      'score',
+      'submittedAt',
+      'updatedAt',
+    ]);
+    expect(
+      (await client('get', '/api/courses/9999/exercise-attempts')).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app.getHttpServer()).get(
+          `/api/courses/${courseId}/exercise-attempts`,
+        )
+      ).status,
+    ).toBe(401);
+  });
+
   it('supprime les réponses avec le cours', async () => {
     const dataSource = app.get(DataSource);
     const count = async (): Promise<number> =>

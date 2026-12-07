@@ -1234,6 +1234,78 @@
   border-top: 1px solid var(--color-border-soft);
 }
 
+/* Où l'on en est : « Fait », « Commencé ». */
+.course-content .exercise-tags {
+  display: flex;
+  flex: none;
+  gap: 0.375rem;
+}
+
+.course-content .exercise-tag {
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--tag-color);
+  border-radius: 999px;
+  color: var(--tag-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.course-content .exercise-tag-done {
+  --tag-color: var(--color-accent);
+}
+
+.course-content .exercise-tag-started {
+  --tag-color: var(--color-callout-attention);
+}
+
+/* Historique des réponses validées, sous le bouton de l'exercice. */
+.course-content .exercise-history:not(:empty) {
+  margin-top: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.course-content .exercise-history-title {
+  margin: 0 0 0.125rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.course-content .exercise-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-content .exercise-attempt {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.3125rem 0.375rem;
+  border: 0;
+  border-top: 1px solid var(--color-border-soft);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.course-content .exercise-attempt:hover,
+.course-content .exercise-attempt:focus-visible {
+  background: var(--color-surface);
+}
+
+.course-content .exercise-attempt-score {
+  font-weight: 600;
+}
+
+.course-content.is-editable .exercise-tags {
+  display: none;
+}
+
 /* Lecture : ni champ de titre, ni corrigé dans la page. */
 .course-content:not(.is-editable) .exercise-title-field,
 .course-content:not(.is-editable) .exercise-solution {

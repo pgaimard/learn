@@ -14,6 +14,13 @@ export interface AttemptSummary {
   submittedAt: string;
 }
 
+// Réponse donnée dans un cours, sans son contenu : validée, ou brouillon (submittedAt null).
+export interface AttemptRecord extends Omit<AttemptSummary, 'submittedAt'> {
+  exerciseKey: string;
+  submittedAt: string | null;
+  updatedAt: string;
+}
+
 // Cases cochées d'un QCM : une liste par question, un booléen par choix.
 export interface QuizAnswers {
   checked: boolean[][];
@@ -94,6 +101,11 @@ export class ExerciseAttemptsService {
   // à défaut le brouillon en cours.
   answers(courseId: number): Observable<ExerciseAnswer[]> {
     return this.http.get<ExerciseAnswer[]>(`/api/courses/${courseId}/exercise-answers`);
+  }
+
+  // Toutes les réponses données dans le cours, brouillons compris, sans leur contenu.
+  history(courseId: number): Observable<AttemptRecord[]> {
+    return this.http.get<AttemptRecord[]>(`/api/courses/${courseId}/exercise-attempts`);
   }
 
   find(id: number): Observable<Attempt> {

@@ -261,6 +261,11 @@ export class ExerciseWorkspace {
       this.message.set('Vos réponses précédentes n’ont pas pu être lues.');
     }
     this.isReady.set(true);
+    // Ouvert depuis l'historique de l'exercice : la tentative choisie s'affiche d'emblée.
+    const chosen = this.attempts().find((attempt) => attempt.id === this.exercise().attemptId);
+    if (chosen) {
+      await this.open(chosen);
+    }
   }
 
   private async refreshHistory(): Promise<void> {

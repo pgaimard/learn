@@ -78,9 +78,7 @@ export class ExercisesService {
   // Réponse à retenir pour chaque exercice et chaque QCM du cours : la dernière validée,
   // à défaut le brouillon en cours. Sert à l'export des réponses.
   async answers(courseId: number): Promise<ExerciseAttempt[]> {
-    if (!(await this.courses.existsBy({ id: courseId }))) {
-      throw new NotFoundException('Ce cours n’existe pas.');
-    }
+    await this.checkCourse(courseId);
     return (
       this.attempts
         .createQueryBuilder('attempt')
@@ -92,6 +90,12 @@ export class ExercisesService {
         .addOrderBy('attempt.id', 'DESC')
         .getMany()
     );
+  }
+
+  async checkCourse(courseId: number): Promise<void> {
+    if (!(await this.courses.existsBy({ id: courseId }))) {
+      throw new NotFoundException('Ce cours n’existe pas.');
+    }
   }
 
   // Toutes les réponses données dans le cours, brouillons compris, sans leur contenu :
