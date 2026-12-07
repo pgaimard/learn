@@ -36,7 +36,8 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `read_tool` | Un outil aux clés de `commandes.json`, la liste de ses commandes et sa fiche en Markdown. |
 | `read_commands` | Toutes les commandes d'un outil, aux clés de `commandes.json`. |
 | `list_exercise_answers` | Les réponses données aux exercices et aux QCM d'un cours : brouillons, tentatives validées, dates et notes. |
-| `read_exercise_answer` | Une réponse, en Markdown ; pour un QCM, les cases cochées et les choix attendus. Lecture seule. |
+| `read_exercise_answer` | Une réponse, en Markdown, avec ses corrections et ses blocs numérotés ; pour un QCM, les cases cochées et les choix attendus. Lecture seule. |
+| `correct_exercise_answer` | Corrige une réponse validée à un exercice : blocs de correction (« Correction de Claude »), erreurs soulignées ou surlignées, note sur 20. La réponse elle-même ne change pas ; un nouvel appel remplace les corrections précédentes de Claude, pas celles de l'utilisateur. |
 | `view_image` | Une image d'un contenu (cours, réponse, terme, document de projet), à partir de son adresse dans le Markdown. |
 | `search` | La recherche de l'interface : cours, définitions, acronymes, fichiers, outils, commandes. |
 | `list_projects` | Les projets du module Modélisation, archivés compris. |

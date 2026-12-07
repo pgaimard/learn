@@ -236,6 +236,7 @@ describe('Serveur MCP', () => {
       'read_commands',
       'list_exercise_answers',
       'read_exercise_answer',
+      'correct_exercise_answer',
       'view_image',
       'search',
       'list_projects',
@@ -278,6 +279,7 @@ describe('Serveur MCP', () => {
         .filter((tool) => !tool.annotations?.readOnlyHint)
         .map((tool) => [tool.name, tool.annotations?.destructiveHint]),
     ).toEqual([
+      ['correct_exercise_answer', true],
       ['replace_section', true],
       ['insert_section', false],
       ['delete_section', true],

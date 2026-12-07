@@ -218,6 +218,97 @@ describe('Serveur MCP : réponses aux exercices et images', () => {
     expect(result.content[1].text).toContain('- [x] IP et nom');
   });
 
+  async function submittedId(): Promise<number> {
+    const submitted = (await listing()).exercises[0].answers.find(
+      (answer) => answer.state === 'submitted',
+    );
+    return submitted?.id ?? 0;
+  }
+
+  it('numérote les blocs d’une réponse à un exercice', async () => {
+    const result = await call('read_exercise_answer', {
+      answer: await submittedId(),
+    });
+
+    expect(result.content[1].text).toMatch(
+      /^<!-- bloc 1 -->\nC’est une requête ARP\.\n\n<!-- bloc 2 -->/,
+    );
+  });
+
+  it('corrige une réponse validée : blocs de correction, erreurs marquées, note', async () => {
+    const id = await submittedId();
+
+    const result = await call('correct_exercise_answer', {
+      answer: id,
+      corrections: [
+        { after: 1, markdown: 'C’est une **réponse** ARP : voir le code 2.' },
+      ],
+      mistakes: [{ quote: 'requête', style: 'underline' }],
+      score: 12.5,
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(result.content[0].text ?? '')).toMatchObject({
+      score: 12.5,
+      maxScore: 20,
+    });
+    expect(result.content[1].text).toContain(
+      '<!-- bloc 1 -->\nC’est une <u>requête</u> ARP.\n\n> [!correction] (Claude)\n> C’est une **réponse** ARP : voir le code 2.\n\n<!-- bloc 2 -->',
+    );
+    const stored = (await client('get', `/api/exercise-attempts/${id}`))
+      .body as { answer: object; correction: object };
+    expect(JSON.stringify(stored.answer)).not.toContain('mistake');
+    expect(JSON.stringify(stored.correction)).toContain('"author":"ai"');
+  });
+
+  it('remplace ses corrections précédentes, et garde la note sans nouvelle note', async () => {
+    const id = await submittedId();
+
+    const result = await call('correct_exercise_answer', {
+      answer: id,
+      corrections: [{ after: 2, markdown: 'La capture est la bonne.' }],
+    });
+
+    const markdown = result.content[1].text ?? '';
+    expect(markdown).not.toContain('voir le code 2');
+    expect(markdown).toContain('> La capture est la bonne.');
+    expect(markdown).toContain('<u>requête</u>');
+    expect(JSON.parse(result.content[0].text ?? '')).toMatchObject({
+      score: 12.5,
+    });
+  });
+
+  it('refuse de corriger un brouillon, un QCM, un bloc absent, un passage introuvable, ou rien', async () => {
+    const { exercises } = await listing();
+    const id = await submittedId();
+    const draft = exercises[0].answers.find(
+      (answer) => answer.state === 'draft',
+    );
+    const one = [{ after: 1, markdown: 'Correction.' }];
+
+    const refusals = await Promise.all([
+      call('correct_exercise_answer', { answer: draft?.id, corrections: one }),
+      call('correct_exercise_answer', {
+        answer: exercises[1].answers[0].id,
+        corrections: one,
+      }),
+      call('correct_exercise_answer', {
+        answer: id,
+        corrections: [{ after: 9, markdown: 'Correction.' }],
+      }),
+      call('correct_exercise_answer', {
+        answer: id,
+        mistakes: [{ quote: 'absent de la réponse', style: 'highlight' }],
+      }),
+      call('correct_exercise_answer', { answer: id }),
+      call('correct_exercise_answer', { answer: id, score: 12.3 }),
+    ]);
+
+    expect(refusals.map((refusal) => refusal.isError)).toEqual(
+      refusals.map(() => true),
+    );
+  });
+
   it('ne connaît pas une réponse absente', async () => {
     const result = await call('read_exercise_answer', { answer: 99999 });
 

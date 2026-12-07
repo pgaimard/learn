@@ -19,6 +19,17 @@ export const Correction = Node.create({
   defining: true,
   isolating: true,
 
+  addAttributes() {
+    return {
+      // « ai » quand l'IA a écrit la correction ; absent quand c'est l'utilisateur.
+      author: {
+        default: null,
+        parseHTML: (element) => (element.getAttribute('data-author') === 'ai' ? 'ai' : null),
+        renderHTML: (attributes) => (attributes['author'] === 'ai' ? { 'data-author': 'ai' } : {}),
+      },
+    };
+  },
+
   parseHTML() {
     return [{ tag: 'aside[data-correction]' }];
   },

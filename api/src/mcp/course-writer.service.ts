@@ -142,7 +142,7 @@ export interface CreatedCourse {
   sections: OutlineSection[];
 }
 
-function blocksOf(markdown: string): ContentNode[] {
+export function blocksOf(markdown: string): ContentNode[] {
   const converted = markdownToContent(markdown, 0, 'Markdown', STORED_IMAGES);
   if (converted.errors.length > 0) {
     throw new BadRequestException(converted.errors);
