@@ -37,26 +37,18 @@
           <li class="member" [attr.data-member]="member.id">
             <div class="row">
               @if (!plain) {
-                <select
+                <app-dropdown
                   class="visibility"
                   title="Visibilité"
-                  [attr.aria-label]="'Visibilité de ' + group.one + ' ' + member.name"
-                  (change)="setVisibility(member, $event)"
-                >
-                  <option value="" [selected]="member.visibility === undefined">&nbsp;</option>
-                  @for (entry of visibilities; track entry.visibility) {
-                    <option
-                      [value]="entry.visibility"
-                      [selected]="member.visibility === entry.visibility"
-                      [title]="visibilityLabel(entry.visibility)"
-                    >
-                      {{ entry.symbol }}
-                    </option>
-                  }
-                </select>
+                  monospace
+                  [label]="'Visibilité de ' + group.one + ' ' + member.name"
+                  [options]="visibilityOptions"
+                  [value]="member.visibility ?? ''"
+                  (valueChange)="setVisibility(member, $event)"
+                />
               }
               <input
-                class="member-name"
+                class="input member-name"
                 type="text"
                 maxlength="100"
                 placeholder="nom"
@@ -65,12 +57,10 @@
                 (change)="rename(member, $event)"
               />
               @if (!plain) {
-                <input
-                  type="text"
-                  maxlength="100"
+                <app-suggest-input
+                  [maxLength]="100"
                   [placeholder]="group.kind === 'operation' ? 'type de retour' : 'type'"
-                  list="class-types"
-                  [attr.aria-label]="
+                  [label]="
                     (group.kind === 'operation' ? 'Type de retour de ' : 'Type de ') +
                     group.one +
                     ' ' +
@@ -78,6 +68,7 @@
                   "
                   [value]="member.type ?? ''"
                   (change)="setType(member, $event)"
+                  [suggestions]="types()"
                 />
               }
               @if (group.kind === 'operation') {
@@ -126,7 +117,7 @@
               @for (parameter of member.parameters ?? []; track $index) {
                 <div class="row parameter">
                   <input
-                    class="parameter-name"
+                    class="input parameter-name"
                     type="text"
                     maxlength="100"
                     placeholder="paramètre"
@@ -134,14 +125,13 @@
                     [value]="parameter.name"
                     (change)="setParameter(member, $index, 'name', $event)"
                   />
-                  <input
-                    type="text"
-                    maxlength="100"
+                  <app-suggest-input
+                    [maxLength]="100"
                     placeholder="type"
-                    list="class-types"
-                    [attr.aria-label]="'Type du paramètre ' + ($index + 1) + ' de ' + member.name"
+                    [label]="'Type du paramètre ' + ($index + 1) + ' de ' + member.name"
                     [value]="parameter.type ?? ''"
                     (change)="setParameter(member, $index, 'type', $event)"
+                    [suggestions]="types()"
                   />
                   <button
                     type="button"
@@ -163,9 +153,3 @@
     }
   </section>
 }
-
-<datalist id="class-types">
-  @for (type of types(); track type) {
-    <option [value]="type"></option>
-  }
-</datalist>

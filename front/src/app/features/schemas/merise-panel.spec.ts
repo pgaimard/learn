@@ -29,10 +29,10 @@ describe('MerisePanel', () => {
 
   function rename(index: number, name: string): HTMLInputElement {
     const field = (fixture.nativeElement as HTMLElement)
-      .querySelectorAll<HTMLInputElement>('.attribute-name')
+      .querySelectorAll<HTMLInputElement>('.attribute-name input')
       .item(index);
     field.value = name;
-    field.dispatchEvent(new Event('change'));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
     return field;
   }

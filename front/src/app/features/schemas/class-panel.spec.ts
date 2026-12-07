@@ -1,3 +1,4 @@
+import { pickOption } from '../../core/ui/dropdown.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ClassSelection } from './class-editing';
 import { ClassPanel } from './class-panel';
@@ -44,7 +45,7 @@ describe('ClassPanel', () => {
   function type(label: string, value: string): void {
     const target = field(label);
     target.value = value;
-    target.dispatchEvent(new Event('change'));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   function click(label: string): void {
@@ -73,8 +74,8 @@ describe('ClassPanel', () => {
 
     type('Nom de l’attribut 1', 'jour');
     type('Type de l’attribut date', 'Date');
-    type('Visibilité de l’attribut etat', 'protected');
-    type('Visibilité de l’attribut date', '');
+    pickOption(fixture, '[aria-label="Visibilité de l’attribut etat"]', 'protected');
+    pickOption(fixture, '[aria-label="Visibilité de l’attribut date"]', '');
 
     expect(changes.map((members) => members[0])).toEqual([
       { ...DATE, name: 'jour' },
@@ -131,12 +132,13 @@ describe('ClassPanel', () => {
     fixture.componentRef.setInput('types', ['String', 'Etat']);
     fixture.detectChanges();
 
-    const options = [...host().querySelectorAll<HTMLOptionElement>('#class-types option')];
+    field('Type de l’attribut date').dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+    const options = [...host().querySelectorAll<HTMLElement>('[role="option"]')];
 
-    expect(options.map((option) => option.value)).toEqual(['String', 'Etat']);
-    expect(field('Type de l’attribut date').getAttribute('list')).toBe('class-types');
-    expect(field('Type du paramètre 1 de ajouter').getAttribute('list')).toBe('class-types');
-    expect(field('Nom de l’attribut 1').getAttribute('list')).toBeNull();
+    expect(options.map((option) => option.textContent.trim())).toEqual(['String', 'Etat']);
+    expect(field('Type du paramètre 1 de ajouter').getAttribute('role')).toBe('combobox');
+    expect(field('Nom de l’attribut 1').getAttribute('role')).toBeNull();
   });
 
   it('ne demande que le nom des valeurs d’une énumération', () => {

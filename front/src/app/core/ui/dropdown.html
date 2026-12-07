@@ -20,7 +20,7 @@
       @if (option.code) {
         <span class="code-chip">{{ option.code }}</span>
       }
-      {{ option.label }}
+      {{ option.short ?? option.label }}
     }
   </span>
   <app-icon name="chevron-down" [size]="15" />

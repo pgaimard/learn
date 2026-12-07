@@ -21,6 +21,8 @@ export interface DropdownOption {
   label: string;
   // Code affiché en pastille devant le libellé (code d'une UE).
   code?: string;
+  // Texte du bouton quand ce choix est fait, à la place du libellé (un symbole).
+  short?: string;
   // Rendu du libellé dans la liste : un style de titre s'y montre à sa taille.
   look?: 'large' | 'medium' | 'strong' | 'muted';
 }

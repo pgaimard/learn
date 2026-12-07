@@ -1,4 +1,8 @@
 :host {
+  --field-height: 1.5rem;
+  --field-padding: 0.4375rem;
+  --field-font-size: 0.75rem;
+
   display: flex;
   flex: none;
   flex-direction: column;

@@ -18,6 +18,7 @@
   <div class="field">
     <label for="merise-role">Rôle</label>
     <input
+      class="input"
       id="merise-role"
       type="text"
       maxlength="100"
@@ -66,14 +67,13 @@
               (change)="setIdentifier(target.attributes, $index, $event)"
             />
           }
-          <input
+          <app-suggest-input
             class="attribute-name"
-            type="text"
-            maxlength="100"
-            [attr.aria-label]="'Nom de l’attribut ' + ($index + 1)"
-            [attr.list]="suggestions().length > 0 ? 'merise-suggestions' : null"
+            [maxLength]="100"
+            [label]="'Nom de l’attribut ' + ($index + 1)"
             [value]="attribute.name"
             (change)="rename(target.attributes, $index, $event)"
+            [suggestions]="suggestionNames()"
           />
           <button
             type="button"
@@ -113,13 +113,6 @@
   }
   @if (target.kind === 'entity' && target.attributes.length > 0) {
     <p class="meta">La case cochée marque l’identifiant.</p>
-  }
-  @if (suggestions().length > 0) {
-    <datalist id="merise-suggestions">
-      @for (suggestion of suggestions(); track suggestion.id) {
-        <option [value]="suggestion.name"></option>
-      }
-    </datalist>
   }
   <button type="button" class="button" (click)="attributeAdded.emit()">
     <app-icon name="plus" />Ajouter un attribut
