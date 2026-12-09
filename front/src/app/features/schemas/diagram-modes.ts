@@ -122,9 +122,26 @@ const CLASS_PALETTE: PaletteShape[] = [
   ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
 ];
 
+// Un diagramme d'états-transitions : l'état initial, des états, l'état final, et de quoi
+// annoter.
+const STATE_PALETTE: PaletteShape[] = [
+  {
+    shape: 'initial',
+    label: 'État initial',
+    icon: 'shape-initial',
+    width: 20,
+    height: 20,
+    text: '',
+  },
+  { shape: 'state', label: 'État', icon: 'shape-rounded', width: 120, height: 50, text: 'État' },
+  { shape: 'final', label: 'État final', icon: 'shape-final', width: 30, height: 30, text: '' },
+  ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
+];
+
 export const DIAGRAM_MODES: Record<Diagram['mode'], DiagramModeDefinition> = {
   free: { label: 'Schéma', choice: 'Schéma libre', palette: FREE_PALETTE },
   merise: { label: 'MCD', choice: 'MCD (Merise)', palette: MERISE_PALETTE },
   'use-case': { label: 'Cas d’utilisation', palette: USE_CASE_PALETTE },
   class: { label: 'Classes', palette: CLASS_PALETTE },
+  state: { label: 'États-transitions', palette: STATE_PALETTE },
 };

@@ -27,11 +27,13 @@ import {
   MAX_NODE_MEMBERS,
   MAX_NODE_SIZE,
   MAX_NODE_TEXT,
+  MAX_STATE_ACTIVITY,
   MEMBER_KINDS,
   MODE_SHAPES,
   NAVIGABILITIES,
   NODE_SHAPES,
   PARENT_SHAPES,
+  STATE_ACTIVITIES,
   STROKE_WIDTHS,
   TEXT_SIZES,
   USE_CASE_RELATIONS,
@@ -106,6 +108,16 @@ const isParameters: Check = (value) =>
   value.length <= MAX_MEMBER_PARAMETERS &&
   value.every(isParameter);
 
+// Activités internes d'un état : entry, do, exit, chacune un texte non vide.
+const isActivities: Check = (value) =>
+  isRecord(value) &&
+  Object.entries(value).every(
+    ([key, text]) =>
+      isOneOf(STATE_ACTIVITIES)(key) &&
+      isTextUpTo(MAX_STATE_ACTIVITY)(text) &&
+      text !== '',
+  );
+
 const STYLE_FIELDS: Record<string, Field> = {
   color: { check: isOneOf(DIAGRAM_COLORS) },
   strokeWidth: { check: isOneOf(STROKE_WIDTHS) },
@@ -129,6 +141,7 @@ const NODE_FIELDS: Record<string, Field> = {
   members: {
     check: (value) => Array.isArray(value) && value.length <= MAX_NODE_MEMBERS,
   },
+  activities: { check: isActivities },
   ...STYLE_FIELDS,
 };
 
@@ -254,6 +267,7 @@ class DiagramValidator {
       this.checkShape(id, node);
       this.checkAttributes(id, node);
       this.checkMembers(id, node);
+      this.checkActivities(id, node);
     }
     for (const [id, node] of this.nodes) {
       this.checkParent(id, node);
@@ -402,6 +416,15 @@ class DiagramValidator {
           `Le membre « ${String(member['id'])} » ne peut pas avoir de paramètres : ce n’est pas une opération.`,
         );
       }
+    }
+  }
+
+  // Seul un état a des activités internes.
+  private checkActivities(id: string, node: Element): void {
+    if (node['activities'] !== undefined && node['shape'] !== 'state') {
+      this.errors.add(
+        `La forme « ${id} » ne peut pas porter d’activités : ce n’est pas un état.`,
+      );
     }
   }
 

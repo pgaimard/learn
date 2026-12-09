@@ -29,6 +29,7 @@ describe('validateDiagram', () => {
     'diagram-merise.example.json',
     'diagram-use-case.example.json',
     'diagram-class.example.json',
+    'diagram-state.example.json',
   ])('accepte le schéma d’exemple partagé avec le front : %s', (name) => {
     const example: unknown = JSON.parse(
       readFileSync(
@@ -532,5 +533,60 @@ describe('validateDiagram en mode Merise', () => {
     expect(errors).toEqual([
       'Le lien « l1 » est une identification relative : sa cardinalité doit être « 1,1 ».',
     ]);
+  });
+
+  describe('diagramme d’états-transitions', () => {
+    function states(nodes: unknown[]): Element {
+      return { version: 1, mode: 'state', nodes, edges: [] };
+    }
+
+    it('accepte un état avec ses activités, un état initial et un état final', () => {
+      expect(
+        validateDiagram(
+          states([
+            node('debut', { shape: 'initial' }),
+            node('attente', {
+              shape: 'state',
+              activities: { entry: 'ouvrir', exit: 'fermer' },
+            }),
+            node('fin', { shape: 'final' }),
+          ]),
+        ),
+      ).toEqual([]);
+    });
+
+    it('refuse une activité inconnue, vide ou trop longue', () => {
+      for (const activities of [
+        { after: 'attendre' },
+        { entry: '' },
+        { do: 'x'.repeat(101) },
+        'ouvrir',
+      ]) {
+        expect(
+          validateDiagram(states([node('a', { shape: 'state', activities })])),
+        ).not.toEqual([]);
+      }
+    });
+
+    it('refuse des activités sur une forme qui n’est pas un état', () => {
+      expect(
+        validateDiagram(
+          states([
+            node('debut', { shape: 'initial', activities: { do: 'rien' } }),
+          ]),
+        ),
+      ).toContain(
+        'La forme « debut » ne peut pas porter d’activités : ce n’est pas un état.',
+      );
+    });
+
+    it('refuse un état hors de ce mode, et une classe dans ce mode', () => {
+      expect(
+        validateDiagram(diagram([node('a', { shape: 'state' })])),
+      ).not.toEqual([]);
+      expect(
+        validateDiagram(states([node('a', { shape: 'class' })])),
+      ).not.toEqual([]);
+    });
   });
 });

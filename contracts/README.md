@@ -512,7 +512,9 @@ dans la frontière du système, et un lien de chaque nature (association, inclus
 généralisation).
 `diagram-class.example.json` est un diagramme de classes UML : une classe, une classe abstraite,
 une interface et une énumération, avec leurs membres, et un lien de chaque nature.
-L'API vérifie que sa liste blanche accepte les quatre (`validate-diagram.spec.ts`).
+`diagram-state.example.json` est un diagramme d'états-transitions UML : un état initial, deux
+états dont un avec ses activités internes, un état final et leurs transitions.
+L'API vérifie que sa liste blanche accepte les cinq (`validate-diagram.spec.ts`).
 
 Dans un cours, un schéma est un bloc `diagram` : son attribut `diagram` porte le dessin dans ce
 format et son contenu est la légende, comme pour une image. `course-content.example.json` en
@@ -566,8 +568,8 @@ d'une section ou d'un cours), se lit avec `read_blocks`, et se retouche sans le 
 Le format ne dépend pas de la bibliothèque de dessin :
 
 - `version` vaut 1 ; `mode` vaut `free` (schéma libre), `merise` (voir « Schéma Merise »),
-  `use-case` (voir « Diagramme de cas d'utilisation ») ou `class` (voir « Diagramme de
-  classes ») ;
+  `use-case` (voir « Diagramme de cas d'utilisation »), `class` (voir « Diagramme de
+  classes ») ou `state` (voir « Diagramme d'états-transitions ») ;
 - `nodes` : les formes, dans leur ordre d'empilement (la dernière est au-dessus). Chacune a un
   `id` unique dans le schéma (lettres, chiffres, `-` et `_`, 40 caractères au plus), une `shape`
   (`rectangle`, `rounded`, `ellipse`, `diamond`, `cylinder`, `note`, `text`, `container`, `group`),
@@ -700,6 +702,25 @@ rubrique « UML » d'un projet ; `diagram-class.example.json` en est un exemple.
 
 Limites : 60 membres par classe, 10 paramètres par opération, 100 caractères par nom, type ou
 rôle, 20 par multiplicité.
+
+### Diagramme d'états-transitions
+
+Avec `"mode": "state"`, le schéma est un diagramme d'états-transitions UML, rangé lui aussi dans
+la rubrique « UML » d'un projet ; `diagram-state.example.json` en est un exemple.
+
+- les formes sont `state` (un état : rectangle arrondi qui porte son nom), `initial` (l'état
+  initial : un disque plein), `final` (l'état final : un disque cerclé) et, pour annoter, `note`
+  et `text`. Les autres formes sont refusées, comme celles-ci hors de ce mode ;
+- `activities` donne les activités internes d'un état, écrites sous son nom : un objet dont les
+  clés, toutes facultatives, sont `entry` (à l'entrée dans l'état), `do` (tant qu'on y est) et
+  `exit` (à la sortie). L'application écrit elle-même « entry / réserver le stock ». Une
+  activité vide ne s'écrit pas : on omet sa clé ;
+- `activities` est refusé sur une autre forme ;
+- un lien est une transition, tracée du départ vers l'arrivée. Sa pointe est, sans rien
+  préciser, la flèche ouverte de la notation : `endArrow` ne sert que pour en changer. Son
+  `label` dit ce qui la déclenche.
+
+Limite : 100 caractères par activité.
 
 Par le connecteur, les schémas d'un projet, diagrammes UML compris, se lisent avec
 `read_project_diagram`, se créent vides avec `create_project_diagram` et se retouchent avec

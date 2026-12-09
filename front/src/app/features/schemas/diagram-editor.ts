@@ -49,6 +49,8 @@ import {
 } from './class-link-editing';
 import { ClassLinkPanel } from './class-link-panel';
 import { ClassPanel, MembersChange } from './class-panel';
+import { setActivities, stateAlerts, stateSelection, StateSelection } from './state-editing';
+import { ActivitiesChange, StatePanel } from './state-panel';
 import {
   ClassKind,
   ClassMember,
@@ -142,6 +144,7 @@ const INSERT_SHIFT = 20;
 const ALERTS: Partial<Record<DiagramMode, (diagram: Diagram) => string[]>> = {
   'use-case': useCaseAlerts,
   class: (diagram) => [...classAlerts(diagram), ...classLinkAlerts(diagram)],
+  state: stateAlerts,
 };
 
 // Éditeur de schémas, dans une fenêtre qui occupe presque tout l'écran. Il reçoit un schéma,
@@ -156,6 +159,7 @@ const ALERTS: Partial<Record<DiagramMode, (diagram: Diagram) => string[]>> = {
     DiagramStyleBar,
     Icon,
     MerisePanel,
+    StatePanel,
     UseCasePanel,
   ],
   templateUrl: './diagram-editor.html',
@@ -236,6 +240,8 @@ export class DiagramEditor {
   protected readonly classLink = signal<ClassLinkSelection | null>(null);
   // Types proposés au panneau des classes : ceux d'UML et les classes du diagramme.
   protected readonly classTypes = signal<string[]>([]);
+  // Diagramme d'états-transitions : état sélectionné, dont le panneau montre les activités.
+  protected readonly stateShape = signal<StateSelection | null>(null);
   protected readonly alerts = signal<string[]>([]);
   // Noms d'attribut que la forme sélectionnée ne peut pas prendre : ceux des autres formes
   // du dessin et ceux des éléments du modèle hors de la vue.
@@ -424,6 +430,7 @@ export class DiagramEditor {
     this.merise.set(this.graph ? meriseSelection(this.graph) : null);
     this.useCase.set(this.graph ? useCaseSelection(this.graph) : null);
     this.classShape.set(this.graph ? classSelection(this.graph) : null);
+    this.stateShape.set(this.graph ? stateSelection(this.graph) : null);
     this.classLink.set(this.graph ? classLinkSelection(this.graph) : null);
     const check = ALERTS[this.modeName()];
     const drawn = this.graph && this.modeName() !== 'free' ? readDiagram(this.graph) : null;
@@ -501,6 +508,16 @@ export class DiagramEditor {
   protected changeClassLink(change: ClassLinkChange): void {
     if (this.graph) {
       setClassLink(this.graph, change);
+      this.refresh();
+    }
+  }
+
+  // Le changement part des activités lues dans le dessin, pas de celles que le panneau
+  // montrait.
+  protected changeActivities(change: ActivitiesChange): void {
+    const selection = this.graph ? stateSelection(this.graph) : null;
+    if (this.graph && selection) {
+      setActivities(this.graph, change(selection.activities));
       this.refresh();
     }
   }

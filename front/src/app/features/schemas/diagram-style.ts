@@ -12,6 +12,7 @@ import {
   EdgeRelation,
   Navigability,
   NodeShape,
+  StateActivities,
   TextSize,
 } from './diagram';
 
@@ -29,6 +30,9 @@ export const CONSTRAINT_SHAPE = 'diagramConstraint';
 export const ACTOR_SHAPE = 'diagramActor';
 export const USE_CASE_SHAPE = 'diagramUseCase';
 export const CLASS_SHAPE = 'diagramClass';
+export const STATE_SHAPE = 'diagramState';
+export const INITIAL_SHAPE = 'diagramInitial';
+export const FINAL_SHAPE = 'diagramFinal';
 // Lien d'un diagramme de classes qui écrit multiplicités et rôles près de ses bouts.
 export const CLASS_LINK_SHAPE = 'diagramClassLink';
 // Contour d'accroche d'un acteur, inscrit sous ce nom dans la bibliothèque (diagram-graph).
@@ -56,6 +60,8 @@ export type MeriseStyle = CellStyle & {
   // Diagramme de classes : nature de la classe et membres, dessinés sous son nom.
   classKind?: ClassKind;
   members?: ClassMember[];
+  // Diagramme d'états-transitions : activités internes de l'état, dessinées sous son nom.
+  activities?: StateActivities;
 };
 
 // Hauteur du bandeau qui porte le titre d'un conteneur.
@@ -146,6 +152,23 @@ const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
   } as CellStyle,
   // Le nom est en gras, en haut de la forme ; les membres sont dessinés dessous.
   class: { shape: CLASS_SHAPE, fontStyle: BOLD, verticalAlign: 'top', spacingTop: 4 },
+  // Un rectangle aux coins arrondis ; le nom se centre tant que l'état n'a pas d'activités.
+  state: { shape: STATE_SHAPE, rounded: true, absoluteArcSize: true, arcSize: 20 },
+  // Les pseudo-états gardent leur taille ; un nom éventuel s'écrit dessous.
+  initial: {
+    shape: INITIAL_SHAPE,
+    perimeter: 'ellipsePerimeter',
+    verticalLabelPosition: 'bottom',
+    verticalAlign: 'top',
+    resizable: false,
+  },
+  final: {
+    shape: FINAL_SHAPE,
+    perimeter: 'ellipsePerimeter',
+    verticalLabelPosition: 'bottom',
+    verticalAlign: 'top',
+    resizable: false,
+  },
 };
 
 // Nom de forme de la bibliothèque → forme du format ; sans nom, un rectangle.
@@ -163,6 +186,9 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [ACTOR_SHAPE]: 'actor',
   [USE_CASE_SHAPE]: 'use-case',
   [CLASS_SHAPE]: 'class',
+  [STATE_SHAPE]: 'state',
+  [INITIAL_SHAPE]: 'initial',
+  [FINAL_SHAPE]: 'final',
 };
 
 // Dessin imposé par la nature d'un lien, et ce qu'il affiche.
@@ -278,7 +304,7 @@ function textStyle(size: TextSize | undefined, color = TEXT_COLOR): CellStyle {
 
 type NodeStyleFields = Pick<
   DiagramNode,
-  'shape' | 'attributes' | 'classKind' | 'members' | keyof StyleFields
+  'shape' | 'attributes' | 'classKind' | 'members' | 'activities' | keyof StyleFields
 >;
 
 export function nodeStyle(node: NodeStyleFields): MeriseStyle {
@@ -286,6 +312,7 @@ export function nodeStyle(node: NodeStyleFields): MeriseStyle {
   // Un texte libre n'a pas de contour : sa couleur est celle de ses lettres.
   const tinted = node.shape === 'text' && node.color !== undefined && node.color !== 'neutral';
   const attributes = node.attributes ?? [];
+  const hasActivities = Object.keys(node.activities ?? {}).length > 0;
   return {
     ...textStyle(node.textSize, tinted ? tones.stroke : TEXT_COLOR),
     fillColor: tones.fill,
@@ -301,6 +328,10 @@ export function nodeStyle(node: NodeStyleFields): MeriseStyle {
     ...(node.classKind === 'abstract' ? { fontStyle: BOLD + ITALIC } : {}),
     ...(node.classKind ? { classKind: node.classKind } : {}),
     ...(node.members?.length ? { members: node.members } : {}),
+    // Le nom d'un état qui a des activités monte en haut de la forme, au-dessus d'elles.
+    ...(hasActivities
+      ? { activities: node.activities, verticalAlign: 'top' as const, spacingTop: 4 }
+      : {}),
   };
 }
 
@@ -361,6 +392,7 @@ export function nodeFields(style: MeriseStyle): NodeStyleFields {
     ...(style.attributes?.length ? { attributes: style.attributes } : {}),
     ...(style.classKind ? { classKind: style.classKind } : {}),
     ...(style.members?.length ? { members: style.members } : {}),
+    ...(style.activities ? { activities: style.activities } : {}),
   };
 }
 
@@ -410,6 +442,10 @@ export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'):
 // Pointe d'arrivée d'un lien qui n'en donne pas : une flèche dans un schéma libre, aucune
 // dans un MCD ou un diagramme de cas d'utilisation, où un trait simple est une association.
 export function defaultEndArrow(mode: DiagramMode): ArrowKind {
+  // Une transition va d'un état à l'autre : flèche ouverte.
+  if (mode === 'state') {
+    return 'open';
+  }
   return mode === 'free' ? 'arrow' : 'none';
 }
 

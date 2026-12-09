@@ -60,4 +60,28 @@ describe('diagramText', () => {
 
     expect(diagramText(diagram)).toBe('Commande\ndate\nvalider');
   });
+
+  it('donne aussi les activités d’un état', () => {
+    const diagram: Diagram = {
+      version: 1,
+      mode: 'state',
+      nodes: [
+        {
+          id: 'a',
+          shape: 'state',
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          text: 'En préparation',
+          activities: { entry: 'réserver le stock', exit: 'imprimer le bon' },
+        },
+      ],
+      edges: [],
+    };
+
+    expect(diagramText(diagram)).toBe(
+      'En préparation\nréserver le stock\nimprimer le bon',
+    );
+  });
 });

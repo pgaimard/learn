@@ -143,6 +143,20 @@ describe('ProjectDiagrams', () => {
     expect(element().querySelector('.diagram h3')?.textContent).toBe('Boutique');
   });
 
+  it('crée un diagramme d’états-transitions', async () => {
+    setup([], 'uml');
+    dialog.prompt.mockResolvedValue('Commande');
+    service.create.mockReturnValue(of(USE_CASES));
+
+    click('États-transitions');
+    await settle();
+
+    expect(dialog.prompt).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Nouveau diagramme : états-transitions' }),
+    );
+    expect(service.create).toHaveBeenCalledWith(4, 'Commande', 'state');
+  });
+
   it('enregistre le dessin une fois les modifications posées, avec la révision lue', async () => {
     setup();
     const editor = await openEditor();
