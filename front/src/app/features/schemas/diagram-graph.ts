@@ -26,6 +26,9 @@ import {
   CLASS_LINK_SHAPE,
   CLASS_SHAPE,
   CONSTRAINT_SHAPE,
+  FINAL_SHAPE,
+  INITIAL_SHAPE,
+  STATE_SHAPE,
   defaultEndArrow,
   edgeFields,
   edgeStyle,
@@ -49,6 +52,13 @@ import {
   compartmentHeight,
   memberText,
 } from './class-geometry';
+import {
+  activityLines,
+  STATE_ACTIVITIES_PADDING,
+  STATE_ACTIVITY_HEIGHT,
+  STATE_TITLE_HEIGHT,
+  stateSize,
+} from './state-geometry';
 import {
   associationSize,
   associationTitleHeight,
@@ -422,6 +432,84 @@ class ClassLinkShape extends ConnectorShape {
   }
 }
 
+// État : sous son nom, un trait puis ses activités internes, quand il en a.
+class StateShape extends RectangleShape {
+  override paintForeground(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    super.paintForeground(c, x, y, w, h);
+    const style = this.style as MeriseStyle | null;
+    const lines = activityLines(style?.activities);
+    if (!style || lines.length === 0) {
+      return;
+    }
+    c.setFontColor(style.fontColor ?? null);
+    c.setFontFamily(style.fontFamily ?? 'sans-serif');
+    c.setFontSize(style.fontSize ?? 13);
+    c.setFontStyle(0);
+    c.begin();
+    c.moveTo(x, y + STATE_TITLE_HEIGHT);
+    c.lineTo(x + w, y + STATE_TITLE_HEIGHT);
+    c.stroke();
+    for (const [index, line] of lines.entries()) {
+      const middle =
+        y + STATE_TITLE_HEIGHT + STATE_ACTIVITIES_PADDING + (index + 0.5) * STATE_ACTIVITY_HEIGHT;
+      c.text(
+        x + ATTRIBUTE_MARGIN,
+        middle,
+        0,
+        0,
+        line,
+        'left',
+        'middle',
+        false,
+        '',
+        'visible',
+        false,
+        0,
+        '',
+      );
+    }
+  }
+}
+
+// État initial : un disque plein, de la couleur du trait.
+class InitialShape extends EllipseShape {
+  override paintVertexShape(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    c.setFillColor(this.style?.strokeColor ?? null);
+    c.ellipse(x, y, w, h);
+    c.fillAndStroke();
+  }
+}
+
+// État final : un disque plein dans un cercle.
+class FinalShape extends EllipseShape {
+  override paintVertexShape(c: AbstractCanvas2D, x: number, y: number, w: number, h: number): void {
+    c.ellipse(x, y, w, h);
+    c.fillAndStroke();
+    c.setFillColor(this.style?.strokeColor ?? null);
+    c.ellipse(x + w * 0.25, y + h * 0.25, w * 0.5, h * 0.5);
+    c.fillAndStroke();
+  }
+}
+
+function isState(cell: Cell | null | undefined): cell is Cell {
+  return cell?.isVertex() === true && cell.getStyle().shape === STATE_SHAPE;
+}
+
+// Agrandit un état pour son nom et ses activités, sans le déplacer ni le rétrécir. Ne fait
+// rien pour une autre forme.
+export function fitState(graph: Graph, cell: Cell): void {
+  const geometry = cell.getGeometry();
+  if (!geometry || !isState(cell)) {
+    return;
+  }
+  const { activities, textSize } = nodeFields(cell.getStyle());
+  const size = stateSize(cellText(cell), activities, textSize);
+  const fitted = geometry.clone();
+  fitted.width = Math.max(geometry.width, size.width);
+  fitted.height = Math.max(geometry.height, size.height);
+  graph.getDataModel().setGeometry(cell, fitted);
+}
+
 // Mode du schéma dessiné dans chaque graphe : il n'est porté par aucune cellule.
 const MODES = new WeakMap<Graph, DiagramMode>();
 
@@ -440,6 +528,9 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   ShapeRegistry.add(USE_CASE_SHAPE, UseCaseShape);
   ShapeRegistry.add(CLASS_SHAPE, ClassShape);
   ShapeRegistry.add(CLASS_LINK_SHAPE, ClassLinkShape);
+  ShapeRegistry.add(STATE_SHAPE, StateShape);
+  ShapeRegistry.add(INITIAL_SHAPE, InitialShape);
+  ShapeRegistry.add(FINAL_SHAPE, FinalShape);
   PerimeterRegistry.add(ACTOR_PERIMETER, actorPerimeter);
   const graph = new Graph(container, undefined, plugins);
   // Après la création du graphe, qui inscrit les formes de la bibliothèque : celle-ci
@@ -480,6 +571,7 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
     }
     fitNote(graph, cell);
     fitClass(graph, cell);
+    fitState(graph, cell);
   };
   // Dans un MCD, un lien relie une entité et une association ; une note ou un texte se
   // relie à tout, pour annoter.

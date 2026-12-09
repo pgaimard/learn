@@ -21,11 +21,20 @@ export type NodeShape =
   | 'use-case'
   | 'system'
   // Diagramme de classes : classe, interface ou énumération, selon sa nature.
-  | 'class';
+  | 'class'
+  // Diagramme d'états-transitions : état, état initial (disque plein), état final (disque
+  // cerclé).
+  | 'state'
+  | 'initial'
+  | 'final';
 
 // « free » est le schéma libre, « merise » le modèle conceptuel de données, « use-case » le
-// diagramme de cas d'utilisation d'UML, « class » son diagramme de classes.
-export type DiagramMode = 'free' | 'merise' | 'use-case' | 'class';
+// diagramme de cas d'utilisation d'UML, « class » son diagramme de classes, « state » son
+// diagramme d'états-transitions.
+export type DiagramMode = 'free' | 'merise' | 'use-case' | 'class' | 'state';
+
+// Activités internes d'un état : à l'entrée, pendant, à la sortie. Chacune est facultative.
+export type StateActivities = Partial<Record<'entry' | 'do' | 'exit', string>>;
 
 // Nature d'une classe ; sans elle, c'est une classe concrète.
 export type ClassKind = 'abstract' | 'interface' | 'enumeration';
@@ -118,6 +127,8 @@ export interface DiagramNode extends DiagramStyle {
   // dans l'ordre d'affichage de chaque compartiment.
   classKind?: ClassKind;
   members?: ClassMember[];
+  // Diagramme d'états-transitions : activités internes d'un état, écrites sous son nom.
+  activities?: StateActivities;
 }
 
 export interface DiagramEdge extends DiagramStyle {

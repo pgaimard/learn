@@ -1,0 +1,20 @@
+@let target = selection();
+<h3>État « {{ target.name }} »</h3>
+<section>
+  <h4>Activités</h4>
+  @for (activity of activities; track activity.kind) {
+    <div class="row">
+      <label class="kind" [for]="'state-' + activity.kind">{{ activity.kind }}</label>
+      <input
+        class="input"
+        type="text"
+        maxlength="100"
+        [id]="'state-' + activity.kind"
+        [placeholder]="activity.hint"
+        [value]="target.activities[activity.kind] ?? ''"
+        (change)="setActivity(activity.kind, $event)"
+      />
+    </div>
+  }
+  <p class="meta">Une activité laissée vide ne s’écrit pas dans l’état.</p>
+</section>

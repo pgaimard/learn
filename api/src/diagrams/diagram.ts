@@ -5,8 +5,15 @@ export const DIAGRAM_VERSION = 1;
 
 // Un mode apporte sa palette et ses règles ; « free » est le schéma libre, « merise » le
 // modèle conceptuel de données (entités, associations, cardinalités), « use-case » le
-// diagramme de cas d'utilisation d'UML, « class » son diagramme de classes.
-export const DIAGRAM_MODES = ['free', 'merise', 'use-case', 'class'] as const;
+// diagramme de cas d'utilisation d'UML, « class » son diagramme de classes, « state » son
+// diagramme d'états-transitions.
+export const DIAGRAM_MODES = [
+  'free',
+  'merise',
+  'use-case',
+  'class',
+  'state',
+] as const;
 export type DiagramMode = (typeof DIAGRAM_MODES)[number];
 
 // « group » rassemble des formes sans rien dessiner ; « container » est une zone titrée.
@@ -27,6 +34,9 @@ export const NODE_SHAPES = [
   'use-case',
   'system',
   'class',
+  'state',
+  'initial',
+  'final',
 ] as const;
 type NodeShape = (typeof NODE_SHAPES)[number];
 
@@ -50,7 +60,13 @@ export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
   'use-case': ['actor', 'use-case', 'system', 'note', 'text'],
   // « class » est une classe, une interface ou une énumération, selon « classKind ».
   class: ['class', 'note', 'text'],
+  // « initial » et « final » sont les pseudo-états de début et de fin : un disque plein,
+  // un disque cerclé.
+  state: ['state', 'initial', 'final', 'note', 'text'],
 };
+
+// Activités internes d'un état : à l'entrée, pendant, à la sortie.
+export const STATE_ACTIVITIES = ['entry', 'do', 'exit'] as const;
 
 // Nature d'une classe ; sans elle, c'est une classe concrète.
 export const CLASS_KINDS = ['abstract', 'interface', 'enumeration'] as const;
@@ -157,6 +173,7 @@ export const MAX_NODE_MEMBERS = 60;
 export const MAX_MEMBER_NAME = 100;
 export const MAX_MEMBER_TYPE = 100;
 export const MAX_MEMBER_PARAMETERS = 10;
+export const MAX_STATE_ACTIVITY = 100;
 
 export interface DiagramPoint {
   x: number;
@@ -198,6 +215,11 @@ export interface ClassMember {
   parameters?: ClassParameter[];
 }
 
+// Activités internes d'un état ; chacune est facultative.
+export type StateActivities = Partial<
+  Record<(typeof STATE_ACTIVITIES)[number], string>
+>;
+
 // Position absolue du coin haut gauche, quelle que soit la forme parente.
 export interface DiagramNode extends DiagramStyle {
   id: string;
@@ -215,6 +237,8 @@ export interface DiagramNode extends DiagramStyle {
   // dans l'ordre d'affichage de chaque compartiment.
   classKind?: (typeof CLASS_KINDS)[number];
   members?: ClassMember[];
+  // Diagramme d'états-transitions : activités internes d'un état, écrites sous son nom.
+  activities?: StateActivities;
 }
 
 export interface DiagramEdge extends DiagramStyle {

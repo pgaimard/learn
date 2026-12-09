@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "mode": "state",
+  "nodes": [
+    { "id": "debut", "shape": "initial", "x": 40, "y": 70, "width": 20, "height": 20 },
+    {
+      "id": "attente",
+      "shape": "state",
+      "x": 130,
+      "y": 50,
+      "width": 140,
+      "height": 60,
+      "text": "En attente"
+    },
+    {
+      "id": "preparation",
+      "shape": "state",
+      "x": 360,
+      "y": 30,
+      "width": 220,
+      "height": 110,
+      "text": "En préparation",
+      "activities": {
+        "entry": "réserver le stock",
+        "do": "préparer le colis",
+        "exit": "imprimer le bon"
+      }
+    },
+    { "id": "fin", "shape": "final", "x": 670, "y": 70, "width": 30, "height": 30 }
+  ],
+  "edges": [
+    { "id": "t1", "source": "debut", "target": "attente" },
+    {
+      "id": "t2",
+      "source": "attente",
+      "target": "preparation",
+      "label": "paiement reçu"
+    },
+    {
+      "id": "t3",
+      "source": "preparation",
+      "target": "fin",
+      "label": "colis expédié"
+    }
+  ]
+}

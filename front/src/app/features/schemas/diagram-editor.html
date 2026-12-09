@@ -189,6 +189,9 @@
         (linkChanged)="changeClassLink($event)"
       />
     }
+    @if (!locked() && stateShape(); as selected) {
+      <app-state-panel [selection]="selected" (activitiesChanged)="changeActivities($event)" />
+    }
     @if (menu(); as target) {
       <app-diagram-menu
         [selection]="target.selection"
