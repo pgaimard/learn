@@ -1,8 +1,8 @@
 import { Diagram } from './diagram.js';
 
 // Textes d'un schéma, un par ligne : ceux des formes, de leurs attributs, de leurs membres
-// et de leurs activités, puis les
-// étiquettes et les rôles des liens. Ils alimentent la recherche.
+// et de leurs activités, puis les étiquettes et les rôles des liens, et ce que disent les
+// transitions. Ils alimentent la recherche.
 export function diagramText(diagram: Diagram): string {
   const texts = [
     ...diagram.nodes.flatMap((node) => [
@@ -16,6 +16,9 @@ export function diagramText(diagram: Diagram): string {
       edge.role ?? '',
       edge.sourceRole ?? '',
       edge.targetRole ?? '',
+      edge.event ?? '',
+      edge.guard ?? '',
+      edge.action ?? '',
     ]),
   ];
   return texts

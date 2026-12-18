@@ -42,6 +42,12 @@ section {
   gap: 0.5rem;
 }
 
+.part {
+  flex: none;
+  width: 4.5rem;
+  font-size: 0.75rem;
+}
+
 .kind {
   flex: none;
   width: 2.5rem;

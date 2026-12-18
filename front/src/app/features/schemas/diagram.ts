@@ -23,10 +23,11 @@ export type NodeShape =
   // Diagramme de classes : classe, interface ou énumération, selon sa nature.
   | 'class'
   // Diagramme d'états-transitions : état, état initial (disque plein), état final (disque
-  // cerclé).
+  // cerclé), point de choix (losange).
   | 'state'
   | 'initial'
-  | 'final';
+  | 'final'
+  | 'choice';
 
 // « free » est le schéma libre, « merise » le modèle conceptuel de données, « use-case » le
 // diagramme de cas d'utilisation d'UML, « class » son diagramme de classes, « state » son
@@ -161,6 +162,11 @@ export interface DiagramEdge extends DiagramStyle {
   sourceRole?: string;
   targetRole?: string;
   navigability?: Navigability;
+  // Diagramme d'états-transitions : ce qui déclenche la transition, la condition pour la
+  // franchir et ce qu'elle fait, écrits « événement [garde] / action ».
+  event?: string;
+  guard?: string;
+  action?: string;
 }
 
 // L'ordre des formes est leur ordre d'empilement : la dernière est au-dessus.

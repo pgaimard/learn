@@ -18,3 +18,10 @@
   }
   <p class="meta">Une activité laissée vide ne s’écrit pas dans l’état.</p>
 </section>
+<section>
+  <h4>Transition réflexive</h4>
+  <button type="button" class="button" (click)="selfTransitionAdded.emit()">
+    Ajouter une transition réflexive
+  </button>
+  <p class="meta">Elle part de l’état et y revient.</p>
+</section>

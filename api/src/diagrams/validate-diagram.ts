@@ -28,6 +28,7 @@ import {
   MAX_NODE_SIZE,
   MAX_NODE_TEXT,
   MAX_STATE_ACTIVITY,
+  MAX_TRANSITION_TEXT,
   MEMBER_KINDS,
   MODE_SHAPES,
   NAVIGABILITIES,
@@ -172,6 +173,9 @@ const ASSOCIATION_END_KEYS = [
   'navigability',
 ];
 
+// Parties de l'étiquette d'une transition d'un diagramme d'états-transitions.
+const TRANSITION_KEYS = ['event', 'guard', 'action'];
+
 // Natures de lien de chaque mode qui en a.
 const MODE_RELATIONS: Partial<Record<DiagramMode, readonly string[]>> = {
   'use-case': USE_CASE_RELATIONS,
@@ -197,6 +201,9 @@ const EDGE_FIELDS: Record<string, Field> = {
   sourceRole: { check: isTextUpTo(MAX_EDGE_ROLE) },
   targetRole: { check: isTextUpTo(MAX_EDGE_ROLE) },
   navigability: { check: isOneOf(NAVIGABILITIES) },
+  event: { check: isTextUpTo(MAX_TRANSITION_TEXT) },
+  guard: { check: isTextUpTo(MAX_TRANSITION_TEXT) },
+  action: { check: isTextUpTo(MAX_TRANSITION_TEXT) },
   ...STYLE_FIELDS,
 };
 
@@ -453,6 +460,19 @@ class DiagramValidator {
     this.checkMeriseEdge(edge);
     this.checkRelation(edge);
     this.checkAssociationEnds(edge);
+    this.checkTransition(edge);
+  }
+
+  // Événement, garde et action : seulement dans un diagramme d'états-transitions.
+  private checkTransition(edge: Element): void {
+    if (
+      this.mode !== 'state' &&
+      TRANSITION_KEYS.some((key) => edge[key] !== undefined)
+    ) {
+      this.errors.add(
+        `Le lien « ${String(edge['id'])} » porte un événement, une garde ou une action : cela n’existe que dans un diagramme d’états-transitions.`,
+      );
+    }
   }
 
   // La nature d'un lien est l'une de celles du mode du schéma.

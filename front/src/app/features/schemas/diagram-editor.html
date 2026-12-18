@@ -190,7 +190,14 @@
       />
     }
     @if (!locked() && stateShape(); as selected) {
-      <app-state-panel [selection]="selected" (activitiesChanged)="changeActivities($event)" />
+      <app-state-panel
+        [selection]="selected"
+        (activitiesChanged)="changeActivities($event)"
+        (selfTransitionAdded)="addSelfTransition()"
+      />
+    }
+    @if (!locked() && transition(); as selected) {
+      <app-transition-panel [selection]="selected" (transitionChanged)="changeTransition($event)" />
     }
     @if (menu(); as target) {
       <app-diagram-menu

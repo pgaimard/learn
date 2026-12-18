@@ -49,8 +49,19 @@ import {
 } from './class-link-editing';
 import { ClassLinkPanel } from './class-link-panel';
 import { ClassPanel, MembersChange } from './class-panel';
-import { setActivities, stateAlerts, stateSelection, StateSelection } from './state-editing';
+import {
+  addSelfTransition,
+  setActivities,
+  setTransition,
+  stateAlerts,
+  stateSelection,
+  StateSelection,
+  TransitionChange,
+  transitionSelection,
+  TransitionSelection,
+} from './state-editing';
 import { ActivitiesChange, StatePanel } from './state-panel';
+import { TransitionPanel } from './transition-panel';
 import {
   ClassKind,
   ClassMember,
@@ -160,6 +171,7 @@ const ALERTS: Partial<Record<DiagramMode, (diagram: Diagram) => string[]>> = {
     Icon,
     MerisePanel,
     StatePanel,
+    TransitionPanel,
     UseCasePanel,
   ],
   templateUrl: './diagram-editor.html',
@@ -242,6 +254,7 @@ export class DiagramEditor {
   protected readonly classTypes = signal<string[]>([]);
   // Diagramme d'états-transitions : état sélectionné, dont le panneau montre les activités.
   protected readonly stateShape = signal<StateSelection | null>(null);
+  protected readonly transition = signal<TransitionSelection | null>(null);
   protected readonly alerts = signal<string[]>([]);
   // Noms d'attribut que la forme sélectionnée ne peut pas prendre : ceux des autres formes
   // du dessin et ceux des éléments du modèle hors de la vue.
@@ -431,6 +444,7 @@ export class DiagramEditor {
     this.useCase.set(this.graph ? useCaseSelection(this.graph) : null);
     this.classShape.set(this.graph ? classSelection(this.graph) : null);
     this.stateShape.set(this.graph ? stateSelection(this.graph) : null);
+    this.transition.set(this.graph ? transitionSelection(this.graph) : null);
     this.classLink.set(this.graph ? classLinkSelection(this.graph) : null);
     const check = ALERTS[this.modeName()];
     const drawn = this.graph && this.modeName() !== 'free' ? readDiagram(this.graph) : null;
@@ -518,6 +532,20 @@ export class DiagramEditor {
     const selection = this.graph ? stateSelection(this.graph) : null;
     if (this.graph && selection) {
       setActivities(this.graph, change(selection.activities));
+      this.refresh();
+    }
+  }
+
+  protected addSelfTransition(): void {
+    if (this.graph) {
+      addSelfTransition(this.graph);
+      this.refresh();
+    }
+  }
+
+  protected changeTransition(change: TransitionChange): void {
+    if (this.graph) {
+      setTransition(this.graph, change);
       this.refresh();
     }
   }

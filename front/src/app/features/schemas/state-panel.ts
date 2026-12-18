@@ -12,8 +12,8 @@ const ACTIVITIES: { kind: keyof StateActivities; hint: string }[] = [
   { kind: 'exit', hint: 'à la sortie' },
 ];
 
-// Panneau de propriétés d'un diagramme d'états-transitions : les activités internes de
-// l'état sélectionné, chacune dans son champ. Il montre et émet ; l'éditeur applique.
+// Panneau de propriétés d'un état : ses activités internes, chacune dans son champ, et
+// l'ajout d'une transition réflexive. Il montre et émet ; l'éditeur applique.
 @Component({
   selector: 'app-state-panel',
   templateUrl: './state-panel.html',
@@ -25,6 +25,7 @@ export class StatePanel {
   readonly selection = input.required<StateSelection>();
 
   readonly activitiesChanged = output<ActivitiesChange>();
+  readonly selfTransitionAdded = output<void>();
 
   protected readonly activities = ACTIVITIES;
 

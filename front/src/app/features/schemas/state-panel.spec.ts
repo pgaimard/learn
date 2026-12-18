@@ -47,4 +47,13 @@ describe('StatePanel', () => {
 
     expect(changes).toEqual([{ entry: 'réserver le stock', exit: 'imprimer le bon' }]);
   });
+
+  it('demande une transition réflexive', () => {
+    let asked = 0;
+    fixture.componentInstance.selfTransitionAdded.subscribe(() => asked++);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(asked).toBe(1);
+  });
 });
