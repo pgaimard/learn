@@ -61,7 +61,7 @@ describe('diagramText', () => {
     expect(diagramText(diagram)).toBe('Commande\ndate\nvalider');
   });
 
-  it('donne aussi les activités d’un état', () => {
+  it('donne aussi les activités d’un état et ce que dit une transition', () => {
     const diagram: Diagram = {
       version: 1,
       mode: 'state',
@@ -77,11 +77,20 @@ describe('diagramText', () => {
           activities: { entry: 'réserver le stock', exit: 'imprimer le bon' },
         },
       ],
-      edges: [],
+      edges: [
+        {
+          id: 't',
+          source: 'a',
+          target: 'a',
+          event: 'relance',
+          guard: 'délai dépassé',
+          action: 'envoyer un rappel',
+        },
+      ],
     };
 
     expect(diagramText(diagram)).toBe(
-      'En préparation\nréserver le stock\nimprimer le bon',
+      'En préparation\nréserver le stock\nimprimer le bon\nrelance\ndélai dépassé\nenvoyer un rappel',
     );
   });
 });

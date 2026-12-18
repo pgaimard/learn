@@ -5,6 +5,7 @@ import {
   CylinderShape,
   EllipseShape,
   EventObject,
+  Geometry,
   Graph,
   GraphPluginConstructor,
   InternalEvent,
@@ -579,6 +580,11 @@ export function createGraph(container: HTMLElement, plugins?: GraphPluginConstru
   graph.isValidConnection = (source, target) =>
     canConnect(source, target) && (graphMode(graph) !== 'merise' || isMeriseLink(source, target));
   spreadAnchors(graph);
+  // Un lien qui part d'une forme et y revient s'y accroche à l'aplomb de ses coudes : sa
+  // boucle reste faite de traits droits.
+  const isOrthogonal = graph.isOrthogonal.bind(graph);
+  graph.isOrthogonal = (edge) =>
+    edge.getVisibleTerminal(true) === edge.getVisibleTerminal(false) || isOrthogonal(edge);
   // Une forme déplacée ou redimensionnée fait recalculer ses liens : les coudes posés à
   // la main ne correspondent plus à sa place.
   graph.resetEdgesOnMove = true;
@@ -648,6 +654,15 @@ function insertNode(graph: Graph, node: DiagramNode, cells: Map<string, Cell>): 
   );
 }
 
+// Écart entre le haut de la boucle d'un lien qui revient à sa forme et son étiquette, écrite
+// au-dessus pour ne pas la recouvrir.
+const LOOP_LABEL_OFFSET = -14;
+
+// Remonte l'étiquette d'un lien qui part d'une forme et y revient.
+export function raiseLoopLabel(geometry: Geometry): void {
+  geometry.offset = new Point(0, LOOP_LABEL_OFFSET);
+}
+
 // Place de la cardinalité le long du lien, comptée du milieu (0) vers un bout (1) : près
 // de l'entité qu'elle concerne.
 export const CARDINALITY_PLACE = 0.6;
@@ -670,6 +685,9 @@ function insertEdge(
   const geometry = cell.getGeometry();
   if (geometry && edge.points) {
     geometry.points = edge.points.map((point) => new Point(point.x, point.y));
+  }
+  if (geometry && edge.source === edge.target) {
+    raiseLoopLabel(geometry);
   }
   if (geometry && edge.cardinality) {
     const fromEntity = source?.getStyle().shape === ENTITY_SHAPE;

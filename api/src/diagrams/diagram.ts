@@ -37,6 +37,7 @@ export const NODE_SHAPES = [
   'state',
   'initial',
   'final',
+  'choice',
 ] as const;
 type NodeShape = (typeof NODE_SHAPES)[number];
 
@@ -61,8 +62,9 @@ export const MODE_SHAPES: Record<DiagramMode, readonly NodeShape[]> = {
   // « class » est une classe, une interface ou une énumération, selon « classKind ».
   class: ['class', 'note', 'text'],
   // « initial » et « final » sont les pseudo-états de début et de fin : un disque plein,
-  // un disque cerclé.
-  state: ['state', 'initial', 'final', 'note', 'text'],
+  // un disque cerclé. « choice » est un point de choix : un losange d'où partent des
+  // transitions gardées.
+  state: ['state', 'initial', 'final', 'choice', 'note', 'text'],
 };
 
 // Activités internes d'un état : à l'entrée, pendant, à la sortie.
@@ -174,6 +176,7 @@ export const MAX_MEMBER_NAME = 100;
 export const MAX_MEMBER_TYPE = 100;
 export const MAX_MEMBER_PARAMETERS = 10;
 export const MAX_STATE_ACTIVITY = 100;
+export const MAX_TRANSITION_TEXT = 100;
 
 export interface DiagramPoint {
   x: number;
@@ -270,6 +273,11 @@ export interface DiagramEdge extends DiagramStyle {
   sourceRole?: string;
   targetRole?: string;
   navigability?: (typeof NAVIGABILITIES)[number];
+  // Diagramme d'états-transitions : ce qui déclenche la transition, la condition pour la
+  // franchir et ce qu'elle fait. L'application écrit « événement [garde] / action ».
+  event?: string;
+  guard?: string;
+  action?: string;
 }
 
 // Forme d'une ébauche : sa position et sa taille peuvent manquer.

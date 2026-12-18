@@ -135,6 +135,14 @@ const STATE_PALETTE: PaletteShape[] = [
   },
   { shape: 'state', label: 'État', icon: 'shape-rounded', width: 120, height: 50, text: 'État' },
   { shape: 'final', label: 'État final', icon: 'shape-final', width: 30, height: 30, text: '' },
+  {
+    shape: 'choice',
+    label: 'Point de choix',
+    icon: 'shape-diamond',
+    width: 40,
+    height: 40,
+    text: '',
+  },
   ...FREE_PALETTE.filter((entry) => entry.shape === 'note' || entry.shape === 'text'),
 ];
 
