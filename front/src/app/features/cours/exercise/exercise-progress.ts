@@ -64,3 +64,23 @@ export function showExerciseProgress(exercise: HTMLElement, records: AttemptReco
   list.append(...submitted.map(historyLine));
   history.replaceChildren(heading, list);
 }
+
+// Écrit sur un exercice d'un test s'il a une réponse, et de quoi la rédiger ou, une fois la
+// copie rendue, la relire à côté du corrigé.
+export function showSubjectExercise(
+  exercise: HTMLElement,
+  isAnswered: boolean,
+  isSubmitted: boolean,
+): void {
+  const answered = isAnswered ? [tag('done', 'Répondu')] : [];
+  const missing = isSubmitted && !isAnswered ? [tag('started', 'Sans réponse')] : [];
+  exercise.querySelector('.exercise-tags')?.replaceChildren(...answered, ...missing);
+  const open = exercise.querySelector('.exercise-open');
+  if (open) {
+    open.textContent = isSubmitted
+      ? 'Voir ma réponse et le corrigé'
+      : isAnswered
+        ? 'Reprendre ma réponse'
+        : 'Répondre';
+  }
+}

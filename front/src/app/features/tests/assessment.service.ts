@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ContentNode } from '../cours/content/content-node';
+import { UploadedImage } from '../cours/course.service';
+import { QuizAnswers } from '../cours/exercise/exercise-attempts.service';
 
 // Test d'une UE, sans son contenu : une ligne de la liste. L'interface dit « test », le code
 // « assessment », comme l'API.
@@ -13,6 +15,10 @@ export interface AssessmentSummary {
   quizCount: number;
   exerciseCount: number;
   totalPoints: number;
+  // Une copie est en cours.
+  isStarted: boolean;
+  // Dernière copie rendue, avec sa note sur 20 une fois corrigée ; null sans copie rendue.
+  lastPaper: { submittedAt: string; grade: number | null } | null;
 }
 
 // QCM ou exercice d'un test, avec ses points.
@@ -26,11 +32,36 @@ export interface AssessmentPart {
 export interface Assessment {
   id: number;
   title: string;
-  // null tant que le contenu n'est pas posé.
-  content: ContentNode | null;
   createdAt: string;
   ue: { code: string; title: string };
+  // Vide tant que le contenu n'est pas posé.
   parts: AssessmentPart[];
+  // Les plus récentes d'abord.
+  papers: PaperSummary[];
+}
+
+// Copie d'un test, sans ses réponses.
+export interface PaperSummary {
+  id: number;
+  startedAt: string;
+  // null : c'est la copie en cours.
+  submittedAt: string | null;
+  // Note sur 20 ; null tant que toutes les réponses n'ont pas leurs points.
+  grade: number | null;
+}
+
+export interface PaperPart extends AssessmentPart {
+  // Réponse rédigée d'un exercice, ou cases cochées d'un QCM ; null sans réponse.
+  answer: ContentNode | QuizAnswers | null;
+  // Points obtenus ; null tant que la réponse n'est pas notée.
+  score: number | null;
+}
+
+export interface Paper extends PaperSummary {
+  assessment: { id: number; title: string; ue: { code: string } };
+  // Sans bonnes réponses ni corrigés tant que la copie n'est pas rendue.
+  content: ContentNode;
+  parts: PaperPart[];
 }
 
 // Tests d'une UE. Un test se crée par le connecteur de Claude, pas depuis l'interface.
@@ -48,5 +79,33 @@ export class AssessmentService {
 
   remove(id: number): Observable<void> {
     return this.http.delete<void>(`/api/assessments/${id}`);
+  }
+
+  // Commence une copie, ou reprend celle qui est en cours.
+  start(id: number): Observable<Paper> {
+    return this.http.post<Paper>(`/api/assessments/${id}/papers`, {});
+  }
+
+  paper(id: number): Observable<Paper> {
+    return this.http.get<Paper>(`/api/assessment-papers/${id}`);
+  }
+
+  // Réponse à un exercice ou à un QCM de la copie en cours, à la place de la précédente.
+  saveAnswer(
+    paperId: number,
+    key: string,
+    answer: { answer: ContentNode } | QuizAnswers,
+  ): Observable<void> {
+    return this.http.put<void>(`/api/assessment-papers/${paperId}/answers/${key}`, answer);
+  }
+
+  submit(paperId: number): Observable<Paper> {
+    return this.http.post<Paper>(`/api/assessment-papers/${paperId}/submit`, {});
+  }
+
+  uploadImage(id: number, file: File): Observable<UploadedImage> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<UploadedImage>(`/api/assessments/${id}/images`, form);
   }
 }

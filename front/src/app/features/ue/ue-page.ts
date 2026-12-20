@@ -212,7 +212,7 @@ export class UePage {
   protected async removeAssessment(assessment: AssessmentSummary): Promise<void> {
     const confirmed = await this.dialog.confirmDeletion(
       'Supprimer le test',
-      `« ${assessment.title} » sera supprimé définitivement.`,
+      `« ${assessment.title} » et vos copies seront supprimés définitivement.`,
     );
     if (!confirmed) {
       return;

@@ -10,8 +10,15 @@
         <a class="list-row-title" [routerLink]="['/ue', ueCode(), 'tests', test.id]">
           {{ test.title }}
         </a>
+        @if (test.isStarted) {
+          <span class="pill status">En cours</span>
+        } @else if (test.lastPaper; as paper) {
+          <span class="pill status">
+            {{ paper.grade === null ? 'À corriger' : gradeLabel(paper.grade) }}
+          </span>
+        }
         @if (countLabel(test); as counts) {
-          <span class="pill">{{ counts }}</span>
+          <span class="pill counts">{{ counts }}</span>
           <span class="meta points">{{ pointsLabel(test.totalPoints) }}</span>
         } @else {
           <span class="pill">En préparation</span>

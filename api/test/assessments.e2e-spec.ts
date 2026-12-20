@@ -5,7 +5,7 @@ import { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import {
-  AssessmentReading,
+  AssessmentDetails,
   AssessmentSummary,
 } from '../src/assessments/assessments.service.js';
 import { GeneratedAiAccess } from '../src/mcp/ai-access.controller.js';
@@ -136,7 +136,9 @@ describe('Tests d’une UE', () => {
       }),
     ]);
     const response = await client('get', `/api/assessments/${id}`);
-    const test = response.body as AssessmentReading;
+    const test = response.body as AssessmentDetails;
+    expect(test).not.toHaveProperty('content');
+    expect(test.papers).toEqual([]);
     expect(test.ue).toEqual({ code: 'UTC502', title: 'Système' });
     expect(test.parts).toEqual([
       { key: 'qcm-1', kind: 'quiz', title: 'Processus', points: 4 },

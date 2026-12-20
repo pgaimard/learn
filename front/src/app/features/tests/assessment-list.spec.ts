@@ -10,6 +10,8 @@ const TEST: AssessmentSummary = {
   quizCount: 2,
   exerciseCount: 1,
   totalPoints: 12.5,
+  isStarted: false,
+  lastPaper: null,
 };
 
 describe('AssessmentList', () => {
@@ -28,7 +30,7 @@ describe('AssessmentList', () => {
     const element = setup([TEST]);
 
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/ue/UTC502/tests/3');
-    expect(element.querySelector('.pill')?.textContent).toBe('2 QCM · 1 exercice');
+    expect(element.querySelector('.counts')?.textContent).toBe('2 QCM · 1 exercice');
     expect(element.querySelector('.points')?.textContent).toBe('12,5 points');
   });
 
@@ -37,6 +39,21 @@ describe('AssessmentList', () => {
 
     expect(element.querySelector('.pill')?.textContent).toBe('En préparation');
     expect(element.querySelector('.points')).toBeNull();
+  });
+
+  it('dit où en est chaque test', () => {
+    const submittedAt = '2026-12-20T12:00:00.000Z';
+    const element = setup([
+      TEST,
+      { ...TEST, id: 4, isStarted: true },
+      { ...TEST, id: 5, lastPaper: { submittedAt, grade: null } },
+      { ...TEST, id: 6, lastPaper: { submittedAt, grade: 14.5 } },
+    ]);
+
+    const status = Array.from(element.querySelectorAll('li')).map((row) =>
+      row.querySelector('.status')?.textContent.trim(),
+    );
+    expect(status).toEqual([undefined, 'En cours', 'À corriger', '14,5 / 20']);
   });
 
   it('dit comment obtenir un test quand il n’y en a pas', () => {

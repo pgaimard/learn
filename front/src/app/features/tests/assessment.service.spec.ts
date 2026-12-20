@@ -30,4 +30,20 @@ describe('AssessmentService', () => {
     service.remove(3).subscribe();
     expect(http.expectOne('/api/assessments/3').request.method).toBe('DELETE');
   });
+
+  it('commence, enregistre et rend une copie', () => {
+    service.start(3).subscribe();
+    expect(http.expectOne('/api/assessments/3/papers').request.method).toBe('POST');
+
+    service.paper(8).subscribe();
+    expect(http.expectOne('/api/assessment-papers/8').request.method).toBe('GET');
+
+    service.saveAnswer(8, 'qcm-1', { checked: [[true]] }).subscribe();
+    const saved = http.expectOne('/api/assessment-papers/8/answers/qcm-1').request;
+    expect(saved.method).toBe('PUT');
+    expect(saved.body).toEqual({ checked: [[true]] });
+
+    service.submit(8).subscribe();
+    expect(http.expectOne('/api/assessment-papers/8/submit').request.method).toBe('POST');
+  });
 });

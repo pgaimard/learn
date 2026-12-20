@@ -21,26 +21,44 @@
     </p>
   </header>
 
-  @if (test.content; as content) {
-    <section class="scale" aria-labelledby="scale-title">
-      <h2 id="scale-title">Barème</h2>
-      <ol>
-        @for (part of test.parts; track part.key) {
-          <li>
-            <span class="part-kind">{{ part.kind === 'quiz' ? 'QCM' : 'Exercice' }}</span>
-            <span class="part-title">{{ part.title || 'Sans titre' }}</span>
-            <span class="part-points">{{ pointsLabel(part.points) }}</span>
-          </li>
-        }
-      </ol>
-      <p class="total">
-        <span>Total, ramené sur 20</span>
-        <span class="part-points">{{ pointsLabel(totalPoints()) }}</span>
-      </p>
-    </section>
-    <article class="subject">
-      <app-course-content [content]="content" [subject]="true" label="Sujet du test" />
-    </article>
+  @if (test.parts.length > 0) {
+    <p class="actions">
+      <button
+        type="button"
+        class="button button-primary"
+        [disabled]="isStarting()"
+        (click)="start(test.id)"
+      >
+        {{ startLabel() }}
+      </button>
+    </p>
+    <app-assessment-scale [parts]="test.parts" />
+    @if (test.papers.length > 0) {
+      <section class="papers" aria-labelledby="papers-title">
+        <h2 id="papers-title">Mes copies</h2>
+        <ul class="list">
+          @for (paper of test.papers; track paper.id) {
+            <li class="list-row">
+              <a
+                class="list-row-title"
+                [routerLink]="['/ue', code(), 'tests', test.id, 'copies', paper.id]"
+              >
+                Copie du {{ paper.startedAt | date: 'dd/MM/yyyy à HH:mm' }}
+              </a>
+              <span class="pill">
+                @if (paper.submittedAt === null) {
+                  En cours
+                } @else if (paper.grade === null) {
+                  À corriger
+                } @else {
+                  {{ gradeLabel(paper.grade) }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   } @else {
     <p class="empty">Ce test est en préparation : Claude n’a pas encore posé son contenu.</p>
   }

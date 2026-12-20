@@ -1,0 +1,85 @@
+<nav class="breadcrumb" aria-label="Fil d’Ariane">
+  <a routerLink="/">Mes UE</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/ue', code()]" [queryParams]="{ onglet: 'tests' }">{{ code() }}</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/ue', code(), 'tests', id()]">{{ paper()?.assessment?.title ?? 'Test' }}</a>
+  <span aria-hidden="true">/</span>
+  <span>Ma copie</span>
+</nav>
+
+@if (paper(); as paper) {
+  <h1>{{ paper.assessment.title }}</h1>
+
+  @if (paper.submittedAt) {
+    <p class="result">
+      @if (paper.grade === null) {
+        <span class="grade">À corriger</span>
+        <span class="meta">
+          Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm' }}. Les QCM sont notés ;
+          la note sur 20 attend les points des exercices.
+        </span>
+      } @else {
+        <span class="grade">{{ gradeLabel(paper.grade) }}</span>
+        <span class="meta">
+          Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm' }}.
+        </span>
+      }
+    </p>
+    <app-assessment-scale [parts]="paper.parts" [scored]="true" />
+  } @else {
+    <!-- Reste en vue pendant tout le test. -->
+    <div class="bar">
+      <span class="progress">
+        {{ answeredKeys().length }} / {{ paper.parts.length }}
+        {{ paper.parts.length > 1 ? 'parties répondues' : 'partie répondue' }}
+      </span>
+      <span class="meta" role="status">{{ saveLabels[saveState()] }}</span>
+      @if (saveState() === 'failed') {
+        <button type="button" class="button" (click)="saveQuizzes()">Réessayer</button>
+      }
+      <button
+        type="button"
+        class="button button-primary"
+        [disabled]="isSubmitting()"
+        (click)="submit(paper)"
+      >
+        Rendre ma copie
+      </button>
+    </div>
+  }
+}
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (paper(); as paper) {
+  <article class="subject">
+    <!-- La copie rendue redessine le sujet, avec ses bonnes réponses. -->
+    @for (content of [paper.content]; track content) {
+      <app-course-content
+        [content]="content"
+        [subject]="subject()"
+        [quizDrafts]="quizDrafts()"
+        label="Sujet du test"
+        (quizChanged)="keepQuiz($event)"
+        (exerciseOpened)="exercise.set($event)"
+      />
+    }
+  </article>
+
+  @if (exercise(); as opened) {
+    <app-paper-answer-dialog
+      [assessmentId]="paper.assessment.id"
+      [paperId]="paper.id"
+      [exercise]="opened"
+      [answer]="answerOf(opened.key)"
+      [isSubmitted]="paper.submittedAt !== null"
+      (answered)="setAnswer(opened.key, $event)"
+      (closed)="exercise.set(null)"
+    />
+  }
+}
