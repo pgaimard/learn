@@ -34,7 +34,7 @@ function markdownOf(content: ContentNode[] | undefined): string {
 
 // Un QCM tel qu'il a été rempli : chaque choix avec la case cochée ou non, et « attendu »
 // sur ceux qu'il fallait cocher.
-function quizMarkdown(quiz: ContentNode, checked: boolean[][]): string {
+export function quizMarkdown(quiz: ContentNode, checked: boolean[][]): string {
   const questions = (quiz.content ?? []).map((question, rank) => {
     const parts = question.content ?? [];
     const prompt = markdownOf(
@@ -68,7 +68,7 @@ function correctionMarkdown(block: ContentNode, losses: Set<string>): string {
 
 // Réponse rédigée, avec ses corrections. Chaque bloc de la réponse est précédé de son
 // numéro, qui sert à placer une correction ; les blocs de correction n'en ont pas.
-function answerMarkdown(answer: ContentNode): {
+export function answerMarkdown(answer: ContentNode): {
   markdown: string;
   losses: string[];
 } {

@@ -18,6 +18,8 @@ import { AnswerReaderService } from './answer-reader.service.js';
 import { AnswerWriterService } from './answer-writer.service.js';
 import { AssessmentReaderService } from './assessment-reader.service.js';
 import { AssessmentWriterService } from './assessment-writer.service.js';
+import { PaperReaderService } from './paper-reader.service.js';
+import { PaperWriterService } from './paper-writer.service.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { CourseReaderService } from './course-reader.service.js';
 import { CourseWriterService } from './course-writer.service.js';
@@ -57,6 +59,8 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     AnswerWriterService,
     AssessmentReaderService,
     AssessmentWriterService,
+    PaperReaderService,
+    PaperWriterService,
     CommandWriterService,
     CourseReaderService,
     CourseWriterService,

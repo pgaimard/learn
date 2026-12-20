@@ -10,11 +10,36 @@ import { AnswerReaderService } from './answer-reader.service.js';
 import { blocksOf } from './course-writer.service.js';
 import type { MarkdownReading } from './reference-reader.service.js';
 
-export interface AnswerCorrectionInput {
+export interface CorrectionInput {
   corrections?: { after: number; markdown: string }[];
   mistakes?: { quote: string; style: MistakeStyle }[];
+}
+
+export interface AnswerCorrectionInput extends CorrectionInput {
   // Note sur 20 ; null la retire ; absente, la note en place est gardée.
   score?: number | null;
+}
+
+// Réponse annotée par l'IA : ses blocs de correction, écrits en Markdown, et les erreurs
+// marquées. Sert aux exercices d'un cours comme à ceux d'un test.
+export function correctedAnswer(
+  base: ContentNode,
+  { corrections = [], mistakes = [] }: CorrectionInput,
+): ContentNode {
+  try {
+    return applyAiCorrection(base, {
+      blocks: corrections.map(({ after, markdown }) => ({
+        after,
+        content: blocksOf(markdown),
+      })),
+      mistakes,
+    });
+  } catch (error) {
+    if (error instanceof AiCorrectionError) {
+      throw new BadRequestException(error.message);
+    }
+    throw error;
+  }
 }
 
 // Correction par l'IA d'une réponse validée à un exercice : des blocs de correction, des
@@ -48,10 +73,9 @@ export class AnswerWriterService {
       );
     }
     if (corrections.length + mistakes.length > 0) {
-      const corrected = this.corrected(
+      const corrected = correctedAnswer(
         attempt.correction ?? (attempt.answer as ContentNode),
-        corrections,
-        mistakes,
+        input,
       );
       await this.exercises.correct(attemptId, {
         correction: corrected as unknown as Record<string, unknown>,
@@ -61,26 +85,5 @@ export class AnswerWriterService {
       await this.exercises.grade(attemptId, { score: input.score });
     }
     return this.reader.read(attemptId);
-  }
-
-  private corrected(
-    base: ContentNode,
-    corrections: { after: number; markdown: string }[],
-    mistakes: { quote: string; style: MistakeStyle }[],
-  ): ContentNode {
-    try {
-      return applyAiCorrection(base, {
-        blocks: corrections.map(({ after, markdown }) => ({
-          after,
-          content: blocksOf(markdown),
-        })),
-        mistakes,
-      });
-    } catch (error) {
-      if (error instanceof AiCorrectionError) {
-        throw new BadRequestException(error.message);
-      }
-      throw error;
-    }
   }
 }

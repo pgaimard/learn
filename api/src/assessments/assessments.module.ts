@@ -25,6 +25,6 @@ import { PapersService } from './papers/papers.service.js';
     PapersController,
   ],
   providers: [AssessmentsService, AssessmentImagesService, PapersService],
-  exports: [AssessmentsService, AssessmentImagesService],
+  exports: [AssessmentsService, AssessmentImagesService, PapersService],
 })
 export class AssessmentsModule {}

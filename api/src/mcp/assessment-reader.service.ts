@@ -31,17 +31,36 @@ export class AssessmentReaderService {
 
   async list(ueCode: string): Promise<object[]> {
     const tests = await this.assessments.findAllByUe(ueCode);
-    return tests.map(({ id, ...test }) => ({ test: id, ...test }));
+    return tests.map(({ id, lastPaper, ...test }) => ({
+      test: id,
+      ...test,
+      lastPaper: lastPaper && {
+        paper: lastPaper.id,
+        submittedAt: lastPaper.submittedAt,
+        grade: lastPaper.grade,
+      },
+    }));
   }
 
   async read(id: number): Promise<MarkdownReading> {
     const assessment = await this.assessments.findOne(id);
+    const { papers } = await this.assessments.findDetails(id);
     if (assessment.content === null) {
       throw new NotFoundException(
         'Ce test n’a pas encore de contenu : il se pose avec set_test_content.',
       );
     }
     const { markdown, losses } = contentToMarkdown(assessment.content);
-    return { about: { ...assessmentSheet(assessment), losses }, markdown };
+    return {
+      about: {
+        ...assessmentSheet(assessment),
+        papers: papers.map(({ id: paper, ...summary }) => ({
+          paper,
+          ...summary,
+        })),
+        losses,
+      },
+      markdown,
+    };
   }
 }

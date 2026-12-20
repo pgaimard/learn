@@ -276,6 +276,8 @@ describe('Serveur MCP', () => {
       'read_test',
       'create_test',
       'set_test_content',
+      'read_test_paper',
+      'correct_test_paper',
       'upload_test_image',
       'request_upload',
     ]);
@@ -313,6 +315,7 @@ describe('Serveur MCP', () => {
       ['edit_project_model', true],
       ['create_test', false],
       ['set_test_content', true],
+      ['correct_test_paper', true],
       ['upload_test_image', false],
       ['request_upload', false],
     ]);
