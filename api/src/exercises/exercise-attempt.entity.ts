@@ -6,6 +6,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { ContentNode } from '../courses/content/content-node.js';
+import { numericTransformer } from '../database/numeric.transformer.js';
 
 export type AttemptKind = 'exercise' | 'quiz';
 
@@ -13,13 +14,6 @@ export type AttemptKind = 'exercise' | 'quiz';
 export interface QuizAnswers {
   checked: boolean[][];
 }
-
-// PostgreSQL rend un numeric en texte : la note redevient un nombre.
-const numeric = {
-  to: (value: number | null): number | null => value,
-  from: (value: string | null): number | null =>
-    value === null ? null : Number(value),
-};
 
 // Réponse donnée à un exercice ou à un QCM d'un cours. Sans date de validation, c'est le
 // brouillon en cours.
@@ -54,7 +48,7 @@ export class ExerciseAttempt {
     precision: 5,
     scale: 2,
     nullable: true,
-    transformer: numeric,
+    transformer: numericTransformer,
   })
   score!: number | null;
 
@@ -64,7 +58,7 @@ export class ExerciseAttempt {
     precision: 5,
     scale: 2,
     nullable: true,
-    transformer: numeric,
+    transformer: numericTransformer,
   })
   maxScore!: number | null;
 

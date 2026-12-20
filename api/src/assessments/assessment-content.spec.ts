@@ -1,7 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { ContentNode } from '../courses/content/content-node.js';
-import { checkAssessmentContent, partsOf } from './assessment-content.js';
+import {
+  checkAssessmentContent,
+  partsOf,
+  subjectOf,
+} from './assessment-content.js';
 
 // L'exemple partagé des exercices d'un cours : un test a le même format.
 const content = JSON.parse(
@@ -66,5 +70,48 @@ describe('checkAssessmentContent', () => {
     expect(
       checking([1, 1], [quiz as ContentNode, exercise('QCM 1', 'qcm-1')]),
     ).toThrow(/même clé/);
+  });
+});
+
+describe('subjectOf', () => {
+  it('retire les bonnes réponses, les explications et les corrigés', () => {
+    const text = (value: string): ContentNode => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: value }],
+    });
+    const subject = subjectOf({
+      type: 'doc',
+      content: [
+        {
+          type: 'quiz',
+          attrs: { title: 'Processus' },
+          content: [
+            {
+              type: 'quizQuestion',
+              content: [
+                { type: 'quizPrompt', content: [text('Question')] },
+                { type: 'quizChoice', attrs: { correct: true } },
+                { type: 'quizExplanation', content: [text('secret')] },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'exercise',
+          attrs: { title: 'Tourniquet', key: 'tourniquet' },
+          content: [
+            { type: 'exerciseStatement', content: [text('Énoncé')] },
+            { type: 'exerciseSolution', content: [text('secret')] },
+          ],
+        },
+      ],
+    });
+
+    const json = JSON.stringify(subject);
+    expect(json).not.toContain('secret');
+    expect(json).not.toContain('"correct":true');
+    expect(json).toContain('Question');
+    expect(json).toContain('Énoncé');
+    expect(json).toContain('Tourniquet');
   });
 });

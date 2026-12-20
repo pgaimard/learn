@@ -9,7 +9,7 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import {
-  AssessmentReading,
+  AssessmentDetails,
   AssessmentsService,
   AssessmentSummary,
 } from './assessments.service.js';
@@ -30,8 +30,8 @@ export class AssessmentsController {
   }
 
   @Get('assessments/:id')
-  findOne(@Param('id', parseId) id: number): Promise<AssessmentReading> {
-    return this.assessments.findOne(id);
+  findOne(@Param('id', parseId) id: number): Promise<AssessmentDetails> {
+    return this.assessments.findDetails(id);
   }
 
   @Delete('assessments/:id')

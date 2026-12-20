@@ -74,3 +74,17 @@ export function checkAssessmentContent(input: AssessmentContentInput): {
     ),
   };
 }
+
+// Le contenu sans ce qui donne les réponses : ni bonnes réponses, ni explications, ni
+// corrigés. C'est ce que voit celui qui passe le test.
+export function subjectOf(node: ContentNode): ContentNode {
+  if (node.type === 'quizChoice') {
+    return { ...node, attrs: { ...node.attrs, correct: false } };
+  }
+  if (node.type === 'quizExplanation' || node.type === 'exerciseSolution') {
+    return { ...node, content: [{ type: 'paragraph' }] };
+  }
+  return node.content
+    ? { ...node, content: node.content.map(subjectOf) }
+    : node;
+}
