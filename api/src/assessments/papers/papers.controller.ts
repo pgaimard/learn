@@ -47,6 +47,18 @@ export class PapersController {
     return this.papers.saveAnswer(id, key, input);
   }
 
+  @Post('assessment-papers/:id/pause')
+  @HttpCode(HttpStatus.OK)
+  pause(@Param('id', parsePaperId) id: number): Promise<PaperReading> {
+    return this.papers.pause(id);
+  }
+
+  @Post('assessment-papers/:id/resume')
+  @HttpCode(HttpStatus.OK)
+  resume(@Param('id', parsePaperId) id: number): Promise<PaperReading> {
+    return this.papers.resume(id);
+  }
+
   @Post('assessment-papers/:id/submit')
   @HttpCode(HttpStatus.OK)
   submit(@Param('id', parsePaperId) id: number): Promise<PaperReading> {

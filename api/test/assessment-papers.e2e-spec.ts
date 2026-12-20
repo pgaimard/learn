@@ -57,10 +57,45 @@ describe('Copies d’un test', () => {
   async function createTest(
     markdown = QUIZ + EXERCISE,
     points = [4, 6],
+    durationMinutes: number | null = null,
   ): Promise<number> {
-    const content = { type: 'doc', content: blocksOf(markdown) };
-    return (await assessments.create('UTC502', 'Test 1', { content, points }))
-      .id;
+    const input = {
+      content: { type: 'doc', content: blocksOf(markdown) },
+      points,
+    };
+    const { id } = await assessments.create(
+      'UTC502',
+      'Test 1',
+      input,
+      durationMinutes,
+    );
+    return id;
+  }
+
+  function startExam(): Promise<PaperReading> {
+    return createTest(QUIZ + EXERCISE, [4, 6], 120).then(start);
+  }
+
+  // Fait comme si l'examen courait depuis ce nombre de minutes de plus.
+  async function elapse(paper: number, minutes: number): Promise<void> {
+    await app
+      .get(DataSource)
+      .query(
+        'UPDATE assessment_papers SET resumed_at = resumed_at - make_interval(mins => $2) WHERE id = $1',
+        [paper, minutes],
+      );
+  }
+
+  async function read(paper: number): Promise<PaperReading> {
+    return (await client('get', `/api/assessment-papers/${paper}`))
+      .body as PaperReading;
+  }
+
+  async function act(
+    paper: number,
+    action: 'pause' | 'resume',
+  ): Promise<{ status: number; body: PaperReading }> {
+    return client('post', `/api/assessment-papers/${paper}/${action}`);
   }
 
   async function start(test: number): Promise<PaperReading> {
@@ -117,6 +152,8 @@ describe('Copies d’un test', () => {
       await request(server).get('/api/assessment-papers/1'),
       await request(server).put('/api/assessment-papers/1/answers/qcm-1'),
       await request(server).post('/api/assessment-papers/1/submit'),
+      await request(server).post('/api/assessment-papers/1/pause'),
+      await request(server).post('/api/assessment-papers/1/resume'),
       await request(server).post('/api/assessments/1/images'),
     ]) {
       expect(response.status).toBe(401);
@@ -301,5 +338,107 @@ describe('Copies d’un test', () => {
     expect((await client('get', `/api/assessment-papers/${id}`)).status).toBe(
       404,
     );
+  });
+
+  describe('d’un examen', () => {
+    it('compte le temps dès le début de la copie, même page fermée', async () => {
+      const exam = await startExam();
+      expect(exam.clock).toMatchObject({
+        durationMinutes: 120,
+        isPaused: false,
+      });
+      expect(exam.clock?.elapsedSeconds).toBeLessThan(5);
+
+      await elapse(exam.id, 30);
+
+      const { clock } = await read(exam.id);
+      expect(clock?.elapsedSeconds).toBeGreaterThanOrEqual(1800);
+      expect(clock?.elapsedSeconds).toBeLessThan(1805);
+    });
+
+    it('s’arrête en pause, sans montrer le sujet ni accepter de réponse', async () => {
+      const { id } = await startExam();
+      await elapse(id, 30);
+
+      const paused = await act(id, 'pause');
+
+      expect(paused.status).toBe(200);
+      expect(paused.body.clock?.isPaused).toBe(true);
+      expect(paused.body.content).toBeNull();
+      expect((await read(id)).content).toBeNull();
+      expect(
+        await answer(id, 'ordonnancement', { answer: documentOf('P1') }),
+      ).toBe(409);
+      // Recommencer ne fait pas repartir le temps.
+      const test = paused.body.assessment.id;
+      expect((await start(test)).clock?.isPaused).toBe(true);
+
+      const resumed = await act(id, 'resume');
+      expect(resumed.body.content).not.toBeNull();
+      expect(resumed.body.clock?.isPaused).toBe(false);
+      expect(resumed.body.clock?.elapsedSeconds).toBeGreaterThanOrEqual(1800);
+      expect(resumed.body.clock?.elapsedSeconds).toBeLessThan(1805);
+    });
+
+    it('se rend de lui-même à la fin du temps, avec les réponses enregistrées', async () => {
+      const { id, assessment } = await startExam();
+      await answer(id, 'qcm-1', {
+        checked: [
+          [true, false],
+          [false, true],
+        ],
+      });
+      await elapse(id, 125);
+
+      // Rien n'a lu la copie depuis l'échéance : l'écriture est refusée quand même.
+      expect(
+        await answer(id, 'ordonnancement', { answer: documentOf('P1') }),
+      ).toBe(409);
+      const paper = await read(id);
+      expect(paper.parts).toMatchObject([
+        { score: 4 },
+        { answer: null, score: null },
+      ]);
+      expect(paper.clock?.elapsedSeconds).toBe(7200);
+      expect((await act(id, 'pause')).status).toBe(409);
+      // Rendue à l'échéance, pas à l'heure où on la rouvre.
+      const late = Date.now() - new Date(paper.submittedAt ?? 0).getTime();
+      expect(late).toBeGreaterThan(290_000);
+      expect(await summary()).toMatchObject({
+        durationMinutes: 120,
+        isStarted: false,
+      });
+      expect((await start(assessment.id)).id).not.toBe(id);
+    });
+
+    it('compte les pauses à part : le temps restant est le même après', async () => {
+      const { id } = await startExam();
+      await elapse(id, 100);
+      await act(id, 'pause');
+      await act(id, 'resume');
+      await elapse(id, 15);
+      expect((await read(id)).submittedAt).toBeNull();
+
+      await elapse(id, 6);
+      expect((await read(id)).submittedAt).not.toBeNull();
+    });
+
+    it('garde le temps passé d’un examen rendu avant la fin', async () => {
+      const { id } = await startExam();
+      await elapse(id, 45);
+
+      const { clock } = await submit(id);
+
+      expect(clock?.isPaused).toBe(false);
+      expect(clock?.elapsedSeconds).toBeGreaterThanOrEqual(2700);
+      expect(clock?.elapsedSeconds).toBeLessThan(2705);
+    });
+  });
+
+  it('ne chronomètre pas un entraînement', async () => {
+    const paper = await start(await createTest());
+
+    expect(paper.clock).toBeNull();
+    expect((await act(paper.id, 'pause')).status).toBe(400);
   });
 });

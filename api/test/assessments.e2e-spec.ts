@@ -305,6 +305,24 @@ describe('Tests d’une UE', () => {
     }
   });
 
+  it('crée un examen, de deux heures par défaut', async () => {
+    await createTest({ kind: 'exam' });
+    await createTest({ kind: 'exam', duration: 90 });
+    await createTest();
+
+    expect((await list()).map((test) => test.durationMinutes)).toEqual([
+      null,
+      90,
+      120,
+    ]);
+    const refused = await call('create_test', {
+      ue: 'UTC502',
+      title: 'Test',
+      duration: 90,
+    });
+    expect(refused.isError).toBe(true);
+  });
+
   it('écrit le bilan d’une UE, puis le remplace', async () => {
     const path = '/api/ues/UTC502/assessment-review';
     const none = await client('get', path);

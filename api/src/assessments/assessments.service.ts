@@ -27,6 +27,8 @@ export interface AssessmentSummary {
   quizCount: number;
   exerciseCount: number;
   totalPoints: number;
+  // Durée d'un examen ; null pour un entraînement.
+  durationMinutes: number | null;
   // Une copie est en cours.
   isStarted: boolean;
   // Dernière copie rendue, avec sa note sur 20 une fois corrigée ; null sans copie rendue.
@@ -35,7 +37,7 @@ export interface AssessmentSummary {
 
 export interface AssessmentReading extends Pick<
   Assessment,
-  'id' | 'title' | 'content' | 'createdAt'
+  'id' | 'title' | 'content' | 'createdAt' | 'durationMinutes'
 > {
   ue: { code: string; title: string };
   // QCM et exercices dans leur ordre, avec leurs points.
@@ -69,6 +71,7 @@ function summaryOf(
     quizCount: parts.filter((part) => part.kind === 'quiz').length,
     exerciseCount: parts.filter((part) => part.kind === 'exercise').length,
     totalPoints: parts.reduce((total, part) => total + part.points, 0),
+    durationMinutes: assessment.durationMinutes,
     isStarted: papers.some((paper) => paper.submittedAt === null),
     lastPaper: lastPaperOf(papers),
   };
@@ -100,8 +103,17 @@ export class AssessmentsService {
 
   async findDetails(id: number): Promise<AssessmentDetails> {
     const papers = await this.papersService.summaries([await this.load(id)]);
-    const { title, createdAt, ue, parts } = await this.findOne(id);
-    return { id, title, createdAt, ue, parts, papers: papers.get(id) ?? [] };
+    const { title, createdAt, durationMinutes, ue, parts } =
+      await this.findOne(id);
+    return {
+      id,
+      title,
+      createdAt,
+      durationMinutes,
+      ue,
+      parts,
+      papers: papers.get(id) ?? [],
+    };
   }
 
   async findOne(id: number): Promise<AssessmentReading> {
@@ -111,6 +123,7 @@ export class AssessmentsService {
       title: assessment.title,
       content: assessment.content,
       createdAt: assessment.createdAt,
+      durationMinutes: assessment.durationMinutes,
       ue: {
         code: assessment.ue?.code ?? '',
         title: assessment.ue?.title ?? '',
@@ -119,11 +132,13 @@ export class AssessmentsService {
     };
   }
 
-  // Sans contenu, le test est créé vide : son contenu se pose ensuite.
+  // Sans contenu, le test est créé vide : son contenu se pose ensuite. Avec une durée, c'est
+  // un examen.
   async create(
     ueCode: string,
     title: string,
     input?: AssessmentContentInput,
+    durationMinutes: number | null = null,
   ): Promise<AssessmentReading> {
     const ue = await this.ueService.findByCode(ueCode);
     const checked = input
@@ -135,7 +150,12 @@ export class AssessmentsService {
       );
     }
     const { id } = await this.assessments.save(
-      this.assessments.create({ ueId: ue.id, title, ...checked }),
+      this.assessments.create({
+        ueId: ue.id,
+        title,
+        durationMinutes,
+        ...checked,
+      }),
     );
     return this.findOne(id);
   }
