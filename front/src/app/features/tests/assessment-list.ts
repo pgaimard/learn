@@ -15,6 +15,16 @@ function countLabel({ quizCount, exerciseCount }: AssessmentSummary): string {
   return counts.join(' · ');
 }
 
+// Où en est un test : sa dernière note reste en vue quand on le refait. Vide s'il n'a pas été
+// commencé.
+function statusLabel({ isStarted, lastPaper }: AssessmentSummary): string {
+  const states = [
+    ...(isStarted ? ['En cours'] : []),
+    ...(lastPaper ? [lastPaper.grade === null ? 'À corriger' : gradeLabel(lastPaper.grade)] : []),
+  ];
+  return states.join(' · ');
+}
+
 // Tests d'une UE, dans leur onglet : les plus récents d'abord.
 @Component({
   selector: 'app-assessment-list',
@@ -30,6 +40,6 @@ export class AssessmentList {
   readonly removed = output<AssessmentSummary>();
 
   protected readonly countLabel = countLabel;
-  protected readonly gradeLabel = gradeLabel;
   protected readonly pointsLabel = pointsLabel;
+  protected readonly statusLabel = statusLabel;
 }

@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
@@ -62,6 +62,7 @@ describe('UePage', () => {
   };
   const assessmentService = {
     list: vi.fn<AssessmentService['list']>(),
+    review: vi.fn<AssessmentService['review']>(),
     remove: vi.fn<AssessmentService['remove']>(),
   };
   const dialog = { confirmDeletion: vi.fn<DialogService['confirmDeletion']>() };
@@ -114,6 +115,7 @@ describe('UePage', () => {
       of([{ id: 7, title: 'Processus', position: 1, updatedAt: '2026-11-10T10:00:00.000Z' }]),
     );
     commandService.listByUe.mockReturnValue(of(COMMAND_GROUPS));
+    assessmentService.review.mockReturnValue(of(null));
     assessmentService.list.mockReturnValue(
       of([
         {
@@ -165,6 +167,29 @@ describe('UePage', () => {
     await remove();
     expect(assessmentService.remove).toHaveBeenCalledWith(3);
     expect(element().textContent).toContain('Aucun test dans cette UE.');
+  });
+
+  it('montre le bilan de Claude en tête des tests, quand l’UE en a un', async () => {
+    assessmentService.review.mockReturnValue(
+      of({
+        content: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'La pagination est fragile.' }] },
+          ],
+        },
+        updatedAt: '2026-12-20T10:00:00.000Z',
+      }),
+    );
+    setup();
+    fixture.componentRef.setInput('onglet', 'tests');
+    fixture.detectChanges();
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Complete);
+
+    const note = element().querySelector('app-claude-note');
+    expect(note?.textContent).toContain('La pagination est fragile.');
+    expect(note?.textContent).toContain('mis à jour le 20/12/2026');
   });
 
   it('affiche les termes de l’UE dans leur onglet', () => {

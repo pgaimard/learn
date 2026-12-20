@@ -48,12 +48,19 @@ describe('AssessmentList', () => {
       { ...TEST, id: 4, isStarted: true },
       { ...TEST, id: 5, lastPaper: { submittedAt, grade: null } },
       { ...TEST, id: 6, lastPaper: { submittedAt, grade: 14.5 } },
+      { ...TEST, id: 7, isStarted: true, lastPaper: { submittedAt, grade: 14.5 } },
     ]);
 
     const status = Array.from(element.querySelectorAll('li')).map((row) =>
       row.querySelector('.status')?.textContent.trim(),
     );
-    expect(status).toEqual([undefined, 'En cours', 'À corriger', '14,5 / 20']);
+    expect(status).toEqual([
+      undefined,
+      'En cours',
+      'À corriger',
+      '14,5 / 20',
+      'En cours · 14,5 / 20',
+    ]);
   });
 
   it('dit comment obtenir un test quand il n’y en a pas', () => {

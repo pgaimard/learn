@@ -23,6 +23,12 @@ describe('AssessmentService', () => {
     expect(http.expectOne('/api/ues/UTC502/assessments').request.method).toBe('GET');
   });
 
+  it('lit le bilan d’une UE', () => {
+    service.review('UTC502').subscribe();
+
+    expect(http.expectOne('/api/ues/UTC502/assessment-review').request.method).toBe('GET');
+  });
+
   it('lit et supprime un test', () => {
     service.get(3).subscribe();
     expect(http.expectOne('/api/assessments/3').request.method).toBe('GET');

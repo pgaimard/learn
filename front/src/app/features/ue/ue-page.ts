@@ -28,7 +28,12 @@ import { filterCommands } from '../outils/filter-commands';
 import { FileBrowser } from '../fichiers/file-browser';
 import { filterTerms } from '../termes/filter-terms';
 import { AssessmentList } from '../tests/assessment-list';
-import { AssessmentService, AssessmentSummary } from '../tests/assessment.service';
+import {
+  AssessmentReview,
+  AssessmentService,
+  AssessmentSummary,
+} from '../tests/assessment.service';
+import { ClaudeNote } from '../tests/claude-note';
 import { TermList } from '../termes/term-list';
 import { TermQuickCreate } from '../termes/term-quick-create';
 import { TermService, TermSummary } from '../termes/term.service';
@@ -38,6 +43,7 @@ import { Ue, UeService } from './ue.service';
   selector: 'app-ue-page',
   imports: [
     AssessmentList,
+    ClaudeNote,
     CommandList,
     DatePipe,
     FileBrowser,
@@ -80,6 +86,8 @@ export class UePage {
   protected readonly ue = signal<Ue | null>(null);
   protected readonly courses = signal<CourseSummary[]>([]);
   protected readonly assessments = signal<AssessmentSummary[]>([]);
+  // Bilan de Claude, en tête des tests ; null tant qu'il n'est pas écrit.
+  protected readonly review = signal<AssessmentReview | null>(null);
   protected readonly terms = signal<TermSummary[]>([]);
   // Onglet Termes : filtre de texte et de type.
   protected readonly termFilter = signal('');
@@ -245,13 +253,15 @@ export class UePage {
       terms: this.termService.list({ ue: code }),
       commands: this.commandService.listByUe(code),
       assessments: this.assessmentService.list(code),
+      review: this.assessmentService.review(code),
     }).subscribe({
-      next: ({ ue, courses, terms, commands, assessments }) => {
+      next: ({ ue, courses, terms, commands, assessments, review }) => {
         this.ue.set(ue);
         this.courses.set(courses);
         this.terms.set(terms);
         this.commandGroups.set(commands);
         this.assessments.set(assessments);
+        this.review.set(review);
         this.pageErrors.set(messages);
         this.title.setTitle(`${ue.code} – ${ue.title}`);
       },

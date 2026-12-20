@@ -28,10 +28,7 @@
     </p>
     <app-assessment-scale [parts]="paper.parts" [scored]="true" />
     @if (paper.comment; as comment) {
-      <section class="comment" aria-labelledby="comment-title">
-        <h2 id="comment-title">Commentaire de Claude</h2>
-        <app-course-content [content]="comment" label="Commentaire de Claude" />
-      </section>
+      <app-claude-note label="Commentaire de Claude" [content]="comment" />
     }
   } @else {
     <!-- Reste en vue pendant tout le test. -->

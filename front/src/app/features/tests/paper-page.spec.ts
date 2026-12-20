@@ -230,13 +230,15 @@ describe('PaperPage', () => {
 
     expect(element.querySelector('.grade')?.textContent).toContain('11,5 / 20');
     expect(element.querySelector('.scale')?.textContent).toContain('1,75 / 6 points');
-    expect(element.querySelector('.comment')?.textContent).toContain('La pagination est à revoir.');
+    expect(element.querySelector('app-claude-note')?.textContent).toContain(
+      'La pagination est à revoir.',
+    );
   });
 
   it('dit comment faire corriger une copie rendue', async () => {
     await setup(SUBMITTED);
 
     expect(element.querySelector('.result')?.textContent).toContain('demandez à Claude');
-    expect(element.querySelector('.comment')).toBeNull();
+    expect(element.querySelector('app-claude-note')).toBeNull();
   });
 });

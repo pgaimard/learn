@@ -183,6 +183,16 @@
   } @else if (tab() === 'fichiers') {
     <app-file-browser [ueCode]="ue.code" [folderId]="folderId()" />
   } @else if (tab() === 'tests') {
+    @if (review(); as written) {
+      <!-- À la demande : l'affichage d'un texte mis en forme est lourd à charger. -->
+      @defer {
+        <app-claude-note
+          label="Bilan de Claude"
+          [content]="written.content"
+          [date]="written.updatedAt"
+        />
+      }
+    }
     <app-assessment-list
       [ueCode]="ue.code"
       [assessments]="assessments()"
