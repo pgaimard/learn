@@ -1,6 +1,7 @@
 import { Module, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { AssessmentsModule } from './assessments/assessments.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HttpErrorFilter } from './common/http-error.filter.js';
 import { CoursesModule } from './courses/courses.module.js';
@@ -41,6 +42,7 @@ import { UsersModule } from './users/users.module.js';
     FilesModule,
     TasksModule,
     ExercisesModule,
+    AssessmentsModule,
     EventsModule,
     ExportsModule,
     UpdatesModule,

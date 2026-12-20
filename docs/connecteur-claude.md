@@ -66,6 +66,10 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `create_project_diagram` | Crée un schéma vide dans un projet : schéma libre, diagramme de cas d'utilisation ou diagramme de classes. |
 | `edit_project_diagram` | Retouche un schéma d'un projet par opérations (formes et liens), toutes ou aucune, sur la révision lue. |
 | `edit_project_model` | Retouche le dictionnaire et le MCD d'un projet par opérations, toutes ou aucune, sur la révision lue. |
+| `list_tests` | Liste les tests d'une UE, avec leur nombre de QCM et d'exercices et le total de leurs points. |
+| `read_test` | Rend un test en entier, bonnes réponses et corrigés compris, avec les points de chaque partie. |
+| `create_test` | Crée un test dans une UE, avec ses QCM, ses exercices et leurs points, ou vide. |
+| `set_test_content` | Pose en entier le contenu d'un test et ses points, à la place de celui qu'il a. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 
 Une écriture est refusée si le cours a changé depuis la révision lue, s'il est ouvert dans
