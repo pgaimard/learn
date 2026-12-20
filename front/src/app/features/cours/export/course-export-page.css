@@ -24,6 +24,19 @@
   column-fill: auto;
 }
 
+/* Tous les cours d'une UE : chacun commence une page, donc une colonne le temps du calcul. */
+.is-whole-ue .chapter {
+  break-before: page;
+}
+
+.is-whole-ue.is-paginated .chapter {
+  break-before: column;
+}
+
+.is-whole-ue .contents {
+  border-bottom: 0;
+}
+
 /* Le cours tel qu'à l'écran, réduit à un corps de 8,5 points. */
 .reduced {
   --reading-scale: 1;
@@ -74,6 +87,21 @@
   gap: 0.5rem;
   align-items: baseline;
   break-inside: avoid;
+}
+
+/* Titre d'un cours dans l'export d'une UE. */
+.chapter-title {
+  margin: 0 0 1rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 1.5rem;
+}
+
+.contents .level-1 {
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  break-after: avoid;
 }
 
 .contents .level-2 {
