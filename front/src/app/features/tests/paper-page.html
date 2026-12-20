@@ -16,23 +16,51 @@
       @if (paper.grade === null) {
         <span class="grade">À corriger</span>
         <span class="meta">
-          Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm' }}. Les QCM sont notés ;
-          pour les exercices et la note sur 20, demandez à Claude de corriger cette copie.
+          Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm'
+          }}{{ spentLabel() && ', en ' + spentLabel() }}. Les QCM sont notés ; pour les exercices et
+          la note sur 20, demandez à Claude de corriger cette copie.
         </span>
       } @else {
         <span class="grade">{{ gradeLabel(paper.grade) }}</span>
         <span class="meta">
-          Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm' }}.
+          Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm'
+          }}{{ spentLabel() && ', en ' + spentLabel() }}.
         </span>
       }
     </p>
+    @if (isTimeUp()) {
+      <p class="time-up">
+        Le temps est écoulé : votre copie a été rendue avec vos dernières réponses enregistrées.
+      </p>
+    }
     <app-assessment-scale [parts]="paper.parts" [scored]="true" />
     @if (paper.comment; as comment) {
       <app-claude-note label="Commentaire de Claude" [content]="comment" />
     }
+  } @else if (paper.clock?.isPaused) {
+    <section class="paused">
+      <p>
+        <strong>Examen en pause.</strong> Il vous reste {{ remainingLabel() }}. Le sujet réapparaît
+        à la reprise.
+      </p>
+      <button
+        type="button"
+        class="button button-primary"
+        [disabled]="isBusy()"
+        (click)="resume(paper)"
+      >
+        Reprendre l’examen
+      </button>
+    </section>
   } @else {
     <!-- Reste en vue pendant tout le test. -->
     <div class="bar">
+      @if (endsAt(); as deadline) {
+        <app-exam-countdown [endsAt]="deadline" (timeUp)="endExam(paper)" />
+        <button type="button" class="button" [disabled]="isBusy()" (click)="pause(paper)">
+          Pause
+        </button>
+      }
       <span class="progress">
         {{ answeredKeys().length }} / {{ paper.parts.length }}
         {{ paper.parts.length > 1 ? 'parties répondues' : 'partie répondue' }}
@@ -44,7 +72,7 @@
       <button
         type="button"
         class="button button-primary"
-        [disabled]="isSubmitting()"
+        [disabled]="isBusy()"
         (click)="submit(paper)"
       >
         Rendre ma copie
@@ -60,19 +88,22 @@
 </div>
 
 @if (paper(); as paper) {
-  <article class="subject">
-    <!-- La copie rendue redessine le sujet, avec ses bonnes réponses. -->
-    @for (content of [paper.content]; track content) {
-      <app-course-content
-        [content]="content"
-        [subject]="subject()"
-        [quizDrafts]="quizDrafts()"
-        label="Sujet du test"
-        (quizChanged)="keepQuiz($event)"
-        (exerciseOpened)="exercise.set($event)"
-      />
-    }
-  </article>
+  <!-- Masqué pendant la pause d'un examen. -->
+  @if (paper.content; as subjectContent) {
+    <article class="subject">
+      <!-- La copie rendue redessine le sujet, avec ses bonnes réponses. -->
+      @for (content of [subjectContent]; track content) {
+        <app-course-content
+          [content]="content"
+          [subject]="subject()"
+          [quizDrafts]="quizDrafts()"
+          label="Sujet du test"
+          (quizChanged)="keepQuiz($event)"
+          (exerciseOpened)="exercise.set($event)"
+        />
+      }
+    </article>
+  }
 
   @if (exercise(); as opened) {
     <app-paper-answer-dialog
@@ -83,6 +114,7 @@
       [correction]="correctionOf(opened.key)"
       [score]="scoreOf(opened.key)"
       [isSubmitted]="paper.submittedAt !== null"
+      [endsAt]="endsAt()"
       (answered)="setAnswer(opened.key, $event)"
       (closed)="exercise.set(null)"
     />

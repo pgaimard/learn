@@ -15,6 +15,8 @@ export interface AssessmentSummary {
   quizCount: number;
   exerciseCount: number;
   totalPoints: number;
+  // Durée d'un examen ; null pour un entraînement.
+  durationMinutes: number | null;
   // Une copie est en cours.
   isStarted: boolean;
   // Dernière copie rendue, avec sa note sur 20 une fois corrigée ; null sans copie rendue.
@@ -33,6 +35,8 @@ export interface Assessment {
   id: number;
   title: string;
   createdAt: string;
+  // Durée d'un examen ; null pour un entraînement.
+  durationMinutes: number | null;
   ue: { code: string; title: string };
   // Vide tant que le contenu n'est pas posé.
   parts: AssessmentPart[];
@@ -59,10 +63,20 @@ export interface PaperPart extends AssessmentPart {
   score: number | null;
 }
 
+// Temps d'une copie d'examen, compté par le serveur, pauses non comprises.
+export interface PaperClock {
+  durationMinutes: number;
+  elapsedSeconds: number;
+  isPaused: boolean;
+}
+
 export interface Paper extends PaperSummary {
   assessment: { id: number; title: string; ue: { code: string } };
-  // Sans bonnes réponses ni corrigés tant que la copie n'est pas rendue.
-  content: ContentNode;
+  // null pour un entraînement.
+  clock: PaperClock | null;
+  // Sans bonnes réponses ni corrigés tant que la copie n'est pas rendue ; null pendant la pause
+  // d'un examen.
+  content: ContentNode | null;
   parts: PaperPart[];
   // Commentaire d'ensemble de Claude, une fois la copie corrigée.
   comment: ContentNode | null;
@@ -114,6 +128,15 @@ export class AssessmentService {
     answer: { answer: ContentNode } | QuizAnswers,
   ): Observable<void> {
     return this.http.put<void>(`/api/assessment-papers/${paperId}/answers/${key}`, answer);
+  }
+
+  // Arrête le temps d'un examen ; il repart avec « resume ».
+  pause(paperId: number): Observable<Paper> {
+    return this.http.post<Paper>(`/api/assessment-papers/${paperId}/pause`, {});
+  }
+
+  resume(paperId: number): Observable<Paper> {
+    return this.http.post<Paper>(`/api/assessment-papers/${paperId}/resume`, {});
   }
 
   submit(paperId: number): Observable<Paper> {

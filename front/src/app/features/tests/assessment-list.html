@@ -13,6 +13,9 @@
         @if (statusLabel(test); as status) {
           <span class="pill status">{{ status }}</span>
         }
+        @if (test.durationMinutes; as minutes) {
+          <span class="pill exam">Examen · {{ durationLabel(minutes) }}</span>
+        }
         @if (countLabel(test); as counts) {
           <span class="pill counts">{{ counts }}</span>
           <span class="meta points">{{ pointsLabel(test.totalPoints) }}</span>

@@ -21,6 +21,7 @@ import { CourseContent } from '../cours/content/course-content';
 import { ContentEditor } from '../cours/editor/content-editor';
 import { OpenedExercise } from '../cours/exercise/exercise';
 import { AssessmentService } from './assessment.service';
+import { ExamCountdown } from './exam-countdown';
 
 const EMPTY_ANSWER: ContentNode = { type: 'doc', content: [{ type: 'paragraph' }] };
 // Délai sans frappe après lequel la réponse part à l'enregistrement.
@@ -40,7 +41,7 @@ const SAVE_LABELS: Record<SaveState, string> = {
 // corrigé.
 @Component({
   selector: 'app-paper-answer-dialog',
-  imports: [ContentEditor, CourseContent, Icon],
+  imports: [ContentEditor, CourseContent, ExamCountdown, Icon],
   templateUrl: './paper-answer-dialog.html',
   // La même fenêtre que pour un exercice d'un cours.
   styleUrl: '../cours/exercise/exercise-workspace.css',
@@ -55,6 +56,8 @@ export class PaperAnswerDialog {
   // Réponse annotée par Claude et points obtenus, une fois la copie corrigée.
   readonly correction = input<ContentNode | null>(null);
   readonly score = input('');
+  // Échéance d'un examen en cours, rappelée ici : la fenêtre cache celle de la page.
+  readonly endsAt = input<number | null>(null);
 
   // Émis à chaque réponse enregistrée.
   readonly answered = output<ContentNode>();
@@ -108,12 +111,17 @@ export class PaperAnswerDialog {
   // ferme qu'avec l'accord de l'utilisateur.
   protected async close(event?: Event): Promise<void> {
     event?.preventDefault();
+    await this.flush();
+    if (this.saveState() !== 'failed' || (await this.acceptsLoss())) {
+      this.closed.emit();
+    }
+  }
+
+  // Enregistre sans attendre ce qui reste à l'être.
+  async flush(): Promise<void> {
     if (this.saveState() === 'pending' || this.saveState() === 'failed') {
       this.cancelTimer();
       await this.save();
-    }
-    if (this.saveState() !== 'failed' || (await this.acceptsLoss())) {
-      this.closed.emit();
     }
   }
 

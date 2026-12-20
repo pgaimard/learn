@@ -125,6 +125,7 @@ describe('UePage', () => {
           quizCount: 1,
           exerciseCount: 0,
           totalPoints: 4,
+          durationMinutes: null,
           isStarted: false,
           lastPaper: null,
         },

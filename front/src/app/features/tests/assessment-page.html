@@ -17,6 +17,9 @@
     <h1>{{ test.title }}</h1>
     <p class="meta">
       <span class="code-chip">{{ test.ue.code }}</span>
+      @if (test.durationMinutes; as minutes) {
+        Examen de {{ durationLabel(minutes) }},
+      }
       créé le {{ test.createdAt | date: 'dd/MM/yyyy' }}
     </p>
   </header>
@@ -27,7 +30,7 @@
         type="button"
         class="button button-primary"
         [disabled]="isStarting()"
-        (click)="start(test.id)"
+        (click)="start(test)"
       >
         {{ startLabel() }}
       </button>

@@ -55,6 +55,7 @@ const OPEN: Paper = {
   submittedAt: null,
   grade: null,
   assessment: { id: 3, title: 'Test 1', ue: { code: 'UTC502' } },
+  clock: null,
   content: contentOf(false),
   comment: null,
   parts: [
@@ -93,6 +94,8 @@ describe('PaperPage', () => {
     paper: vi.fn<AssessmentService['paper']>(),
     saveAnswer: vi.fn<AssessmentService['saveAnswer']>(),
     submit: vi.fn<AssessmentService['submit']>(),
+    pause: vi.fn<AssessmentService['pause']>(),
+    resume: vi.fn<AssessmentService['resume']>(),
   };
   const dialog = { confirm: vi.fn<DialogService['confirm']>() };
 
@@ -240,5 +243,90 @@ describe('PaperPage', () => {
 
     expect(element.querySelector('.result')?.textContent).toContain('demandez à Claude');
     expect(element.querySelector('app-claude-note')).toBeNull();
+  });
+
+  describe('d’un examen', () => {
+    const clock = { durationMinutes: 120, elapsedSeconds: 1800, isPaused: false };
+    const EXAM: Paper = { ...OPEN, clock };
+    const PAUSED: Paper = { ...EXAM, content: null, clock: { ...clock, isPaused: true } };
+
+    function click(label: string): void {
+      Array.from(element.querySelectorAll('button'))
+        .find((button) => button.textContent.trim() === label)
+        ?.click();
+    }
+
+    it('montre le temps qui reste', async () => {
+      await setup(EXAM);
+
+      expect(element.querySelector('.countdown')?.textContent.trim()).toBe('1:30:00');
+    });
+
+    it('enregistre les réponses avant la pause, masque le sujet, puis reprend', async () => {
+      const saved = new Subject<void>();
+      service.saveAnswer.mockReturnValue(saved);
+      service.pause.mockReturnValue(of(PAUSED));
+      service.resume.mockReturnValue(of(EXAM));
+      await setup(EXAM);
+      boxes()[0].click();
+      click('Pause');
+      await settle();
+      expect(service.pause).not.toHaveBeenCalled();
+
+      saved.next();
+      saved.complete();
+      await settle();
+      await settle();
+      expect(service.pause).toHaveBeenCalledWith(8);
+      expect(element.querySelector('.subject')).toBeNull();
+      expect(element.querySelector('.countdown')).toBeNull();
+      expect(element.querySelector('.paused')?.textContent).toContain('1:30:00');
+
+      click('Reprendre l’examen');
+      await settle();
+      expect(service.resume).toHaveBeenCalledWith(8);
+      expect(element.querySelector('.subject')).not.toBeNull();
+    });
+
+    it('laisse courir le temps si une réponse ne s’enregistre pas', async () => {
+      service.saveAnswer.mockReturnValue(throwError(() => new ApiError(0, ['Hors ligne.'])));
+      await setup(EXAM);
+      boxes()[0].click();
+      click('Pause');
+      await settle();
+
+      expect(service.pause).not.toHaveBeenCalled();
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain('le temps continue');
+    });
+
+    it('rend la copie à la fin du temps, sans rien demander', async () => {
+      const finished = { ...clock, elapsedSeconds: 7198 };
+      service.submit.mockReturnValue(of({ ...SUBMITTED, clock: finished }));
+      await setup({ ...EXAM, clock: finished });
+      await settle();
+
+      expect(dialog.confirm).not.toHaveBeenCalled();
+      expect(service.submit).toHaveBeenCalledTimes(1);
+      expect(element.textContent).toContain('Le temps est écoulé');
+      expect(element.querySelector('.result')?.textContent).toContain(', en 2 h.');
+    });
+
+    it('relit la copie que le serveur a déjà rendue', async () => {
+      service.submit.mockReturnValue(throwError(() => new ApiError(409, ['Copie rendue.'])));
+      service.paper.mockReturnValueOnce(of({ ...EXAM, clock: { ...clock, elapsedSeconds: 7200 } }));
+      await setup({ ...SUBMITTED, clock: { ...clock, elapsedSeconds: 7200 } });
+      await settle();
+
+      expect(service.paper).toHaveBeenCalledTimes(2);
+      expect(element.querySelector('.grade')?.textContent).toBe('À corriger');
+      expect(element.querySelector('[role="alert"]')?.textContent.trim()).toBe('');
+    });
+
+    it('ne dit rien du temps écoulé quand la copie est rendue avant', async () => {
+      await setup({ ...SUBMITTED, clock: { ...clock, elapsedSeconds: 6180 } });
+
+      expect(element.querySelector('.result')?.textContent).toContain(', en 1 h 43.');
+      expect(element.textContent).not.toContain('Le temps est écoulé');
+    });
   });
 });
