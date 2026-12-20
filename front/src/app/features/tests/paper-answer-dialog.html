@@ -3,6 +3,9 @@
   <header class="workspace-header">
     <span class="kind">Exercice</span>
     <h2 id="paper-answer-title">{{ exercise().title || 'Sans titre' }}</h2>
+    @if (endsAt(); as deadline) {
+      <app-exam-countdown [endsAt]="deadline" />
+    }
     <button
       type="button"
       class="button button-icon button-ghost"

@@ -49,6 +49,12 @@ describe('AssessmentService', () => {
     expect(saved.method).toBe('PUT');
     expect(saved.body).toEqual({ checked: [[true]] });
 
+    service.pause(8).subscribe();
+    expect(http.expectOne('/api/assessment-papers/8/pause').request.method).toBe('POST');
+
+    service.resume(8).subscribe();
+    expect(http.expectOne('/api/assessment-papers/8/resume').request.method).toBe('POST');
+
     service.submit(8).subscribe();
     expect(http.expectOne('/api/assessment-papers/8/submit').request.method).toBe('POST');
   });

@@ -5,7 +5,9 @@
 
 @media (max-width: 40rem) {
   /* La place revient au titre et à la note. */
-  .status + .counts,
+  .status ~ .exam,
+  .status ~ .counts,
+  .exam ~ .counts,
   .points,
   .date {
     display: none;

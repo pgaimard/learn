@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { RouterLink } from '@angular/router';
 import { Icon } from '../../core/ui/icon';
 import { AssessmentSummary } from './assessment.service';
+import { durationLabel } from './exam-clock';
 import { gradeLabel, pointsLabel } from './points-label';
 
 function countLabel({ quizCount, exerciseCount }: AssessmentSummary): string {
@@ -40,6 +41,7 @@ export class AssessmentList {
   readonly removed = output<AssessmentSummary>();
 
   protected readonly countLabel = countLabel;
+  protected readonly durationLabel = durationLabel;
   protected readonly pointsLabel = pointsLabel;
   protected readonly statusLabel = statusLabel;
 }

@@ -10,6 +10,7 @@ const TEST: AssessmentSummary = {
   quizCount: 2,
   exerciseCount: 1,
   totalPoints: 12.5,
+  durationMinutes: null,
   isStarted: false,
   lastPaper: null,
 };
@@ -61,6 +62,15 @@ describe('AssessmentList', () => {
       '14,5 / 20',
       'En cours · 14,5 / 20',
     ]);
+  });
+
+  it('distingue un examen, avec sa durée', () => {
+    const element = setup([TEST, { ...TEST, id: 4, durationMinutes: 120 }]);
+
+    const pills = Array.from(element.querySelectorAll('li')).map(
+      (row) => row.querySelector('.exam')?.textContent,
+    );
+    expect(pills).toEqual([undefined, 'Examen · 2 h']);
   });
 
   it('dit comment obtenir un test quand il n’y en a pas', () => {

@@ -99,6 +99,20 @@ describe('PaperAnswerDialog', () => {
     expect(closed).toBe(1);
   });
 
+  it('enregistre aussitôt à la demande, et rappelle le temps d’un examen', async () => {
+    service.saveAnswer.mockReturnValue(of(undefined));
+    setup(false, null);
+    fixture.componentRef.setInput('endsAt', Date.now() + 3_600_000);
+    fixture.detectChanges();
+    expect(element.querySelector('.countdown')?.textContent.trim()).toBe('1:00:00');
+
+    await edit('Ma réponse');
+    await fixture.componentInstance.flush();
+
+    expect(service.saveAnswer).toHaveBeenCalledTimes(1);
+    expect(closed).toBe(0);
+  });
+
   it('montre la réponse à côté du corrigé une fois la copie rendue', () => {
     setup(true, documentOf('Ma réponse'));
 

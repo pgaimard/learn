@@ -1,0 +1,8 @@
+.countdown {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.is-low {
+  color: var(--color-danger);
+}

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { AssessmentPage } from './assessment-page';
 import { Assessment, AssessmentService, Paper, PaperSummary } from './assessment.service';
@@ -9,6 +10,7 @@ const TEST: Assessment = {
   id: 3,
   title: 'Test 1',
   createdAt: '2026-12-20T10:00:00.000Z',
+  durationMinutes: null,
   ue: { code: 'UTC502', title: 'Systèmes' },
   parts: [{ key: 'tourniquet', kind: 'exercise', title: 'Tourniquet', points: 2.5 }],
   papers: [],
@@ -28,10 +30,15 @@ describe('AssessmentPage', () => {
     get: vi.fn<AssessmentService['get']>(),
     start: vi.fn<AssessmentService['start']>(),
   };
+  const dialog = { confirm: vi.fn<DialogService['confirm']>() };
 
   function setup(): HTMLElement {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AssessmentService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: AssessmentService, useValue: service },
+        { provide: DialogService, useValue: dialog },
+      ],
     });
     fixture = TestBed.createComponent(AssessmentPage);
     fixture.componentRef.setInput('code', 'UTC502');
@@ -74,6 +81,38 @@ describe('AssessmentPage', () => {
     expect(element.querySelector('.papers a')?.getAttribute('href')).toBe(
       '/ue/UTC502/tests/3/copies/8',
     );
+  });
+
+  it('reprend la copie en cours sans en commencer une', () => {
+    service.get.mockReturnValue(of({ ...TEST, durationMinutes: 120, papers: [OPEN] }));
+    const element = setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    startButton(element)?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/ue', 'UTC502', 'tests', 3, 'copies', 8]);
+    expect(service.start).not.toHaveBeenCalled();
+  });
+
+  it('ne commence un examen qu’après avoir prévenu que le temps part', async () => {
+    service.get.mockReturnValue(of({ ...TEST, durationMinutes: 120 }));
+    service.start.mockReturnValue(of({ id: 8 } as Paper));
+    const element = setup();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(startButton(element)?.textContent.trim()).toBe('Commencer l’examen');
+    const start = async (): Promise<void> => {
+      startButton(element)?.click();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    dialog.confirm.mockResolvedValue(false);
+    await start();
+    expect(dialog.confirm.mock.calls[0][0].message).toContain('Vous avez 2 h');
+    expect(service.start).not.toHaveBeenCalled();
+
+    dialog.confirm.mockResolvedValue(true);
+    await start();
+    expect(service.start).toHaveBeenCalledWith(3);
   });
 
   it('propose de refaire un test déjà rendu', () => {
