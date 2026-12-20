@@ -53,6 +53,8 @@ export interface PaperSummary {
 export interface PaperPart extends AssessmentPart {
   // Réponse rédigée d'un exercice, ou cases cochées d'un QCM ; null sans réponse.
   answer: ContentNode | QuizAnswers | null;
+  // Réponse rédigée, annotée par Claude ; null tant qu'elle ne l'est pas.
+  correction: ContentNode | null;
   // Points obtenus ; null tant que la réponse n'est pas notée.
   score: number | null;
 }
@@ -62,6 +64,8 @@ export interface Paper extends PaperSummary {
   // Sans bonnes réponses ni corrigés tant que la copie n'est pas rendue.
   content: ContentNode;
   parts: PaperPart[];
+  // Commentaire d'ensemble de Claude, une fois la copie corrigée.
+  comment: ContentNode | null;
 }
 
 // Tests d'une UE. Un test se crée par le connecteur de Claude, pas depuis l'interface.

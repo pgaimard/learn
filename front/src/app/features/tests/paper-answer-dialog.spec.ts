@@ -107,6 +107,26 @@ describe('PaperAnswerDialog', () => {
     expect(element.textContent).toContain('Ma réponse');
   });
 
+  it('montre la réponse annotée et les points une fois l’exercice corrigé', () => {
+    setup(true, documentOf('Ma réponse'));
+    fixture.componentRef.setInput('correction', {
+      type: 'doc',
+      content: [
+        ...(documentOf('Ma réponse').content ?? []),
+        {
+          type: 'correction',
+          attrs: { author: 'ai' },
+          content: documentOf('P2 passe avant.').content,
+        },
+      ],
+    });
+    fixture.componentRef.setInput('score', '1,5 / 4 points');
+    fixture.detectChanges();
+
+    expect(element.querySelector('.correction')?.textContent).toContain('P2 passe avant.');
+    expect(element.textContent).toContain('1,5 / 4 points');
+  });
+
   it('dit qu’un exercice est resté sans réponse', () => {
     setup(true, null);
 

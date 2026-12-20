@@ -49,9 +49,14 @@
 
     <section class="pane" aria-label="Ma réponse">
       @if (isSubmitted()) {
-        <div class="pane-header"><span class="pane-title">Ma réponse</span></div>
+        <div class="pane-header">
+          <span class="pane-title">Ma réponse</span>
+          @if (score()) {
+            <span class="pane-title">{{ score() }}</span>
+          }
+        </div>
         <div class="pane-body">
-          @if (answer(); as given) {
+          @if (correction() ?? answer(); as given) {
             <app-course-content [content]="given" label="Ma réponse" />
           } @else {
             <p class="empty">Vous n’avez pas répondu à cet exercice.</p>

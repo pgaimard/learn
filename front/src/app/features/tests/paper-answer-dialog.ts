@@ -52,6 +52,9 @@ export class PaperAnswerDialog {
   readonly exercise = input.required<OpenedExercise>();
   readonly answer = input.required<ContentNode | null>();
   readonly isSubmitted = input.required<boolean>();
+  // Réponse annotée par Claude et points obtenus, une fois la copie corrigée.
+  readonly correction = input<ContentNode | null>(null);
+  readonly score = input('');
 
   // Émis à chaque réponse enregistrée.
   readonly answered = output<ContentNode>();
