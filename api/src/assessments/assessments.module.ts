@@ -8,15 +8,23 @@ import { AssessmentsService } from './assessments.service.js';
 import { AssessmentImage } from './images/assessment-image.entity.js';
 import { AssessmentImagesController } from './images/assessment-images.controller.js';
 import { AssessmentImagesService } from './images/assessment-images.service.js';
+import { PaperAnswer } from './papers/paper-answer.entity.js';
+import { Paper } from './papers/paper.entity.js';
+import { PapersController } from './papers/papers.controller.js';
+import { PapersService } from './papers/papers.service.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Assessment, AssessmentImage]),
+    TypeOrmModule.forFeature([Assessment, AssessmentImage, Paper, PaperAnswer]),
     ImageStorageModule,
     UeModule,
   ],
-  controllers: [AssessmentsController, AssessmentImagesController],
-  providers: [AssessmentsService, AssessmentImagesService],
+  controllers: [
+    AssessmentsController,
+    AssessmentImagesController,
+    PapersController,
+  ],
+  providers: [AssessmentsService, AssessmentImagesService, PapersService],
   exports: [AssessmentsService, AssessmentImagesService],
 })
 export class AssessmentsModule {}

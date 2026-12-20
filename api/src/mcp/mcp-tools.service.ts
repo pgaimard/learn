@@ -2124,7 +2124,7 @@ export class McpToolsService {
       {
         title: 'Poser le contenu d’un test',
         description:
-          'Pose en entier le contenu d’un test : remplace ses QCM, ses exercices et leurs points. Sert à remplir un test créé vide, ou à corriger une erreur dans un test. Le contenu remplacé n’est pas gardé : lire d’abord le test avec read_test. Une image s’y écrit avec l’adresse que son envoi a donnée, et doit appartenir à ce test ; une image du test que le nouveau contenu ne montre pas est effacée. La réponse donne ses parties.',
+          'Pose en entier le contenu d’un test : remplace ses QCM, ses exercices et leurs points. Sert à remplir un test créé vide, ou à corriger une erreur dans un test. Refusé dès qu’une copie du test est commencée : créer alors un autre test. Le contenu remplacé n’est pas gardé : lire d’abord le test avec read_test. Une image s’y écrit avec l’adresse que son envoi a donnée, et doit appartenir à ce test ; une image du test que le nouveau contenu ne montre pas est effacée. La réponse donne ses parties.',
         inputSchema: {
           test: testId,
           title: z

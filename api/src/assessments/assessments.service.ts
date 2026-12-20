@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +16,8 @@ import {
 } from './assessment-content.js';
 import { Assessment } from './assessment.entity.js';
 import { AssessmentImagesService } from './images/assessment-images.service.js';
+import { Paper } from './papers/paper.entity.js';
+import { PapersService, PaperSummary } from './papers/papers.service.js';
 
 // Test d'une UE, sans son contenu : une ligne de la liste.
 export interface AssessmentSummary {
@@ -24,6 +27,10 @@ export interface AssessmentSummary {
   quizCount: number;
   exerciseCount: number;
   totalPoints: number;
+  // Une copie est en cours.
+  isStarted: boolean;
+  // Dernière copie rendue, avec sa note sur 20 une fois corrigée ; null sans copie rendue.
+  lastPaper: { submittedAt: Date; grade: number | null } | null;
 }
 
 export interface AssessmentReading extends Pick<
@@ -35,7 +42,24 @@ export interface AssessmentReading extends Pick<
   parts: AssessmentPart[];
 }
 
-function summaryOf(assessment: Assessment): AssessmentSummary {
+// Test tel que sa page le montre, avec ses copies : les plus récentes d'abord.
+export interface AssessmentDetails extends AssessmentReading {
+  papers: PaperSummary[];
+}
+
+function lastPaperOf(papers: PaperSummary[]): AssessmentSummary['lastPaper'] {
+  for (const { submittedAt, grade } of papers) {
+    if (submittedAt !== null) {
+      return { submittedAt, grade };
+    }
+  }
+  return null;
+}
+
+function summaryOf(
+  assessment: Assessment,
+  papers: PaperSummary[],
+): AssessmentSummary {
   const parts = partsOf(assessment.content, assessment.points);
   return {
     id: assessment.id,
@@ -44,6 +68,8 @@ function summaryOf(assessment: Assessment): AssessmentSummary {
     quizCount: parts.filter((part) => part.kind === 'quiz').length,
     exerciseCount: parts.filter((part) => part.kind === 'exercise').length,
     totalPoints: parts.reduce((total, part) => total + part.points, 0),
+    isStarted: papers.some((paper) => paper.submittedAt === null),
+    lastPaper: lastPaperOf(papers),
   };
 }
 
@@ -55,6 +81,7 @@ export class AssessmentsService {
     private readonly assessments: Repository<Assessment>,
     private readonly ueService: UeService,
     private readonly imagesService: AssessmentImagesService,
+    private readonly papersService: PapersService,
   ) {}
 
   // Les plus récents d'abord.
@@ -64,7 +91,15 @@ export class AssessmentsService {
       where: { ueId: ue.id },
       order: { createdAt: 'DESC', id: 'DESC' },
     });
-    return assessments.map(summaryOf);
+    const papers = await this.papersService.summaries(assessments);
+    return assessments.map((assessment) =>
+      summaryOf(assessment, papers.get(assessment.id) ?? []),
+    );
+  }
+
+  async findDetails(id: number): Promise<AssessmentDetails> {
+    const papers = await this.papersService.summaries([await this.load(id)]);
+    return { ...(await this.findOne(id)), papers: papers.get(id) ?? [] };
   }
 
   async findOne(id: number): Promise<AssessmentReading> {
@@ -103,7 +138,8 @@ export class AssessmentsService {
     return this.findOne(id);
   }
 
-  // Pose le contenu du test en entier, à la place de celui qu'il a.
+  // Pose le contenu du test en entier, à la place de celui qu'il a. Une copie commencée fige
+  // le test : ses réponses n'auraient plus de sens.
   async setContent(
     id: number,
     input: AssessmentContentInput,
@@ -118,6 +154,15 @@ export class AssessmentsService {
     // Le test et ses images changent ensemble ou pas du tout.
     const unused = await this.assessments.manager.transaction(
       async (manager) => {
+        await manager.findOne(Assessment, {
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (await manager.existsBy(Paper, { assessmentId: id })) {
+          throw new ConflictException(
+            'Une copie de ce test est commencée : son contenu ne change plus. Créez un autre test.',
+          );
+        }
         await manager.save(assessment);
         return this.imagesService.reconcile(manager, id, figures);
       },
