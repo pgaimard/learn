@@ -68,7 +68,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `edit_project_model` | Retouche le dictionnaire et le MCD d'un projet par opérations, toutes ou aucune, sur la révision lue. |
 | `list_tests` | Liste les tests d'une UE, avec leur nombre de QCM et d'exercices et le total de leurs points et la dernière note. |
 | `read_test` | Rend un test en entier, bonnes réponses et corrigés compris, avec les points de chaque partie et la liste de ses copies. |
-| `create_test` | Crée un test dans une UE, avec ses QCM, ses exercices et leurs points, ou vide. |
+| `create_test` | Crée un test dans une UE, avec ses QCM, ses exercices et leurs points, ou vide : un entraînement, ou un examen à durée limitée (deux heures par défaut). |
 | `set_test_content` | Pose en entier le contenu d'un test et ses points, à la place de celui qu'il a. Refusé dès qu'une copie est commencée. |
 | `read_test_paper` | Une copie d'un test : énoncés, corrigés, réponses aux blocs numérotés, cases cochées, points obtenus et commentaire. |
 | `correct_test_paper` | Corrige une copie rendue : annotations et points des exercices, commentaire d'ensemble. Les réponses et les points des QCM ne changent pas ; la note sur 20 se calcule seule. |

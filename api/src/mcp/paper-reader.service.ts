@@ -80,6 +80,7 @@ export class PaperReaderService {
       startedAt: paper.startedAt.toISOString(),
       submittedAt: paper.submittedAt?.toISOString() ?? null,
       grade: paper.grade,
+      exam: paper.clock,
       parts: paper.parts.map(({ key, kind, title, points, score }) => ({
         key,
         kind,

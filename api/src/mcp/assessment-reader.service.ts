@@ -12,6 +12,7 @@ export function assessmentSheet({
   title,
   ue,
   createdAt,
+  durationMinutes,
   parts,
 }: AssessmentReading): object {
   return {
@@ -19,6 +20,8 @@ export function assessmentSheet({
     ue: ue.code,
     title,
     createdAt: createdAt.toISOString(),
+    kind: durationMinutes === null ? 'training' : 'exam',
+    durationMinutes,
     parts,
     totalPoints: parts.reduce((total, part) => total + part.points, 0),
   };

@@ -28,6 +28,13 @@ export class Paper {
   @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true })
   submittedAt!: Date | null;
 
+  // Examen : temps des périodes finies, et début de celle qui court ; null en pause.
+  @Column({ name: 'elapsed_ms', type: 'integer', default: 0 })
+  elapsedMs!: number;
+
+  @Column({ name: 'resumed_at', type: 'timestamptz', nullable: true })
+  resumedAt!: Date | null;
+
   // Commentaire d'ensemble de l'IA, une fois la copie corrigée.
   @Column({ type: 'jsonb', nullable: true })
   comment!: ContentNode | null;

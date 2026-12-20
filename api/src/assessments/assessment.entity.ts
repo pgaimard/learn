@@ -35,6 +35,10 @@ export class Assessment {
   @Column({ type: 'jsonb', nullable: true })
   points!: Record<string, number> | null;
 
+  // Durée d'un examen ; null pour un entraînement, sans limite de temps.
+  @Column({ name: 'duration_minutes', type: 'integer', nullable: true })
+  durationMinutes!: number | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 

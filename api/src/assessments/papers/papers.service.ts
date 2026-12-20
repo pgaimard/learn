@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { collectFigures } from '../../courses/content/collect-figures.js';
 import { ContentNode } from '../../courses/content/content-node.js';
 import {
@@ -21,6 +21,7 @@ import { AssessmentPart, partsOf, subjectOf } from '../assessment-content.js';
 import { Assessment } from '../assessment.entity.js';
 import { AssessmentImagesService } from '../images/assessment-images.service.js';
 import { PaperAnswer } from './paper-answer.entity.js';
+import { clockOf, deadlineOf, elapsedAt, PaperClock } from './paper-clock.js';
 import { gradeOf, quizScore } from './paper-grading.js';
 import { Paper } from './paper.entity.js';
 
@@ -44,8 +45,11 @@ export interface PaperPart extends AssessmentPart {
 
 export interface PaperReading extends PaperSummary {
   assessment: { id: number; title: string; ue: { code: string } };
-  // Contenu du test ; sans bonnes réponses ni corrigés tant que la copie n'est pas rendue.
-  content: ContentNode;
+  // Temps d'un examen ; null pour un entraînement.
+  clock: PaperClock | null;
+  // Contenu du test ; sans bonnes réponses ni corrigés tant que la copie n'est pas rendue, et
+  // null pendant la pause d'un examen.
+  content: ContentNode | null;
   parts: PaperPart[];
   // Commentaire d'ensemble de l'IA.
   comment: ContentNode | null;
@@ -69,8 +73,19 @@ interface PaperRow {
 // Copie verrouillée le temps d'une écriture, avec les parties de son test et leurs points.
 interface LockedPaper {
   paper: Paper;
+  durationMinutes: number | null;
   targets: ExerciseTarget[];
   points: Record<string, number>;
+}
+
+// Échéance d'une copie dont le temps est écoulé ; null tant qu'il en reste, ou en pause.
+function expiryOf(
+  paper: Paper,
+  durationMinutes: number | null,
+  now: Date,
+): Date | null {
+  const deadline = deadlineOf(paper, durationMinutes);
+  return deadline !== null && deadline <= now ? deadline : null;
 }
 
 function totalOf(points: Record<string, number> | null): number {
@@ -97,6 +112,7 @@ export class PapersService {
     if (assessments.length === 0) {
       return byAssessment;
     }
+    await this.submitExpired();
     const totals = new Map(
       assessments.map(({ id, points }) => [id, totalOf(points)]),
     );
@@ -128,8 +144,10 @@ export class PapersService {
     return byAssessment;
   }
 
-  // Commence une copie ; s'il y en a déjà une en cours, c'est elle qui est rendue.
+  // Commence une copie ; s'il y en a déjà une en cours, c'est elle qui est donnée. Le temps
+  // d'un examen part aussitôt.
   async start(assessmentId: number): Promise<PaperReading> {
+    await this.submitExpired();
     const id = await this.papers.manager.transaction(async (manager) => {
       // Le test est verrouillé : son contenu ne change pas pendant qu'une copie s'ouvre.
       const assessment = await manager.findOne(Assessment, {
@@ -149,7 +167,9 @@ export class PapersService {
         .where('paper.assessmentId = :assessmentId', { assessmentId })
         .andWhere('paper.submittedAt IS NULL')
         .getOne();
-      return (open ?? (await manager.save(Paper, { assessmentId }))).id;
+      const resumedAt = assessment.durationMinutes === null ? null : new Date();
+      return (open ?? (await manager.save(Paper, { assessmentId, resumedAt })))
+        .id;
     });
     return this.findOne(id);
   }
@@ -160,6 +180,7 @@ export class PapersService {
     id: number,
     { withSolutions = false } = {},
   ): Promise<PaperReading> {
+    await this.submitExpired();
     const paper = await this.papers.findOne({
       where: { id },
       relations: { assessment: { ue: true } },
@@ -183,6 +204,7 @@ export class PapersService {
       }),
     );
     const isSubmitted = paper.submittedAt !== null;
+    const clock = clockOf(paper, assessment.durationMinutes, new Date());
     const isGraded = isSubmitted && parts.every(({ score }) => score !== null);
     return {
       id,
@@ -199,13 +221,24 @@ export class PapersService {
         title: assessment.title,
         ue: { code: assessment.ue?.code ?? '' },
       },
-      content:
-        isSubmitted || withSolutions
-          ? assessment.content
-          : subjectOf(assessment.content),
+      clock,
+      content: withSolutions
+        ? assessment.content
+        : this.shownContent(assessment.content, isSubmitted, clock),
       parts,
       comment: paper.comment,
     };
+  }
+
+  private shownContent(
+    content: ContentNode,
+    isSubmitted: boolean,
+    clock: PaperClock | null,
+  ): ContentNode | null {
+    if (isSubmitted) {
+      return content;
+    }
+    return clock?.isPaused ? null : subjectOf(content);
   }
 
   // Enregistre la réponse en cours à un exercice ou à un QCM, à la place de la précédente.
@@ -214,8 +247,17 @@ export class PapersService {
     partKey: string,
     input: SaveDraftDto,
   ): Promise<void> {
+    await this.submitExpired();
     await this.papers.manager.transaction(async (manager) => {
-      const { paper, targets } = await this.lockOpen(manager, id);
+      const { paper, targets, durationMinutes } = await this.lockOpen(
+        manager,
+        id,
+      );
+      if (durationMinutes !== null && paper.resumedAt === null) {
+        throw new ConflictException(
+          'L’examen est en pause : reprenez-le pour répondre.',
+        );
+      }
       const target = targets.find(({ key }) => key === partKey);
       if (!target) {
         throw new NotFoundException('Cet exercice n’existe pas.');
@@ -231,35 +273,26 @@ export class PapersService {
     });
   }
 
-  // Rend la copie : ses réponses se figent et ses QCM sont notés. Une partie sans réponse
-  // a sa ligne, elle aussi, pour recevoir ses points.
-  async submit(id: number): Promise<PaperReading> {
-    await this.papers.manager.transaction(async (manager) => {
-      const { paper, targets, points } = await this.lockOpen(manager, id);
-      const answers = new Map(
-        (await manager.findBy(PaperAnswer, { paperId: id })).map((answer) => [
-          answer.partKey,
-          answer.answer,
-        ]),
-      );
-      await manager.save(
-        targets.map(({ key, kind, block }) => {
-          const answer = answers.get(key) ?? null;
-          const checked = (answer as QuizAnswers | null)?.checked ?? [];
-          return manager.create(PaperAnswer, {
-            paperId: id,
-            partKey: key,
-            answer,
-            score:
-              kind === 'quiz'
-                ? quizScore(block, checked, points[key] ?? 0)
-                : null,
-          });
-        }),
-      );
-      paper.submittedAt = new Date();
-      await manager.save(paper);
+  // Arrête le temps d'un examen ; le sujet est masqué jusqu'à la reprise.
+  pause(id: number): Promise<PaperReading> {
+    return this.setClock(id, (paper, now) => {
+      paper.elapsedMs = Math.round(elapsedAt(paper, now));
+      paper.resumedAt = null;
     });
+  }
+
+  resume(id: number): Promise<PaperReading> {
+    return this.setClock(id, (paper, now) => {
+      paper.resumedAt ??= now;
+    });
+  }
+
+  // Rend la copie : ses réponses se figent et ses QCM sont notés.
+  async submit(id: number): Promise<PaperReading> {
+    await this.submitExpired();
+    await this.papers.manager.transaction(async (manager) =>
+      this.close(manager, await this.lockOpen(manager, id), new Date()),
+    );
     return this.findOne(id);
   }
 
@@ -309,6 +342,87 @@ export class PapersService {
     });
   }
 
+  private async setClock(
+    id: number,
+    change: (paper: Paper, now: Date) => void,
+  ): Promise<PaperReading> {
+    await this.submitExpired();
+    await this.papers.manager.transaction(async (manager) => {
+      const { paper, durationMinutes } = await this.lockOpen(manager, id);
+      if (durationMinutes === null) {
+        throw new BadRequestException(
+          'Seul un examen est chronométré et se met en pause.',
+        );
+      }
+      change(paper, new Date());
+      await manager.save(paper);
+    });
+    return this.findOne(id);
+  }
+
+  // Rend les copies d'examen dont le temps est écoulé, à l'heure de leur échéance. Fait avant
+  // toute lecture et toute écriture : passé ce temps, personne ne voit plus la copie ouverte,
+  // et rien ne s'y écrit, même si la page est restée fermée.
+  private async submitExpired(): Promise<void> {
+    const running = await this.papers.find({
+      select: {
+        id: true,
+        elapsedMs: true,
+        resumedAt: true,
+        assessment: { id: true, durationMinutes: true },
+      },
+      where: { submittedAt: IsNull(), resumedAt: Not(IsNull()) },
+      relations: { assessment: true },
+    });
+    const now = new Date();
+    const expired = running.filter((paper) =>
+      expiryOf(paper, paper.assessment?.durationMinutes ?? null, now),
+    );
+    for (const { id } of expired) {
+      await this.papers.manager.transaction(async (manager) => {
+        const locked = await this.lock(manager, id);
+        // Rendue ou mise en pause entre-temps, elle n'a plus d'échéance.
+        const expiry = expiryOf(locked.paper, locked.durationMinutes, now);
+        if (expiry) {
+          await this.close(manager, locked, expiry);
+        }
+      });
+    }
+  }
+
+  // Fige une copie et note ses QCM. Une partie sans réponse a sa ligne, elle aussi, pour
+  // recevoir ses points.
+  private async close(
+    manager: EntityManager,
+    { paper, targets, points }: LockedPaper,
+    at: Date,
+  ): Promise<void> {
+    const answers = new Map(
+      (await manager.findBy(PaperAnswer, { paperId: paper.id })).map(
+        (answer) => [answer.partKey, answer.answer],
+      ),
+    );
+    await manager.save(
+      targets.map(({ key, kind, block }) => {
+        const answer = answers.get(key) ?? null;
+        const checked = (answer as QuizAnswers | null)?.checked ?? [];
+        return manager.create(PaperAnswer, {
+          paperId: paper.id,
+          partKey: key,
+          answer,
+          score:
+            kind === 'quiz'
+              ? quizScore(block, checked, points[key] ?? 0)
+              : null,
+        });
+      }),
+    );
+    paper.elapsedMs = Math.round(elapsedAt(paper, at));
+    paper.resumedAt = null;
+    paper.submittedAt = at;
+    await manager.save(paper);
+  }
+
   // Copie en cours, verrouillée : une réponse n'arrive pas pendant ou après la remise.
   private async lockOpen(
     manager: EntityManager,
@@ -336,6 +450,7 @@ export class PapersService {
     });
     return {
       paper,
+      durationMinutes: assessment.durationMinutes,
       targets: exerciseTargetsOf(assessment.content),
       points: assessment.points ?? {},
     };

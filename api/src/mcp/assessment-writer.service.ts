@@ -12,6 +12,14 @@ export interface TestContentInput {
   points: number[];
 }
 
+// Durée d'un examen quand elle n'est pas donnée : deux heures.
+const DEFAULT_EXAM_MINUTES = 120;
+
+export interface TestCreationInput extends Partial<TestContentInput> {
+  kind: 'training' | 'exam';
+  duration?: number;
+}
+
 function contentOf({
   markdown,
   points,
@@ -32,11 +40,16 @@ export class AssessmentWriterService {
   async create(
     ue: string,
     title: string,
-    { markdown, points }: Partial<TestContentInput>,
+    { markdown, points, kind, duration }: TestCreationInput,
   ): Promise<object> {
     if ((markdown === undefined) !== (points === undefined)) {
       throw new BadRequestException(
         '« markdown » et « points » se donnent ensemble.',
+      );
+    }
+    if (kind === 'training' && duration !== undefined) {
+      throw new BadRequestException(
+        '« duration » ne vaut que pour un examen (« kind » : « exam »).',
       );
     }
     return assessmentSheet(
@@ -46,6 +59,7 @@ export class AssessmentWriterService {
         markdown === undefined || points === undefined
           ? undefined
           : contentOf({ markdown, points }),
+        kind === 'exam' ? (duration ?? DEFAULT_EXAM_MINUTES) : null,
       ),
     );
   }
