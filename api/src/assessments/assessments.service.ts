@@ -42,8 +42,9 @@ export interface AssessmentReading extends Pick<
   parts: AssessmentPart[];
 }
 
-// Test tel que sa page le montre, avec ses copies : les plus récentes d'abord.
-export interface AssessmentDetails extends AssessmentReading {
+// Test tel que sa page le montre : sans son contenu, qui se lit dans une copie, et avec ses
+// copies, les plus récentes d'abord.
+export interface AssessmentDetails extends Omit<AssessmentReading, 'content'> {
   papers: PaperSummary[];
 }
 
@@ -99,7 +100,8 @@ export class AssessmentsService {
 
   async findDetails(id: number): Promise<AssessmentDetails> {
     const papers = await this.papersService.summaries([await this.load(id)]);
-    return { ...(await this.findOne(id)), papers: papers.get(id) ?? [] };
+    const { title, createdAt, ue, parts } = await this.findOne(id);
+    return { id, title, createdAt, ue, parts, papers: papers.get(id) ?? [] };
   }
 
   async findOne(id: number): Promise<AssessmentReading> {

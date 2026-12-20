@@ -1,0 +1,18 @@
+<section class="scale" aria-labelledby="scale-title">
+  <h2 id="scale-title">{{ scored() ? 'Résultat' : 'Barème' }}</h2>
+  <ol>
+    @for (part of parts(); track part.key) {
+      <li>
+        <span class="part-kind">{{ part.kind === 'quiz' ? 'QCM' : 'Exercice' }}</span>
+        <span class="part-title">{{ part.title || 'Sans titre' }}</span>
+        <span class="part-points">{{ partLabel(part) }}</span>
+      </li>
+    }
+  </ol>
+  @if (!scored()) {
+    <p class="total">
+      <span>Total, ramené sur 20</span>
+      <span class="part-points">{{ totalLabel() }}</span>
+    </p>
+  }
+</section>

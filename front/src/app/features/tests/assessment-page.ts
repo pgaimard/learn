@@ -9,16 +9,17 @@ import {
   signal,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../core/http/api-error';
-import { CourseContent } from '../cours/content/course-content';
+import { AssessmentScale } from './assessment-scale';
 import { Assessment, AssessmentService } from './assessment.service';
-import { pointsLabel } from './points-label';
+import { gradeLabel } from './points-label';
 
-// Test d'une UE : son barème et son sujet, sans les bonnes réponses ni les corrigés.
+// Test d'une UE : son barème, ses copies, et de quoi en commencer une. Le sujet ne se lit
+// que dans une copie.
 @Component({
   selector: 'app-assessment-page',
-  imports: [CourseContent, DatePipe, RouterLink],
+  imports: [AssessmentScale, DatePipe, RouterLink],
   templateUrl: './assessment-page.html',
   styleUrl: './assessment-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,16 +31,35 @@ export class AssessmentPage {
 
   private readonly assessments = inject(AssessmentService);
   private readonly title = inject(Title);
+  private readonly router = inject(Router);
 
   protected readonly assessment = signal<Assessment | null>(null);
   protected readonly errors = signal<string[]>([]);
-  protected readonly totalPoints = computed(() =>
-    (this.assessment()?.parts ?? []).reduce((total, part) => total + part.points, 0),
-  );
-  protected readonly pointsLabel = pointsLabel;
+  protected readonly isStarting = signal(false);
+  protected readonly startLabel = computed(() => {
+    const papers = this.assessment()?.papers ?? [];
+    if (papers.some((paper) => paper.submittedAt === null)) {
+      return 'Reprendre ma copie';
+    }
+    return papers.length > 0 ? 'Refaire le test' : 'Commencer le test';
+  });
+  protected readonly gradeLabel = gradeLabel;
 
   constructor() {
     effect(() => this.load(Number(this.id())));
+  }
+
+  // Ouvre la copie en cours, ou une nouvelle.
+  protected start(id: number): void {
+    this.isStarting.set(true);
+    this.assessments.start(id).subscribe({
+      next: (paper) =>
+        void this.router.navigate(['/ue', this.code(), 'tests', id, 'copies', paper.id]),
+      error: (error: ApiError) => {
+        this.errors.set(error.messages);
+        this.isStarting.set(false);
+      },
+    });
   }
 
   private load(id: number): void {
