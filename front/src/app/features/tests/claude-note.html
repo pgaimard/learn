@@ -1,0 +1,10 @@
+<section class="note" aria-labelledby="claude-note-title">
+  <h2 id="claude-note-title">{{ label() }}</h2>
+  @if (date(); as written) {
+    <span class="meta">mis à jour le {{ written | date: 'dd/MM/yyyy' }}</span>
+  }
+  <!-- Un texte remplacé redessine l'encadré. -->
+  @for (text of [content()]; track text) {
+    <app-course-content [content]="text" [label]="label()" />
+  }
+</section>

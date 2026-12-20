@@ -68,6 +68,12 @@ export interface Paper extends PaperSummary {
   comment: ContentNode | null;
 }
 
+// Bilan d'une UE, écrit par Claude d'après les copies corrigées.
+export interface AssessmentReview {
+  content: ContentNode;
+  updatedAt: string;
+}
+
 // Tests d'une UE. Un test se crée par le connecteur de Claude, pas depuis l'interface.
 @Injectable({ providedIn: 'root' })
 export class AssessmentService {
@@ -75,6 +81,13 @@ export class AssessmentService {
 
   list(ueCode: string): Observable<AssessmentSummary[]> {
     return this.http.get<AssessmentSummary[]>(`/api/ues/${encodeURIComponent(ueCode)}/assessments`);
+  }
+
+  // null tant que l'UE n'a pas de bilan.
+  review(ueCode: string): Observable<AssessmentReview | null> {
+    return this.http.get<AssessmentReview | null>(
+      `/api/ues/${encodeURIComponent(ueCode)}/assessment-review`,
+    );
   }
 
   get(id: number): Observable<Assessment> {

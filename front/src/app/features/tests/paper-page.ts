@@ -19,6 +19,7 @@ import { OpenedExercise } from '../cours/exercise/exercise';
 import { isQuizAnswers } from '../cours/exercise/exercise-attempts.service';
 import { AssessmentScale } from './assessment-scale';
 import { AssessmentService, Paper, PaperPart } from './assessment.service';
+import { ClaudeNote } from './claude-note';
 import { isAnswered } from './is-answered';
 import { PaperAnswerDialog } from './paper-answer-dialog';
 import { gradeLabel, scoreLabel } from './points-label';
@@ -29,7 +30,7 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 // ma copie » la fige. Rendue, elle montre son résultat, les bonnes réponses et les corrigés.
 @Component({
   selector: 'app-paper-page',
-  imports: [AssessmentScale, CourseContent, DatePipe, PaperAnswerDialog, RouterLink],
+  imports: [AssessmentScale, ClaudeNote, CourseContent, DatePipe, PaperAnswerDialog, RouterLink],
   templateUrl: './paper-page.html',
   styleUrl: './paper-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
