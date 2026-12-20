@@ -6,6 +6,7 @@ import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Course, CourseService } from '../cours/course.service';
 import { CommandGroup, CommandService } from '../outils/command.service';
+import { AssessmentService } from '../tests/assessment.service';
 import { TermService } from '../termes/term.service';
 import { UePage } from './ue-page';
 import { UeService } from './ue.service';
@@ -59,6 +60,10 @@ describe('UePage', () => {
     listByUe: vi.fn<CommandService['listByUe']>(),
     remove: vi.fn<CommandService['remove']>(),
   };
+  const assessmentService = {
+    list: vi.fn<AssessmentService['list']>(),
+    remove: vi.fn<AssessmentService['remove']>(),
+  };
   const dialog = { confirmDeletion: vi.fn<DialogService['confirmDeletion']>() };
 
   function setup(): void {
@@ -69,6 +74,7 @@ describe('UePage', () => {
         { provide: CourseService, useValue: courseService },
         { provide: TermService, useValue: termService },
         { provide: CommandService, useValue: commandService },
+        { provide: AssessmentService, useValue: assessmentService },
         { provide: DialogService, useValue: dialog },
       ],
     });
@@ -108,6 +114,18 @@ describe('UePage', () => {
       of([{ id: 7, title: 'Processus', position: 1, updatedAt: '2026-11-10T10:00:00.000Z' }]),
     );
     commandService.listByUe.mockReturnValue(of(COMMAND_GROUPS));
+    assessmentService.list.mockReturnValue(
+      of([
+        {
+          id: 3,
+          title: 'Test 1',
+          createdAt: '2026-12-20T10:00:00.000Z',
+          quizCount: 1,
+          exerciseCount: 0,
+          totalPoints: 4,
+        },
+      ]),
+    );
     termService.list.mockReturnValue(
       of([
         {
@@ -122,6 +140,29 @@ describe('UePage', () => {
         },
       ]),
     );
+  });
+
+  it('supprime un test de l’onglet après confirmation seulement, puis recharge', async () => {
+    setup();
+    fixture.componentRef.setInput('onglet', 'tests');
+    fixture.detectChanges();
+    assessmentService.remove.mockReturnValue(of(undefined));
+    const remove = async (): Promise<void> => {
+      element().querySelector<HTMLButtonElement>('button[aria-label="Supprimer Test 1"]')?.click();
+      // La modale répond de façon asynchrone : on laisse la réponse arriver.
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+
+    dialog.confirmDeletion.mockResolvedValue(false);
+    await remove();
+    expect(assessmentService.remove).not.toHaveBeenCalled();
+
+    dialog.confirmDeletion.mockResolvedValue(true);
+    assessmentService.list.mockReturnValue(of([]));
+    await remove();
+    expect(assessmentService.remove).toHaveBeenCalledWith(3);
+    expect(element().textContent).toContain('Aucun test dans cette UE.');
   });
 
   it('affiche les termes de l’UE dans leur onglet', () => {

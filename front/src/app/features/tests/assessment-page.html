@@ -1,0 +1,47 @@
+<nav class="breadcrumb" aria-label="Fil d’Ariane">
+  <a routerLink="/">Mes UE</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/ue', code()]" [queryParams]="{ onglet: 'tests' }">{{ code() }}</a>
+  <span aria-hidden="true">/</span>
+  <span>Test</span>
+</nav>
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (assessment(); as test) {
+  <header class="heading">
+    <h1>{{ test.title }}</h1>
+    <p class="meta">
+      <span class="code-chip">{{ test.ue.code }}</span>
+      créé le {{ test.createdAt | date: 'dd/MM/yyyy' }}
+    </p>
+  </header>
+
+  @if (test.content; as content) {
+    <section class="scale" aria-labelledby="scale-title">
+      <h2 id="scale-title">Barème</h2>
+      <ol>
+        @for (part of test.parts; track part.key) {
+          <li>
+            <span class="part-kind">{{ part.kind === 'quiz' ? 'QCM' : 'Exercice' }}</span>
+            <span class="part-title">{{ part.title || 'Sans titre' }}</span>
+            <span class="part-points">{{ pointsLabel(part.points) }}</span>
+          </li>
+        }
+      </ol>
+      <p class="total">
+        <span>Total, ramené sur 20</span>
+        <span class="part-points">{{ pointsLabel(totalPoints()) }}</span>
+      </p>
+    </section>
+    <article class="subject">
+      <app-course-content [content]="content" [subject]="true" label="Sujet du test" />
+    </article>
+  } @else {
+    <p class="empty">Ce test est en préparation : Claude n’a pas encore posé son contenu.</p>
+  }
+}

@@ -1144,6 +1144,16 @@
   border-left-color: var(--quiz-wrong);
 }
 
+/* Sujet d'un test : on le lit, sans rien valider ni ouvrir question par question. */
+.course-content.is-subject .quiz-footer,
+.course-content.is-subject .exercise-footer {
+  display: none;
+}
+
+.course-content.is-subject .quiz-choice {
+  pointer-events: none;
+}
+
 /* Édition : le titre se saisit dans son champ ; ni validation, ni verdict. */
 .course-content.is-editable .quiz-title,
 .course-content.is-editable .quiz-check,

@@ -1,0 +1,11 @@
+.points,
+.date {
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .points,
+  .date {
+    display: none;
+  }
+}

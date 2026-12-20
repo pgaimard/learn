@@ -27,6 +27,8 @@ import { Command, CommandGroup, CommandService } from '../outils/command.service
 import { filterCommands } from '../outils/filter-commands';
 import { FileBrowser } from '../fichiers/file-browser';
 import { filterTerms } from '../termes/filter-terms';
+import { AssessmentList } from '../tests/assessment-list';
+import { AssessmentService, AssessmentSummary } from '../tests/assessment.service';
 import { TermList } from '../termes/term-list';
 import { TermQuickCreate } from '../termes/term-quick-create';
 import { TermService, TermSummary } from '../termes/term.service';
@@ -35,6 +37,7 @@ import { Ue, UeService } from './ue.service';
 @Component({
   selector: 'app-ue-page',
   imports: [
+    AssessmentList,
     CommandList,
     DatePipe,
     FileBrowser,
@@ -57,7 +60,7 @@ import { Ue, UeService } from './ue.service';
 export class UePage {
   // Paramètre de la route /ue/:code.
   readonly code = input.required<string>();
-  // Paramètre de requête ?onglet=termes, fichiers ou commandes ; l'onglet des cours est
+  // Paramètre de requête ?onglet=termes, fichiers, commandes ou tests ; l'onglet des cours est
   // celui par défaut.
   readonly onglet = input<string>();
   // Paramètre de requête ?dossier=12 : dossier affiché dans l'onglet des fichiers.
@@ -68,6 +71,7 @@ export class UePage {
   private readonly courseRemoval = inject(CourseRemoval);
   private readonly termService = inject(TermService);
   private readonly commandService = inject(CommandService);
+  private readonly assessmentService = inject(AssessmentService);
   private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
@@ -75,6 +79,7 @@ export class UePage {
 
   protected readonly ue = signal<Ue | null>(null);
   protected readonly courses = signal<CourseSummary[]>([]);
+  protected readonly assessments = signal<AssessmentSummary[]>([]);
   protected readonly terms = signal<TermSummary[]>([]);
   // Onglet Termes : filtre de texte et de type.
   protected readonly termFilter = signal('');
@@ -111,7 +116,9 @@ export class UePage {
   );
   protected readonly tab = computed(() => {
     const tab = this.onglet();
-    return tab === 'termes' || tab === 'fichiers' || tab === 'commandes' ? tab : 'cours';
+    return tab === 'termes' || tab === 'fichiers' || tab === 'commandes' || tab === 'tests'
+      ? tab
+      : 'cours';
   });
   protected readonly folderId = computed(() => {
     const id = Number(this.dossier());
@@ -202,6 +209,20 @@ export class UePage {
     });
   }
 
+  protected async removeAssessment(assessment: AssessmentSummary): Promise<void> {
+    const confirmed = await this.dialog.confirmDeletion(
+      'Supprimer le test',
+      `« ${assessment.title} » sera supprimé définitivement.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.assessmentService.remove(assessment.id).subscribe({
+      next: () => this.load(this.code()),
+      error: (error: ApiError) => this.pageErrors.set(error.messages),
+    });
+  }
+
   protected async removeTerm(term: TermSummary): Promise<void> {
     const confirmed = await this.dialog.confirmDeletion(
       'Supprimer le terme',
@@ -223,12 +244,14 @@ export class UePage {
       courses: this.courseService.list(code),
       terms: this.termService.list({ ue: code }),
       commands: this.commandService.listByUe(code),
+      assessments: this.assessmentService.list(code),
     }).subscribe({
-      next: ({ ue, courses, terms, commands }) => {
+      next: ({ ue, courses, terms, commands, assessments }) => {
         this.ue.set(ue);
         this.courses.set(courses);
         this.terms.set(terms);
         this.commandGroups.set(commands);
+        this.assessments.set(assessments);
         this.pageErrors.set(messages);
         this.title.setTitle(`${ue.code} – ${ue.title}`);
       },
