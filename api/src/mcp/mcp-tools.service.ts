@@ -55,6 +55,7 @@ import { UPLOAD_KINDS } from './ticketed-upload/upload-ticket.entity.js';
 import type { UploadKind } from './ticketed-upload/upload-ticket.entity.js';
 import { UPLOAD_TICKET_HEADER } from './ticketed-upload/upload-ticket.guard.js';
 import {
+  TicketOwner,
   TicketRequest,
   UploadTicketsService,
 } from './ticketed-upload/upload-tickets.service.js';
@@ -302,6 +303,28 @@ function ticketRequest(
     fileName: name ?? '',
     altText: kind === 'image' ? (alt ?? null) : null,
   };
+}
+
+// Un fichier va dans un cours, ou dans un test, qui n'accepte que des images.
+function ticketOwner(
+  kind: UploadKind,
+  course: number | undefined,
+  test: number | undefined,
+): TicketOwner {
+  if (course !== undefined && test === undefined) {
+    return { courseId: course };
+  }
+  if (test !== undefined && course === undefined) {
+    if (kind !== 'image') {
+      throw new BadRequestException(
+        'Un test ne reçoit que des images : un document source se range dans un cours.',
+      );
+    }
+    return { assessmentId: test };
+  }
+  throw new BadRequestException(
+    'Donner « course » ou « test » : là où va le fichier.',
+  );
 }
 
 // Où sont les blocs lus ou retouchés un par un.
@@ -1341,7 +1364,7 @@ export class McpToolsService {
       {
         title: 'Voir une image',
         description:
-          'Donne à voir une image de l’application à partir de l’adresse qu’elle a dans un Markdown lu par le connecteur (par exemple /api/courses/12/images/34) : image d’un cours, de sa fiche, de ses exercices, d’une réponse à un exercice, d’un terme ou d’un document de projet. Le premier bloc donne son type et sa taille en octets ; son texte alternatif et sa légende sont dans le Markdown où elle figure. Le second est l’image elle-même pour un PNG ou un JPEG, le code SVG pour un SVG. Une image peut peser jusqu’à 5 Mo : n’ouvrir que celles dont le contenu compte pour la tâche.',
+          'Donne à voir une image de l’application à partir de l’adresse qu’elle a dans un Markdown lu par le connecteur (par exemple /api/courses/12/images/34) : image d’un cours, de sa fiche, de ses exercices, d’une réponse à un exercice, d’un terme, d’un document de projet ou d’un test. Le premier bloc donne son type et sa taille en octets ; son texte alternatif et sa légende sont dans le Markdown où elle figure. Le second est l’image elle-même pour un PNG ou un JPEG, le code SVG pour un SVG. Une image peut peser jusqu’à 5 Mo : n’ouvrir que celles dont le contenu compte pour la tâche.',
         inputSchema: {
           address: z
             .string()
@@ -2077,7 +2100,7 @@ export class McpToolsService {
       {
         title: 'Créer un test',
         description:
-          'Crée un test dans une UE, à la demande de l’utilisateur, pour qu’il s’entraîne et vérifie ses connaissances. Avant d’écrire : lister les cours de l’UE (list_courses) et les lire (read_course_document, la fiche suffit souvent à repérer les notions), puis lire les tests déjà faits (list_tests, read_test). Sauf demande contraire, couvrir tous les cours de l’UE, mêler QCM et exercices, et ne poser que des questions auxquelles les cours permettent de répondre. Chaque question de QCM a son explication, chaque exercice son corrigé complet. Donner « markdown » et « points » ensemble, ou aucun des deux pour créer un test vide dont le contenu se pose ensuite par set_test_content. Le Markdown ne contient pas d’image ; un schéma s’écrit dans un bloc « schema ». La réponse donne l’identifiant du test et ses parties.',
+          'Crée un test dans une UE, à la demande de l’utilisateur, pour qu’il s’entraîne et vérifie ses connaissances. Avant d’écrire : lister les cours de l’UE (list_courses) et les lire (read_course_document, la fiche suffit souvent à repérer les notions), puis lire les tests déjà faits (list_tests, read_test). Sauf demande contraire, couvrir tous les cours de l’UE, mêler QCM et exercices, et ne poser que des questions auxquelles les cours permettent de répondre. Chaque question de QCM a son explication, chaque exercice son corrigé complet. Donner « markdown » et « points » ensemble, ou aucun des deux pour créer un test vide dont le contenu se pose ensuite par set_test_content. Un schéma s’écrit de préférence dans un bloc « schema ». Le Markdown de create_test ne contient pas d’image : si le test en a besoin, le créer vide, envoyer ses images (upload_test_image, ou request_upload avec « test »), puis poser le contenu. La réponse donne l’identifiant du test et ses parties.',
         inputSchema: {
           ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
           title: z
@@ -2101,7 +2124,7 @@ export class McpToolsService {
       {
         title: 'Poser le contenu d’un test',
         description:
-          'Pose en entier le contenu d’un test : remplace ses QCM, ses exercices et leurs points. Sert à remplir un test créé vide, ou à corriger une erreur dans un test. Le contenu remplacé n’est pas gardé : lire d’abord le test avec read_test. La réponse donne ses parties.',
+          'Pose en entier le contenu d’un test : remplace ses QCM, ses exercices et leurs points. Sert à remplir un test créé vide, ou à corriger une erreur dans un test. Le contenu remplacé n’est pas gardé : lire d’abord le test avec read_test. Une image s’y écrit avec l’adresse que son envoi a donnée, et doit appartenir à ce test ; une image du test que le nouveau contenu ne montre pas est effacée. La réponse donne ses parties.',
         inputSchema: {
           test: testId,
           title: z
@@ -2121,6 +2144,32 @@ export class McpToolsService {
           this.assessmentWriter.setContent(test, content, title),
         ),
     );
+    server.registerTool(
+      'upload_test_image',
+      {
+        title: 'Envoyer un schéma SVG dans un test',
+        description:
+          'Enregistre un schéma SVG dans un test déjà créé et rend l’adresse à écrire dans son Markdown (« src », et la ligne « markdown » toute faite). Le SVG est assaini. L’utiliser dans le set_test_content qui suit, sans quoi l’image est effacée à la prochaine écriture du test.',
+        inputSchema: {
+          test: testId,
+          svg: z
+            .string()
+            .min(1)
+            .max(1_000_000)
+            .describe(
+              'Le schéma : un document SVG complet, balise <svg> comprise.',
+            ),
+          alt: altText.describe(
+            'Texte alternatif : ce que montre le schéma, en une phrase, sans crochets.',
+          ),
+        },
+        annotations: ADDING,
+      },
+      ({ test, svg, alt }) =>
+        this.run('upload_test_image', () =>
+          this.assessmentWriter.uploadImage(test, svg, alt),
+        ),
+    );
   }
 
   private registerUploads(server: McpServer, origin: string): void {
@@ -2129,9 +2178,16 @@ export class McpToolsService {
       {
         title: 'Demander un billet d’envoi',
         description:
-          'Prépare l’envoi d’un fichier que ce serveur ne peut pas recevoir comme texte. Deux natures. « source » : un document source (PDF, document Word, diaporama…), rangé dans le dossier de fichiers du cours, où il se télécharge ; donner « name », 50 Mo au plus ; un nom déjà pris est numéroté, rien n’est remplacé. « image » : une image du cours, PNG ou JPEG (une capture, une photo), 5 Mo au plus ; donner « alt » ; refusé si le cours est ouvert dans l’éditeur ; la réponse de l’envoi donne l’adresse à écrire dans le Markdown (« src », et la ligne « markdown » toute faite), à utiliser dans l’écriture qui suit, sans quoi l’image est effacée au prochain enregistrement du cours. Pour un schéma SVG, préférer upload_course_image. L’outil rend un billet valable dix minutes pour un seul envoi, et la commande curl qui envoie le fichier : y remplacer le chemin du fichier, puis l’exécuter depuis un terminal. Sans terminal, l’envoi n’est pas possible : le dire, et proposer que le fichier soit déposé à la main dans l’application.',
+          'Prépare l’envoi d’un fichier que ce serveur ne peut pas recevoir comme texte. Deux natures. « source » : un document source (PDF, document Word, diaporama…), rangé dans le dossier de fichiers du cours, où il se télécharge ; donner « name », 50 Mo au plus ; un nom déjà pris est numéroté, rien n’est remplacé. « image » : une image d’un cours ou d’un test, PNG ou JPEG (une capture, une photo), 5 Mo au plus ; donner « alt » ; refusé si le cours est ouvert dans l’éditeur ; la réponse de l’envoi donne l’adresse à écrire dans le Markdown (« src », et la ligne « markdown » toute faite), à utiliser dans l’écriture qui suit, sans quoi l’image est effacée au prochain enregistrement du cours ou du test. Pour un schéma SVG, préférer upload_course_image ou upload_test_image. L’outil rend un billet valable dix minutes pour un seul envoi, et la commande curl qui envoie le fichier : y remplacer le chemin du fichier, puis l’exécuter depuis un terminal. Sans terminal, l’envoi n’est pas possible : le dire, et proposer que le fichier soit déposé à la main dans l’application.',
         inputSchema: {
-          course: courseId,
+          course: courseId
+            .optional()
+            .describe('Cours qui reçoit le fichier, à la place de « test ».'),
+          test: testId
+            .optional()
+            .describe(
+              'Test qui reçoit l’image, à la place de « course » ; il doit déjà être créé.',
+            ),
           kind: z
             .enum(UPLOAD_KINDS)
             .describe(
@@ -2159,10 +2215,10 @@ export class McpToolsService {
         },
         annotations: ADDING,
       },
-      ({ course, kind, name, alt }) =>
+      ({ course, test, kind, name, alt }) =>
         this.run('request_upload', async () => {
           const ticket = await this.uploadTickets.issue(
-            course,
+            ticketOwner(kind, course, test),
             ticketRequest(kind, name, alt),
           );
           const url = `${origin}/api/uploads`;

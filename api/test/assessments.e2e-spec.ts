@@ -34,6 +34,14 @@ const MARKDOWN = `## Première partie
 > > P1, P2, P1.
 `;
 
+const SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script><rect width="10" height="10"/></svg>';
+// Image PNG d'un pixel.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 interface ToolResult {
   isError?: boolean;
   content: { type: string; text: string }[];
@@ -200,6 +208,89 @@ describe('Tests d’une UE', () => {
       expect(result.isError).toBe(true);
     }
     expect(await list()).toEqual([]);
+  });
+
+  it('reçoit les images d’un test, les montre, et efface celles qu’il ne montre plus', async () => {
+    const id = await createTest();
+    const sent = await call('upload_test_image', {
+      test: id,
+      svg: SVG,
+      alt: 'Trame',
+    });
+    const { src, markdown } = JSON.parse(sent.content[0].text) as {
+      src: string;
+      markdown: string;
+    };
+
+    const placed = await call('set_test_content', {
+      test: id,
+      markdown: `${markdown}\n\n${MARKDOWN}`,
+      points: [4, 6],
+    });
+    const image = await client('get', src);
+    const viewed = await call('view_image', { address: src });
+
+    expect(placed.isError).toBeFalsy();
+    expect(image.status).toBe(200);
+    expect(viewed.content[1].text).toContain('<rect');
+    expect(viewed.content[1].text).not.toContain('script');
+
+    await call('set_test_content', {
+      test: id,
+      markdown: MARKDOWN,
+      points: [4, 6],
+    });
+    expect((await client('get', src)).status).toBe(404);
+  });
+
+  it('reçoit une image PNG par billet, mais pas de document source', async () => {
+    const test = await createTest();
+    const result = await call('request_upload', {
+      test,
+      kind: 'image',
+      alt: 'Capture',
+    });
+    const { ticket } = JSON.parse(result.content[0].text) as { ticket: string };
+
+    const sent = await request(app.getHttpServer())
+      .post('/api/uploads')
+      .set('X-Upload-Ticket', ticket)
+      .attach('file', PNG, 'capture.png');
+
+    expect(sent.status).toBe(201);
+    const { src } = sent.body as { src: string };
+    expect(src).toMatch(new RegExp(`^/api/assessments/${test}/images/\\d+$`));
+    expect((await client('get', src)).status).toBe(200);
+    expect((await request(app.getHttpServer()).get(src)).status).toBe(401);
+    for (const args of [
+      { test, kind: 'source', name: 'sujet.pdf' },
+      { test, course: 1, kind: 'image', alt: 'Capture' },
+      { kind: 'image', alt: 'Capture' },
+      { test: 999, kind: 'image', alt: 'Capture' },
+    ]) {
+      expect((await call('request_upload', args)).isError).toBe(true);
+    }
+  });
+
+  it('refuse l’image d’un autre test', async () => {
+    const other = await createTest();
+    const test = await createTest();
+    const sent = await call('upload_test_image', {
+      test: other,
+      svg: SVG,
+      alt: 'Trame',
+    });
+    const { markdown } = JSON.parse(sent.content[0].text) as {
+      markdown: string;
+    };
+
+    const result = await call('set_test_content', {
+      test,
+      markdown: `${markdown}\n\n${MARKDOWN}`,
+      points: [4, 6],
+    });
+
+    expect(result.isError).toBe(true);
   });
 
   it('ne connaît ni un test ni une UE absents', async () => {

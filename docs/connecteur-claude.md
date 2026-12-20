@@ -70,6 +70,7 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `read_test` | Rend un test en entier, bonnes réponses et corrigés compris, avec les points de chaque partie. |
 | `create_test` | Crée un test dans une UE, avec ses QCM, ses exercices et leurs points, ou vide. |
 | `set_test_content` | Pose en entier le contenu d'un test et ses points, à la place de celui qu'il a. |
+| `upload_test_image` | Enregistre un schéma SVG, assaini, dans un test et rend l'adresse à écrire dans le Markdown. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 
 Une écriture est refusée si le cours a changé depuis la révision lue, s'il est ouvert dans

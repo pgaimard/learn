@@ -276,6 +276,7 @@ describe('Serveur MCP', () => {
       'read_test',
       'create_test',
       'set_test_content',
+      'upload_test_image',
       'request_upload',
     ]);
     expect(
@@ -312,6 +313,7 @@ describe('Serveur MCP', () => {
       ['edit_project_model', true],
       ['create_test', false],
       ['set_test_content', true],
+      ['upload_test_image', false],
       ['request_upload', false],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));

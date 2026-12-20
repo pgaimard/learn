@@ -44,6 +44,7 @@ import { AllowProjectModelSnapshots1797700000000 } from './1797700000000-allow-p
 import { AllowProjectDiagramSnapshots1797800000000 } from './1797800000000-allow-project-diagram-snapshots.js';
 import { AddExerciseAttemptCorrection1797900000000 } from './1797900000000-add-exercise-attempt-correction.js';
 import { CreateAssessments1798000000000 } from './1798000000000-create-assessments.js';
+import { CreateAssessmentImages1798100000000 } from './1798100000000-create-assessment-images.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -92,4 +93,5 @@ export const migrations = [
   AllowProjectDiagramSnapshots1797800000000,
   AddExerciseAttemptCorrection1797900000000,
   CreateAssessments1798000000000,
+  CreateAssessmentImages1798100000000,
 ];
