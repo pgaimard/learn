@@ -17,6 +17,8 @@ import {
 import { CoursesService } from '../courses/courses.service.js';
 import { AnswerReaderService } from './answer-reader.service.js';
 import { AnswerWriterService } from './answer-writer.service.js';
+import { AssessmentReaderService } from './assessment-reader.service.js';
+import { AssessmentWriterService } from './assessment-writer.service.js';
 import { blockPlaceOf } from './block-place.js';
 import {
   type ImageReading,
@@ -220,6 +222,28 @@ const courseId = z
   .int()
   .positive()
   .describe('Identifiant du cours, donné par list_courses.');
+
+const testId = z
+  .number()
+  .int()
+  .positive()
+  .describe('Identifiant du test, donné par list_tests ou create_test.');
+
+const testMarkdown = z
+  .string()
+  .min(1)
+  .max(500_000)
+  .describe(
+    'Le test entier en Markdown, au format de read_content_format : des QCM (« > [!qcm] Titre ») et des exercices (« > [!exercice] Titre », avec leur corrigé « [!corrige] »), séparés au besoin par des titres et des consignes.',
+  );
+
+const testPoints = z
+  .array(z.number().positive().max(100).multipleOf(0.25))
+  .min(1)
+  .max(100)
+  .describe(
+    'Points de chaque QCM et de chaque exercice, dans leur ordre d’apparition : une valeur pour chacun, au quart de point. Leur total est libre : la note est ramenée sur 20.',
+  );
 
 // Tranche de texte d'une pièce jointe rendue par appel, en caractères.
 const DEFAULT_ATTACHMENT_SLICE = 20_000;
@@ -548,6 +572,8 @@ export class McpToolsService {
     private readonly courseReader: CourseReaderService,
     private readonly answerReader: AnswerReaderService,
     private readonly answerWriter: AnswerWriterService,
+    private readonly assessmentReader: AssessmentReaderService,
+    private readonly assessmentWriter: AssessmentWriterService,
     private readonly imageReader: ImageReaderService,
     private readonly referenceReader: ReferenceReaderService,
     private readonly projectReader: ProjectReaderService,
@@ -600,6 +626,7 @@ export class McpToolsService {
     this.registerToolWriting(server);
     this.registerCommandWriting(server);
     this.registerProjectWriting(server);
+    this.registerTests(server);
     this.registerUploads(server, origin);
     return server;
   }
@@ -2010,6 +2037,88 @@ export class McpToolsService {
       ({ tool, command, modifie_le: readAt, ...changes }) =>
         this.run('update_command', () =>
           this.commandWriter.updateCommand({ tool, command, readAt }, changes),
+        ),
+    );
+  }
+
+  // Tests d'une UE : l'application les appelle « tests », le code « assessments ».
+  private registerTests(server: McpServer): void {
+    server.registerTool(
+      'list_tests',
+      {
+        title: 'Lister les tests d’une UE',
+        description:
+          'Liste les tests d’une UE, les plus récents d’abord : identifiant, titre, date de création, nombre de QCM et d’exercices, total des points. Un test porte sur l’ensemble des cours de l’UE, à la différence des exercices d’un cours. Un test sans QCM ni exercice est en préparation : son contenu reste à poser.',
+        inputSchema: {
+          ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
+        },
+        annotations: READ_ONLY,
+      },
+      ({ ue }) => this.run('list_tests', () => this.assessmentReader.list(ue)),
+    );
+    server.registerTool(
+      'read_test',
+      {
+        title: 'Lire un test',
+        description:
+          'Rend un test en entier. Le premier bloc le situe : UE, titre, date, et « parts », ses QCM et ses exercices dans leur ordre, chacun avec sa clé et ses points. Le second est son contenu en Markdown, bonnes réponses et corrigés compris, au format de read_content_format. À lire avant de créer un nouveau test, pour ne pas reposer les mêmes questions.',
+        inputSchema: { test: testId },
+        annotations: READ_ONLY,
+      },
+      ({ test }) =>
+        this.run(
+          'read_test',
+          () => this.assessmentReader.read(test),
+          asAboutAndMarkdown,
+        ),
+    );
+    server.registerTool(
+      'create_test',
+      {
+        title: 'Créer un test',
+        description:
+          'Crée un test dans une UE, à la demande de l’utilisateur, pour qu’il s’entraîne et vérifie ses connaissances. Avant d’écrire : lister les cours de l’UE (list_courses) et les lire (read_course_document, la fiche suffit souvent à repérer les notions), puis lire les tests déjà faits (list_tests, read_test). Sauf demande contraire, couvrir tous les cours de l’UE, mêler QCM et exercices, et ne poser que des questions auxquelles les cours permettent de répondre. Chaque question de QCM a son explication, chaque exercice son corrigé complet. Donner « markdown » et « points » ensemble, ou aucun des deux pour créer un test vide dont le contenu se pose ensuite par set_test_content. Le Markdown ne contient pas d’image ; un schéma s’écrit dans un bloc « schema ». La réponse donne l’identifiant du test et ses parties.',
+        inputSchema: {
+          ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
+          title: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .describe('Titre du test, qui le distingue des autres de l’UE.'),
+          markdown: testMarkdown.optional(),
+          points: testPoints.optional(),
+        },
+        annotations: ADDING,
+      },
+      ({ ue, title, ...content }) =>
+        this.run('create_test', () =>
+          this.assessmentWriter.create(ue, title, content),
+        ),
+    );
+    server.registerTool(
+      'set_test_content',
+      {
+        title: 'Poser le contenu d’un test',
+        description:
+          'Pose en entier le contenu d’un test : remplace ses QCM, ses exercices et leurs points. Sert à remplir un test créé vide, ou à corriger une erreur dans un test. Le contenu remplacé n’est pas gardé : lire d’abord le test avec read_test. La réponse donne ses parties.',
+        inputSchema: {
+          test: testId,
+          title: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe('Nouveau titre. Absent : le titre est gardé.'),
+          markdown: testMarkdown,
+          points: testPoints,
+        },
+        annotations: REPLACING,
+      },
+      ({ test, title, ...content }) =>
+        this.run('set_test_content', () =>
+          this.assessmentWriter.setContent(test, content, title),
         ),
     );
   }
