@@ -305,6 +305,47 @@ describe('Tests d’une UE', () => {
     }
   });
 
+  it('écrit le bilan d’une UE, puis le remplace', async () => {
+    const path = '/api/ues/UTC502/assessment-review';
+    const none = await client('get', path);
+    expect(none.status).toBe(200);
+    expect(none.text).toBe('');
+    const empty = await call('read_test_review', { ue: 'UTC502' });
+    expect(empty.content[0].text).toContain('"updatedAt": null');
+
+    for (const markdown of [
+      'Premier bilan.',
+      'La **pagination** est fragile.',
+    ]) {
+      const written = await call('write_test_review', {
+        ue: 'UTC502',
+        markdown,
+      });
+      expect(written.isError).toBeFalsy();
+      expect(written.content[1].text.trim()).toBe(markdown);
+    }
+
+    const review = JSON.stringify((await client('get', path)).body);
+    expect(review).toContain('pagination');
+    expect(review).not.toContain('Premier bilan');
+    expect((await request(app.getHttpServer()).get(path)).status).toBe(401);
+  });
+
+  it('refuse un bilan vide, avec une image ou un exercice, et une UE absente', async () => {
+    const image = '![Trame](/api/assessments/1/images/1)';
+
+    for (const args of [
+      { ue: 'UTC502', markdown: image },
+      { ue: 'UTC502', markdown: MARKDOWN },
+      { ue: 'UTC502', markdown: '' },
+      { ue: 'ABSENTE', markdown: 'Texte.' },
+    ]) {
+      expect((await call('write_test_review', args)).isError).toBe(true);
+    }
+    const path = '/api/ues/ABSENTE/assessment-review';
+    expect((await client('get', path)).status).toBe(404);
+  });
+
   it('supprime un test, et garde l’UE qui en a un', async () => {
     const id = await createTest();
     expect((await client('delete', '/api/ues/UTC502')).status).toBe(409);

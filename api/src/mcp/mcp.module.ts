@@ -20,6 +20,7 @@ import { AssessmentReaderService } from './assessment-reader.service.js';
 import { AssessmentWriterService } from './assessment-writer.service.js';
 import { PaperReaderService } from './paper-reader.service.js';
 import { PaperWriterService } from './paper-writer.service.js';
+import { ReviewService } from './review.service.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { CourseReaderService } from './course-reader.service.js';
 import { CourseWriterService } from './course-writer.service.js';
@@ -61,6 +62,7 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     AssessmentWriterService,
     PaperReaderService,
     PaperWriterService,
+    ReviewService,
     CommandWriterService,
     CourseReaderService,
     CourseWriterService,

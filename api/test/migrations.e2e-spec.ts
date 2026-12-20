@@ -49,6 +49,7 @@ describe('Migrations', () => {
       'assessment_answers',
       'assessment_images',
       'assessment_papers',
+      'assessment_reviews',
       'assessments',
       'command_courses',
       'command_examples',
