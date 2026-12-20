@@ -6,11 +6,11 @@ import {
 } from 'typeorm';
 
 // Ce qu'un billet laisse envoyer : un document source, rangé dans le dossier du cours, ou
-// une image du cours.
+// une image du cours ou du test.
 export const UPLOAD_KINDS = ['source', 'image'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
-// Billet d'envoi demandé par l'IA : un seul fichier, vers un cours, pendant quelques minutes.
+// Billet d'envoi demandé par l'IA : un seul fichier, vers un cours ou un test, pendant quelques minutes.
 @Entity('upload_tickets')
 export class UploadTicket {
   @PrimaryGeneratedColumn('identity', { generatedIdentity: 'ALWAYS' })
@@ -20,8 +20,12 @@ export class UploadTicket {
   @Column({ name: 'token_hash', type: 'text', unique: true })
   tokenHash!: string;
 
-  @Column({ name: 'course_id', type: 'integer' })
-  courseId!: number;
+  // Le billet vise un cours ou un test : l'autre est null.
+  @Column({ name: 'course_id', type: 'integer', nullable: true })
+  courseId!: number | null;
+
+  @Column({ name: 'assessment_id', type: 'integer', nullable: true })
+  assessmentId!: number | null;
 
   @Column({ type: 'text' })
   kind!: UploadKind;

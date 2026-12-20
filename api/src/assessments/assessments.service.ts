@@ -14,6 +14,7 @@ import {
   partsOf,
 } from './assessment-content.js';
 import { Assessment } from './assessment.entity.js';
+import { AssessmentImagesService } from './images/assessment-images.service.js';
 
 // Test d'une UE, sans son contenu : une ligne de la liste.
 export interface AssessmentSummary {
@@ -53,6 +54,7 @@ export class AssessmentsService {
     @InjectRepository(Assessment)
     private readonly assessments: Repository<Assessment>,
     private readonly ueService: UeService,
+    private readonly imagesService: AssessmentImagesService,
   ) {}
 
   // Les plus récents d'abord.
@@ -87,7 +89,14 @@ export class AssessmentsService {
     input?: AssessmentContentInput,
   ): Promise<AssessmentReading> {
     const ue = await this.ueService.findByCode(ueCode);
-    const checked = input ? this.check(input) : { content: null, points: null };
+    const checked = input
+      ? checkAssessmentContent(input)
+      : { content: null, points: null };
+    if (checked.content && collectFigures(checked.content).length > 0) {
+      throw new BadRequestException(
+        'Les images s’ajoutent une fois le test créé.',
+      );
+    }
     const { id } = await this.assessments.save(
       this.assessments.create({ ueId: ue.id, title, ...checked }),
     );
@@ -101,24 +110,28 @@ export class AssessmentsService {
     title?: string,
   ): Promise<AssessmentReading> {
     const assessment = await this.load(id);
-    Object.assign(assessment, this.check(input));
+    const checked = checkAssessmentContent(input);
+    const figures = collectFigures(checked.content);
+    await this.imagesService.assertFiguresExist(id, figures);
+    Object.assign(assessment, checked);
     assessment.title = title ?? assessment.title;
-    await this.assessments.save(assessment);
+    // Le test et ses images changent ensemble ou pas du tout.
+    const unused = await this.assessments.manager.transaction(
+      async (manager) => {
+        await manager.save(assessment);
+        return this.imagesService.reconcile(manager, id, figures);
+      },
+    );
+    await this.imagesService.removeFiles(unused);
     return this.findOne(id);
   }
 
   async remove(id: number): Promise<void> {
-    await this.assessments.remove(await this.load(id));
-  }
-
-  private check(
-    input: AssessmentContentInput,
-  ): Pick<Assessment, 'content' | 'points'> {
-    const checked = checkAssessmentContent(input);
-    if (collectFigures(checked.content).length > 0) {
-      throw new BadRequestException('Un test n’accepte pas encore d’image.');
-    }
-    return checked;
+    const assessment = await this.load(id);
+    // Les lignes des images partent avec le test ; leurs fichiers sont effacés ensuite.
+    const images = await this.imagesService.findByAssessment(id);
+    await this.assessments.remove(assessment);
+    await this.imagesService.removeFiles(images);
   }
 
   private async load(id: number): Promise<Assessment> {

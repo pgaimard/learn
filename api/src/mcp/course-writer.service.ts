@@ -69,7 +69,7 @@ const FIELDS: Record<CourseDocument, CourseDocumentField> = {
 const STORED_IMAGES: ImageRule = {
   accepts: isImageSource,
   expected:
-    'écrivez l’adresse d’une image du cours telle que la lecture la donne (/api/courses/<cours>/images/<numéro>)',
+    'écrivez l’adresse de l’image telle que la lecture la donne, ou son envoi (/api/courses/<cours>/images/<numéro>)',
 };
 
 // Document visé par une écriture, et révision du cours que l'IA a lue.
@@ -133,6 +133,16 @@ export interface UploadedImage {
 
 const SVG_START =
   /^(\s|<\?xml[^>]*\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)*<svg[\s>]/i;
+
+// Le SVG envoyé comme texte, prêt à enregistrer ; refusé si ce n'en est pas un.
+export function svgBuffer(svg: string): Buffer {
+  if (!SVG_START.test(svg)) {
+    throw new BadRequestException(
+      'Le texte envoyé n’est pas un SVG : il doit commencer par la balise <svg>.',
+    );
+  }
+  return Buffer.from(svg, 'utf8');
+}
 
 export interface CreatedCourse {
   course: number;
@@ -264,14 +274,9 @@ export class CourseWriterService {
     svg: string,
     alt: string,
   ): Promise<UploadedImage> {
-    if (!SVG_START.test(svg)) {
-      throw new BadRequestException(
-        'Le texte envoyé n’est pas un SVG : il doit commencer par la balise <svg>.',
-      );
-    }
     const image = await this.coursesService.addImage(
       course,
-      Buffer.from(svg, 'utf8'),
+      svgBuffer(svg),
       alt,
     );
     const src = buildImageSource('courses', course, image.id);

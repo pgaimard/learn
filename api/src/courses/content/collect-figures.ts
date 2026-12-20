@@ -1,7 +1,7 @@
 import { ContentNode } from './content-node.js';
 
 // Ressource à laquelle une image est rattachée, telle qu'elle apparaît dans son adresse.
-export type ImageOwner = 'courses' | 'terms' | 'project-notes';
+export type ImageOwner = 'courses' | 'terms' | 'project-notes' | 'assessments';
 
 export interface FigureReference {
   owner: ImageOwner;
@@ -11,7 +11,7 @@ export interface FigureReference {
 }
 
 const IMAGE_SOURCE =
-  /^\/api\/(courses|terms|project-notes)\/(\d+)\/images\/(\d+)$/;
+  /^\/api\/(courses|terms|project-notes|assessments)\/(\d+)\/images\/(\d+)$/;
 
 export function buildImageSource(
   owner: ImageOwner,
