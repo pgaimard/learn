@@ -113,6 +113,15 @@
             <app-icon name="download" />Exporter mes réponses
           </a>
         }
+        @if (!isCompanion()) {
+          <a
+            class="button"
+            [routerLink]="['/ue', code(), 'cours', course.id, 'export']"
+            title="Le cours et sa table des matières, à imprimer ou à enregistrer en PDF"
+          >
+            <app-icon name="download" />Exporter en PDF
+          </a>
+        }
         @if (!isFiles()) {
           <a class="button" [routerLink]="[]" [queryParams]="{ vue: 'fichiers' }">Fichiers</a>
           <a class="button button-primary" [routerLink]="editLink()">

@@ -7,6 +7,11 @@ import { unsavedChangesGuard } from './unsaved-changes.guard';
 export const coursRoutes: Routes = [
   { path: ':id', component: CourseReadPage },
   {
+    path: ':id/export',
+    loadComponent: () =>
+      import('./export/course-export-page').then((module) => module.CourseExportPage),
+  },
+  {
     path: ':id/versions',
     loadComponent: () =>
       import('./versions/course-versions-page').then((module) => module.CourseVersionsPage),
