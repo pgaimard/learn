@@ -12,6 +12,8 @@ import {
   ExerciseTarget,
   exerciseTargetsOf,
 } from '../../courses/content/exercise-targets.js';
+import { ContentRules } from '../../courses/content/validate-content.js';
+import { answerText } from '../../exercises/answer-text.js';
 import { checkAnswer, checkBoxes } from '../../exercises/check-answer.js';
 import { QuizAnswers } from '../../exercises/exercise-attempt.entity.js';
 import { SaveDraftDto } from '../../exercises/exercise.dto.js';
@@ -34,6 +36,8 @@ export interface PaperSummary {
 
 export interface PaperPart extends AssessmentPart {
   answer: ContentNode | QuizAnswers | null;
+  // Réponse annotée par l'IA ; null tant qu'elle ne l'est pas.
+  correction: ContentNode | null;
   // Points obtenus ; null tant que la réponse n'est pas notée.
   score: number | null;
 }
@@ -43,6 +47,14 @@ export interface PaperReading extends PaperSummary {
   // Contenu du test ; sans bonnes réponses ni corrigés tant que la copie n'est pas rendue.
   content: ContentNode;
   parts: PaperPart[];
+  // Commentaire d'ensemble de l'IA.
+  comment: ContentNode | null;
+}
+
+// Ce que l'IA ajoute à une copie rendue ; ce qui est absent reste en place.
+export interface PaperCorrection {
+  answers: { key: string; correction?: ContentNode; score?: number }[];
+  comment?: ContentNode;
 }
 
 interface PaperRow {
@@ -52,6 +64,13 @@ interface PaperRow {
   submittedAt: Date | null;
   earned: string | null;
   isGraded: boolean;
+}
+
+// Copie verrouillée le temps d'une écriture, avec les parties de son test et leurs points.
+interface LockedPaper {
+  paper: Paper;
+  targets: ExerciseTarget[];
+  points: Record<string, number>;
 }
 
 function totalOf(points: Record<string, number> | null): number {
@@ -135,7 +154,12 @@ export class PapersService {
     return this.findOne(id);
   }
 
-  async findOne(id: number): Promise<PaperReading> {
+  // Avec « withSolutions », le contenu d'une copie en cours garde ses réponses : c'est pour
+  // l'IA, jamais pour l'écran.
+  async findOne(
+    id: number,
+    { withSolutions = false } = {},
+  ): Promise<PaperReading> {
     const paper = await this.papers.findOne({
       where: { id },
       relations: { assessment: { ue: true } },
@@ -154,6 +178,7 @@ export class PapersService {
       (part): PaperPart => ({
         ...part,
         answer: answers.get(part.key)?.answer ?? null,
+        correction: answers.get(part.key)?.correction ?? null,
         score: answers.get(part.key)?.score ?? null,
       }),
     );
@@ -174,8 +199,12 @@ export class PapersService {
         title: assessment.title,
         ue: { code: assessment.ue?.code ?? '' },
       },
-      content: isSubmitted ? assessment.content : subjectOf(assessment.content),
+      content:
+        isSubmitted || withSolutions
+          ? assessment.content
+          : subjectOf(assessment.content),
       parts,
+      comment: paper.comment,
     };
   }
 
@@ -234,26 +263,73 @@ export class PapersService {
     return this.findOne(id);
   }
 
+  // Corrige une copie rendue : des exercices annotés, leurs points, un commentaire d'ensemble.
+  // Les réponses d'origine ne changent pas, ni les points des QCM. Tout passe, ou rien.
+  async correct(
+    id: number,
+    { answers, comment }: PaperCorrection,
+  ): Promise<void> {
+    await this.papers.manager.transaction(async (manager) => {
+      const { paper, targets, points } = await this.lock(manager, id);
+      if (paper.submittedAt === null) {
+        throw new ConflictException(
+          'Cette copie est en cours : elle se corrige une fois rendue.',
+        );
+      }
+      for (const { key, correction, score } of answers) {
+        const target = targets.find((candidate) => candidate.key === key);
+        if (target?.kind !== 'exercise') {
+          throw new BadRequestException(
+            `« ${key} » n’est pas un exercice de ce test : seuls ses exercices se corrigent.`,
+          );
+        }
+        if (score !== undefined && score > (points[key] ?? 0)) {
+          throw new BadRequestException(
+            `L’exercice « ${key} » vaut ${points[key] ?? 0} points au plus.`,
+          );
+        }
+        const answer = await manager.findOneByOrFail(PaperAnswer, {
+          paperId: id,
+          partKey: key,
+        });
+        answer.score = score ?? answer.score;
+        if (correction) {
+          answer.correction = await this.checkedCorrection(
+            paper.assessmentId,
+            answer.answer as ContentNode | null,
+            correction,
+          );
+        }
+        await manager.save(answer);
+      }
+      if (comment) {
+        paper.comment = await this.checkedText(paper.assessmentId, comment);
+        await manager.save(paper);
+      }
+    });
+  }
+
   // Copie en cours, verrouillée : une réponse n'arrive pas pendant ou après la remise.
   private async lockOpen(
     manager: EntityManager,
     id: number,
-  ): Promise<{
-    paper: Paper;
-    targets: ExerciseTarget[];
-    points: Record<string, number>;
-  }> {
+  ): Promise<LockedPaper> {
+    const locked = await this.lock(manager, id);
+    if (locked.paper.submittedAt !== null) {
+      throw new ConflictException(
+        'Cette copie est rendue : ses réponses ne changent plus.',
+      );
+    }
+    return locked;
+  }
+
+  private async lock(manager: EntityManager, id: number): Promise<LockedPaper> {
     const paper = await manager.findOne(Paper, {
       where: { id },
       lock: { mode: 'pessimistic_write' },
     });
     if (!paper) {
       throw new NotFoundException('Cette copie n’existe pas.');
-    }
-    if (paper.submittedAt !== null) {
-      throw new ConflictException(
-        'Cette copie est rendue : ses réponses ne changent plus.',
-      );
     }
     const assessment = await manager.findOneByOrFail(Assessment, {
       id: paper.assessmentId,
@@ -275,8 +351,33 @@ export class PapersService {
     if (kind === 'quiz') {
       return { checked: checkBoxes(input.checked) };
     }
-    const answer = checkAnswer(input.answer);
-    await this.images.assertFiguresExist(assessmentId, collectFigures(answer));
-    return answer;
+    return this.checkedText(assessmentId, input.answer);
+  }
+
+  // Une correction s'ajoute à la réponse : elle n'en change pas le texte.
+  private async checkedCorrection(
+    assessmentId: number,
+    answer: ContentNode | null,
+    input: ContentNode,
+  ): Promise<ContentNode> {
+    const correction = await this.checkedText(assessmentId, input, {
+      corrections: true,
+    });
+    if (answer === null || answerText(correction) !== answerText(answer)) {
+      throw new BadRequestException(
+        'Une correction s’ajoute à la réponse : elle n’en change pas le texte.',
+      );
+    }
+    return correction;
+  }
+
+  private async checkedText(
+    assessmentId: number,
+    input: unknown,
+    rules: ContentRules = {},
+  ): Promise<ContentNode> {
+    const text = checkAnswer(input, rules);
+    await this.images.assertFiguresExist(assessmentId, collectFigures(text));
+    return text;
   }
 }

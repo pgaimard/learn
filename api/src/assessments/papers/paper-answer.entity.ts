@@ -17,6 +17,10 @@ export class PaperAnswer {
   @Column({ type: 'jsonb', nullable: true })
   answer!: ContentNode | QuizAnswers | null;
 
+  // Réponse rédigée, annotée par l'IA ; la réponse d'origine reste dans « answer ».
+  @Column({ type: 'jsonb', nullable: true })
+  correction!: ContentNode | null;
+
   // Points obtenus ; null tant que la réponse n'est pas notée.
   @Column({
     type: 'numeric',

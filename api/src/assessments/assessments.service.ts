@@ -30,7 +30,7 @@ export interface AssessmentSummary {
   // Une copie est en cours.
   isStarted: boolean;
   // Dernière copie rendue, avec sa note sur 20 une fois corrigée ; null sans copie rendue.
-  lastPaper: { submittedAt: Date; grade: number | null } | null;
+  lastPaper: { id: number; submittedAt: Date; grade: number | null } | null;
 }
 
 export interface AssessmentReading extends Pick<
@@ -49,9 +49,9 @@ export interface AssessmentDetails extends Omit<AssessmentReading, 'content'> {
 }
 
 function lastPaperOf(papers: PaperSummary[]): AssessmentSummary['lastPaper'] {
-  for (const { submittedAt, grade } of papers) {
+  for (const { id, submittedAt, grade } of papers) {
     if (submittedAt !== null) {
-      return { submittedAt, grade };
+      return { id, submittedAt, grade };
     }
   }
   return null;
