@@ -12,19 +12,35 @@ import {
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { defaultIfEmpty, forkJoin, map, Observable, switchMap } from 'rxjs';
 import { ApiError } from '../../../core/http/api-error';
 import { Icon } from '../../../core/ui/icon';
-import { buildOutline } from '../content/build-outline';
+import { buildOutline, OutlineEntry } from '../content/build-outline';
+import { ContentNode } from '../content/content-node';
 import { CourseContent } from '../content/course-content';
 import { Course, CourseService } from '../course.service';
 import { exportedContent } from './export-sections';
-import { drawn, headingPages } from './page-numbers';
+import { ChapterPages, chapterPages, drawn } from './page-numbers';
 
 // Niveau de titre le plus fin de la table des matières.
 const DEEPEST_LEVEL = 4;
 
-// Un cours mis en page pour l'impression, à emporter en examen : sa table des matières, puis son
-// texte, en petit. Le navigateur en fait le PDF.
+// Cours du document : ce qui en est imprimé et ses titres, pour la table des matières.
+interface Chapter {
+  id: number;
+  title: string;
+  content: ContentNode;
+  entries: OutlineEntry[];
+}
+
+function toChapter(course: Course): Chapter {
+  const content = exportedContent(course.content);
+  const entries = buildOutline(content).filter((entry) => entry.level <= DEEPEST_LEVEL);
+  return { id: course.id, title: course.title, content, entries };
+}
+
+// Un cours, ou tous ceux d'une UE, mis en page pour l'impression, à emporter en examen : une table
+// des matières, puis le texte, en petit. Le navigateur en fait le PDF.
 @Component({
   selector: 'app-course-export-page',
   imports: [CourseContent, Icon, RouterLink],
@@ -34,31 +50,29 @@ const DEEPEST_LEVEL = 4;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseExportPage {
-  // Paramètres de la route /ue/:code/cours/:id/export.
+  // Paramètres des routes /ue/:code/cours/:id/export et, pour tous les cours, /ue/:code/cours/export.
   readonly code = input.required<string>();
-  readonly id = input.required<string>();
+  readonly id = input<string>();
 
   private readonly courseService = inject(CourseService);
   private readonly title = inject(Title);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly sheet = viewChild<ElementRef<HTMLElement>>('sheet');
 
-  protected readonly course = signal<Course | null>(null);
-  protected readonly content = computed(() => {
-    const course = this.course();
-    return course ? exportedContent(course.content) : null;
-  });
-  protected readonly contents = computed(() => {
-    const content = this.content();
-    return content ? buildOutline(content).filter((entry) => entry.level <= DEEPEST_LEVEL) : [];
-  });
-  // Page de chaque titre du document ; calculées à l'impression.
-  protected readonly pages = signal<number[]>([]);
+  // Cours à imprimer, dans l'ordre de l'UE ; null tant qu'ils ne sont pas chargés.
+  protected readonly courses = signal<Course[] | null>(null);
+  protected readonly chapters = computed(() => (this.courses() ?? []).map(toChapter));
+  protected readonly isWholeUe = computed(() => this.id() === undefined);
+  protected readonly heading = computed(() =>
+    this.isWholeUe() ? 'Exporter tous les cours en PDF' : 'Exporter en PDF',
+  );
+  // Pages de chaque cours et de ses titres ; calculées à l'impression.
+  protected readonly pages = signal<ChapterPages[]>([]);
   protected readonly isPreparing = signal(false);
   protected readonly errors = signal<string[]>([]);
 
   constructor() {
-    effect(() => this.load(Number(this.id())));
+    effect(() => this.load(this.code(), this.id()));
   }
 
   // Ouvre l'impression du navigateur, où l'on choisit « Enregistrer au format PDF ».
@@ -76,19 +90,35 @@ export class CourseExportPage {
   protected numberPages(): void {
     const sheet = this.sheet();
     if (sheet) {
-      this.pages.set(headingPages(sheet.nativeElement));
+      this.pages.set(chapterPages(sheet.nativeElement));
       this.changeDetector.detectChanges();
     }
   }
 
-  private load(id: number): void {
-    this.courseService.get(id).subscribe({
-      next: (course) => {
-        this.course.set(course);
+  private load(code: string, id: string | undefined): void {
+    const courses =
+      id === undefined
+        ? this.allCourses(code)
+        : this.courseService.get(Number(id)).pipe(map((course) => [course]));
+    courses.subscribe({
+      next: (loaded) => {
+        this.courses.set(loaded);
         // Le titre de la page est le nom que le navigateur propose au fichier PDF.
-        this.title.setTitle(`${course.ue.code} – ${course.title}`);
+        this.title.setTitle(`${code} – ${id === undefined ? 'Tous les cours' : loaded[0].title}`);
       },
       error: (error: ApiError) => this.errors.set(error.messages),
     });
+  }
+
+  private allCourses(code: string): Observable<Course[]> {
+    return this.courseService
+      .list(code)
+      .pipe(
+        switchMap((summaries) =>
+          forkJoin(summaries.map((summary) => this.courseService.get(summary.id))).pipe(
+            defaultIfEmpty<Course[], Course[]>([]),
+          ),
+        ),
+      );
   }
 }
