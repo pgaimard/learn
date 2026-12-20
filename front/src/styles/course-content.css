@@ -1144,6 +1144,15 @@
   border-left-color: var(--quiz-wrong);
 }
 
+/* Sujet d'un test : la copie se rend en entier, un QCM ne s'y valide pas seul. Une fois
+   rendue, son pied dit combien de réponses sont bonnes. */
+.course-content.is-subject .quiz-check,
+.course-content.is-subject .quiz-retry,
+.course-content.is-subject .quiz-history,
+.course-content.is-subject:not(.is-submitted) .quiz-footer {
+  display: none;
+}
+
 /* Édition : le titre se saisit dans son champ ; ni validation, ni verdict. */
 .course-content.is-editable .quiz-title,
 .course-content.is-editable .quiz-check,

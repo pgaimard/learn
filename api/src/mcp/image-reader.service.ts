@@ -1,7 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { ReadStream } from 'node:fs';
 import { buffer } from 'node:stream/consumers';
-import { parseImageSource } from '../courses/content/collect-figures.js';
+import {
+  type ImageOwner,
+  parseImageSource,
+} from '../courses/content/collect-figures.js';
+import { AssessmentImagesService } from '../assessments/images/assessment-images.service.js';
 import { CourseImagesService } from '../courses/images/course-images.service.js';
 import { ProjectNoteImagesService } from '../projects/notes/images/project-note-images.service.js';
 import { TermImagesService } from '../terms/images/term-images.service.js';
@@ -18,13 +22,14 @@ interface OpenedImage {
 
 // Donne à voir à l'IA une image de l'application, désignée par l'adresse qu'elle a dans un
 // contenu : image d'un cours (et des réponses à ses exercices), d'un terme, d'un document
-// de projet.
+// de projet, d'un test.
 @Injectable()
 export class ImageReaderService {
   constructor(
     private readonly courseImages: CourseImagesService,
     private readonly termImages: TermImagesService,
     private readonly noteImages: ProjectNoteImagesService,
+    private readonly assessmentImages: AssessmentImagesService,
   ) {}
 
   async read(address: string): Promise<ImageReading> {
@@ -43,15 +48,19 @@ export class ImageReaderService {
   }
 
   private open(
-    owner: 'courses' | 'terms' | 'project-notes',
+    owner: ImageOwner,
     ownerId: number,
     imageId: number,
   ): Promise<OpenedImage> {
-    if (owner === 'courses') {
-      return this.courseImages.open(ownerId, imageId);
-    }
-    return owner === 'terms'
-      ? this.termImages.open(ownerId, imageId)
-      : this.noteImages.open(ownerId, imageId);
+    const services: Record<
+      ImageOwner,
+      { open(ownerId: number, imageId: number): Promise<OpenedImage> }
+    > = {
+      courses: this.courseImages,
+      terms: this.termImages,
+      'project-notes': this.noteImages,
+      assessments: this.assessmentImages,
+    };
+    return services[owner].open(ownerId, imageId);
   }
 }

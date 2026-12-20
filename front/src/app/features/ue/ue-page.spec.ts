@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DialogService } from '../../core/dialog/dialog.service';
 import { ApiError } from '../../core/http/api-error';
 import { Course, CourseService } from '../cours/course.service';
 import { CommandGroup, CommandService } from '../outils/command.service';
+import { AssessmentService } from '../tests/assessment.service';
 import { TermService } from '../termes/term.service';
 import { UePage } from './ue-page';
 import { UeService } from './ue.service';
@@ -59,6 +60,11 @@ describe('UePage', () => {
     listByUe: vi.fn<CommandService['listByUe']>(),
     remove: vi.fn<CommandService['remove']>(),
   };
+  const assessmentService = {
+    list: vi.fn<AssessmentService['list']>(),
+    review: vi.fn<AssessmentService['review']>(),
+    remove: vi.fn<AssessmentService['remove']>(),
+  };
   const dialog = { confirmDeletion: vi.fn<DialogService['confirmDeletion']>() };
 
   function setup(): void {
@@ -69,6 +75,7 @@ describe('UePage', () => {
         { provide: CourseService, useValue: courseService },
         { provide: TermService, useValue: termService },
         { provide: CommandService, useValue: commandService },
+        { provide: AssessmentService, useValue: assessmentService },
         { provide: DialogService, useValue: dialog },
       ],
     });
@@ -108,6 +115,22 @@ describe('UePage', () => {
       of([{ id: 7, title: 'Processus', position: 1, updatedAt: '2026-11-10T10:00:00.000Z' }]),
     );
     commandService.listByUe.mockReturnValue(of(COMMAND_GROUPS));
+    assessmentService.review.mockReturnValue(of(null));
+    assessmentService.list.mockReturnValue(
+      of([
+        {
+          id: 3,
+          title: 'Test 1',
+          createdAt: '2026-12-20T10:00:00.000Z',
+          quizCount: 1,
+          exerciseCount: 0,
+          totalPoints: 4,
+          durationMinutes: null,
+          isStarted: false,
+          lastPaper: null,
+        },
+      ]),
+    );
     termService.list.mockReturnValue(
       of([
         {
@@ -122,6 +145,52 @@ describe('UePage', () => {
         },
       ]),
     );
+  });
+
+  it('supprime un test de l’onglet après confirmation seulement, puis recharge', async () => {
+    setup();
+    fixture.componentRef.setInput('onglet', 'tests');
+    fixture.detectChanges();
+    assessmentService.remove.mockReturnValue(of(undefined));
+    const remove = async (): Promise<void> => {
+      element().querySelector<HTMLButtonElement>('button[aria-label="Supprimer Test 1"]')?.click();
+      // La modale répond de façon asynchrone : on laisse la réponse arriver.
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+
+    dialog.confirmDeletion.mockResolvedValue(false);
+    await remove();
+    expect(assessmentService.remove).not.toHaveBeenCalled();
+
+    dialog.confirmDeletion.mockResolvedValue(true);
+    assessmentService.list.mockReturnValue(of([]));
+    await remove();
+    expect(assessmentService.remove).toHaveBeenCalledWith(3);
+    expect(element().textContent).toContain('Aucun test dans cette UE.');
+  });
+
+  it('montre le bilan de Claude en tête des tests, quand l’UE en a un', async () => {
+    assessmentService.review.mockReturnValue(
+      of({
+        content: {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'La pagination est fragile.' }] },
+          ],
+        },
+        updatedAt: '2026-12-20T10:00:00.000Z',
+      }),
+    );
+    setup();
+    fixture.componentRef.setInput('onglet', 'tests');
+    fixture.detectChanges();
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Complete);
+
+    const note = element().querySelector('app-claude-note');
+    expect(note?.textContent).toContain('La pagination est fragile.');
+    expect(note?.textContent).toContain('mis à jour le 20/12/2026');
   });
 
   it('affiche les termes de l’UE dans leur onglet', () => {

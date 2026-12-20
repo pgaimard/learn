@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "mode": "state",
+  "nodes": [
+    { "id": "debut", "shape": "initial", "x": 40, "y": 70, "width": 20, "height": 20 },
+    {
+      "id": "attente",
+      "shape": "state",
+      "x": 130,
+      "y": 50,
+      "width": 140,
+      "height": 60,
+      "text": "En attente"
+    },
+    {
+      "id": "preparation",
+      "shape": "state",
+      "x": 360,
+      "y": 30,
+      "width": 220,
+      "height": 110,
+      "text": "En préparation",
+      "activities": {
+        "entry": "réserver le stock",
+        "do": "préparer le colis",
+        "exit": "imprimer le bon"
+      }
+    },
+    { "id": "controle", "shape": "choice", "x": 660, "y": 65, "width": 40, "height": 40 },
+    { "id": "fin", "shape": "final", "x": 860, "y": 70, "width": 30, "height": 30 }
+  ],
+  "edges": [
+    { "id": "t1", "source": "debut", "target": "attente" },
+    {
+      "id": "t2",
+      "source": "attente",
+      "target": "preparation",
+      "event": "paiement reçu"
+    },
+    {
+      "id": "t3",
+      "source": "preparation",
+      "target": "controle",
+      "event": "colis prêt"
+    },
+    {
+      "id": "t4",
+      "source": "controle",
+      "target": "fin",
+      "guard": "colis complet",
+      "action": "expédier"
+    },
+    {
+      "id": "t5",
+      "source": "controle",
+      "target": "attente",
+      "points": [
+        { "x": 680, "y": 200 },
+        { "x": 200, "y": 200 }
+      ],
+      "guard": "article manquant"
+    },
+    {
+      "id": "t6",
+      "source": "attente",
+      "target": "attente",
+      "points": [
+        { "x": 210, "y": 20 },
+        { "x": 250, "y": 20 }
+      ],
+      "event": "relance",
+      "action": "envoyer un rappel"
+    }
+  ]
+}

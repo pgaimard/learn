@@ -1,0 +1,241 @@
+/* Aperçu de la feuille, sur fond clair comme à l'impression. Page A4, marges de 12 mm. */
+.paper {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 12mm;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--color-text);
+  color-scheme: light;
+}
+
+.sheet {
+  width: 186mm;
+}
+
+/* Le temps de compter les pages : chaque colonne est une page. */
+.sheet.is-paginated {
+  height: 273mm;
+  column-width: 186mm;
+  column-gap: 0;
+  column-fill: auto;
+}
+
+/* Tous les cours d'une UE : chacun commence une page, donc une colonne le temps du calcul. */
+.is-whole-ue .chapter {
+  break-before: page;
+}
+
+.is-whole-ue.is-paginated .chapter {
+  break-before: column;
+}
+
+.is-whole-ue .contents {
+  border-bottom: 0;
+}
+
+/* Le cours tel qu'à l'écran, réduit à un corps de 8,5 points. */
+.reduced {
+  --reading-scale: 1;
+
+  zoom: 0.81;
+}
+
+.sheet-header {
+  margin-bottom: 1rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sheet-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.sheet-header p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.contents {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.contents h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+}
+
+.contents ol {
+  margin: 0;
+  padding: 0;
+  columns: 2;
+  column-gap: 2rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.contents li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  break-inside: avoid;
+}
+
+/* Titre d'un cours dans l'export d'une UE. */
+.chapter-title {
+  margin: 0 0 1rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 1.5rem;
+}
+
+.contents .level-1 {
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  break-after: avoid;
+}
+
+.contents .level-2 {
+  margin-top: 0.25rem;
+  font-weight: 600;
+  break-after: avoid;
+}
+
+/* Les deux colonnes commencent à la même hauteur. */
+.contents li:first-child {
+  margin-top: 0;
+}
+
+.contents .level-3 {
+  padding-left: 0.75rem;
+}
+
+.contents .level-4 {
+  padding-left: 1.5rem;
+}
+
+.entry {
+  flex: 1;
+}
+
+/* Place réservée : écrire les numéros ne déplace rien. */
+.page {
+  flex: none;
+  width: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Un texte plus serré qu'à l'écran : moins de pages à emporter. */
+.reduced ::ng-deep .course-content {
+  line-height: 1.45;
+}
+
+.reduced ::ng-deep .course-content :is(h2, h3, h4, h5) {
+  margin: 1.1em 0 0.4em;
+}
+
+.reduced ::ng-deep .course-content :is(p, ul, ol, pre, blockquote, figure),
+.reduced ::ng-deep .course-content :is(.callout, .tableWrapper) {
+  margin-bottom: 0.6em;
+}
+
+.reduced ::ng-deep .course-content :is(th, td) > p,
+.reduced ::ng-deep .course-content .callout > :last-child {
+  margin-bottom: 0;
+}
+
+.reduced ::ng-deep .course-content :is(th, td) {
+  padding-block: 0.25rem;
+}
+
+/* Les boutons n'ont pas leur place sur la feuille. */
+.reduced ::ng-deep :is(.fold-toggle, .quiz-footer, .exercise-footer) {
+  display: none;
+}
+
+/* L'éditeur termine le cours par un paragraphe vide, qui peut ajouter une page blanche. */
+.reduced ::ng-deep .ProseMirror > p:last-child:has(> .ProseMirror-trailingBreak:only-child) {
+  display: none;
+}
+
+/* Rien ne défile sur le papier. */
+.reduced ::ng-deep .course-content .tableWrapper,
+.reduced ::ng-deep .course-content pre {
+  overflow: visible;
+  white-space: pre-wrap;
+}
+
+.reduced ::ng-deep .course-content .tableWrapper {
+  white-space: normal;
+}
+
+/* Figures et schémas sur toute la largeur, pour se lire ; en hauteur, une demi-page au plus. */
+.reduced ::ng-deep .course-content figure img,
+.reduced ::ng-deep .course-content .diagram-drawing svg {
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 168mm;
+}
+
+.reduced ::ng-deep .course-content .diagram-drawing svg {
+  margin-inline: auto;
+}
+
+/* Coupures : un titre reste avec son texte ; une ligne de tableau, une figure et un encadré ne
+   se coupent pas. */
+.reduced ::ng-deep .course-content :is(h2, h3, h4, h5) {
+  break-after: avoid;
+  break-inside: avoid;
+}
+
+.reduced ::ng-deep .course-content :is(tr, figure, .callout, .slide) {
+  break-inside: avoid;
+}
+
+/* Diaporama : toutes ses étapes, en petit, deux par ligne. */
+.reduced ::ng-deep .course-content .slideshow-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+}
+
+.reduced ::ng-deep .course-content .slideshow .slide:not(:first-child),
+.reduced ::ng-deep .course-content .slideshow .slide-body > :not(figure),
+.reduced ::ng-deep .course-content .slideshow .slide figcaption {
+  display: block;
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+
+  @bottom-center {
+    color: #5b6470;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 7.5pt;
+    content: counter(page) ' / ' counter(pages);
+  }
+}
+
+@media print {
+  .controls {
+    display: none;
+  }
+
+  .paper {
+    max-width: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+  }
+}

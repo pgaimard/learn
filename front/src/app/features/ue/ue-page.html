@@ -47,6 +47,13 @@
     >
       Commandes <span class="meta">{{ commandCount() }}</span>
     </a>
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ onglet: 'tests' }"
+      [attr.aria-current]="tab() === 'tests' ? 'page' : null"
+    >
+      Tests <span class="meta">{{ assessments().length }}</span>
+    </a>
   </nav>
 
   @if (tab() === 'cours') {
@@ -57,6 +64,11 @@
         }
       </span>
       <div class="header-actions">
+        @if (courses().length > 0) {
+          <a class="button" [routerLink]="['/ue', ue.code, 'cours', 'export']">
+            <app-icon name="download" />Exporter tous les cours en PDF
+          </a>
+        }
         <a class="button" routerLink="/import">Importer un paquet</a>
         <button type="button" class="button button-primary" (click)="openForm()">
           <app-icon name="plus" />Nouveau cours
@@ -175,6 +187,22 @@
     }
   } @else if (tab() === 'fichiers') {
     <app-file-browser [ueCode]="ue.code" [folderId]="folderId()" />
+  } @else if (tab() === 'tests') {
+    @if (review(); as written) {
+      <!-- À la demande : l'affichage d'un texte mis en forme est lourd à charger. -->
+      @defer {
+        <app-claude-note
+          label="Bilan de Claude"
+          [content]="written.content"
+          [date]="written.updatedAt"
+        />
+      }
+    }
+    <app-assessment-list
+      [ueCode]="ue.code"
+      [assessments]="assessments()"
+      (removed)="removeAssessment($event)"
+    />
   } @else if (tab() === 'commandes') {
     @if (commandGroups().length === 0) {
       <p class="empty">

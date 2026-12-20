@@ -1,0 +1,68 @@
+<nav class="breadcrumb" aria-label="Fil d’Ariane">
+  <a routerLink="/">Mes UE</a>
+  <span aria-hidden="true">/</span>
+  <a [routerLink]="['/ue', code()]" [queryParams]="{ onglet: 'tests' }">{{ code() }}</a>
+  <span aria-hidden="true">/</span>
+  <span>Test</span>
+</nav>
+
+<div role="alert">
+  @for (error of errors(); track error) {
+    <p class="form-error">{{ error }}</p>
+  }
+</div>
+
+@if (assessment(); as test) {
+  <header class="heading">
+    <h1>{{ test.title }}</h1>
+    <p class="meta">
+      <span class="code-chip">{{ test.ue.code }}</span>
+      @if (test.durationMinutes; as minutes) {
+        Examen de {{ durationLabel(minutes) }},
+      }
+      créé le {{ test.createdAt | date: 'dd/MM/yyyy' }}
+    </p>
+  </header>
+
+  @if (test.parts.length > 0) {
+    <p class="actions">
+      <button
+        type="button"
+        class="button button-primary"
+        [disabled]="isStarting()"
+        (click)="start(test)"
+      >
+        {{ startLabel() }}
+      </button>
+    </p>
+    <app-assessment-scale [parts]="test.parts" />
+    @if (test.papers.length > 0) {
+      <section class="papers" aria-labelledby="papers-title">
+        <h2 id="papers-title">Mes copies</h2>
+        <ul class="list">
+          @for (paper of test.papers; track paper.id) {
+            <li class="list-row">
+              <a
+                class="list-row-title"
+                [routerLink]="['/ue', code(), 'tests', test.id, 'copies', paper.id]"
+              >
+                Copie du {{ paper.startedAt | date: 'dd/MM/yyyy à HH:mm' }}
+              </a>
+              <span class="pill">
+                @if (paper.submittedAt === null) {
+                  En cours
+                } @else if (paper.grade === null) {
+                  À corriger
+                } @else {
+                  {{ gradeLabel(paper.grade) }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  } @else {
+    <p class="empty">Ce test est en préparation : Claude n’a pas encore posé son contenu.</p>
+  }
+}

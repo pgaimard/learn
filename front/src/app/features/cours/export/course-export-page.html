@@ -1,0 +1,92 @@
+<div class="controls">
+  <nav class="breadcrumb" aria-label="Fil d’Ariane">
+    <a routerLink="/">Mes UE</a>
+    <span aria-hidden="true">/</span>
+    <a [routerLink]="['/ue', code()]">{{ code() }}</a>
+    <span aria-hidden="true">/</span>
+    @if (!isWholeUe()) {
+      @for (chapter of chapters(); track chapter.id) {
+        <a [routerLink]="['/ue', code(), 'cours', chapter.id]">{{ chapter.title }}</a>
+        <span aria-hidden="true">/</span>
+      }
+    }
+    <span>{{ heading() }}</span>
+  </nav>
+
+  <div class="page-header">
+    <h1>{{ heading() }}</h1>
+    <button
+      type="button"
+      class="button button-primary"
+      [disabled]="chapters().length === 0 || isPreparing()"
+      (click)="print()"
+    >
+      <app-icon name="download" />{{
+        isPreparing() ? 'Préparation…' : 'Imprimer ou enregistrer en PDF'
+      }}
+    </button>
+  </div>
+
+  <div role="alert">
+    @for (error of errors(); track error) {
+      <p class="form-error">{{ error }}</p>
+    }
+  </div>
+
+  @if (chapters().length > 0) {
+    <p class="meta">
+      Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF » et gardez l’échelle et
+      les marges par défaut : les numéros de page de la table des matières en dépendent. Ils
+      s’écrivent à l’impression.
+    </p>
+  } @else if (courses()) {
+    <p class="empty">Aucun cours dans cette UE pour l’instant.</p>
+  } @else if (errors().length === 0) {
+    <p>Chargement…</p>
+  }
+</div>
+
+@if (courses()?.[0]; as first) {
+  <div class="paper">
+    <article #sheet class="sheet" [class.is-whole-ue]="isWholeUe()" aria-label="Aperçu du document">
+      <div class="reduced">
+        <header class="sheet-header">
+          @if (isWholeUe()) {
+            <p>{{ first.ue.code }}</p>
+            <h1>{{ first.ue.title }}</h1>
+          } @else {
+            <p>{{ first.ue.code }} – {{ first.ue.title }}</p>
+            <h1>{{ first.title }}</h1>
+          }
+        </header>
+        <nav class="contents" aria-label="Table des matières">
+          <h2>Table des matières</h2>
+          <ol>
+            @for (chapter of chapters(); track chapter.id; let rank = $index) {
+              @if (isWholeUe()) {
+                <li class="level-1">
+                  <span class="entry">{{ chapter.title }}</span>
+                  <span class="page">{{ pages()[rank]?.first }}</span>
+                </li>
+              }
+              @for (entry of chapter.entries; track entry.index) {
+                <li [class]="'level-' + entry.level">
+                  <span class="entry">{{ entry.text }}</span>
+                  <span class="page">{{ pages()[rank]?.headings?.[entry.index] }}</span>
+                </li>
+              }
+            }
+          </ol>
+        </nav>
+        @for (chapter of chapters(); track chapter.id) {
+          <section class="chapter">
+            @if (isWholeUe()) {
+              <h2 class="chapter-title">{{ chapter.title }}</h2>
+            }
+            <app-course-content [content]="chapter.content" />
+          </section>
+        }
+      </div>
+    </article>
+  </div>
+}

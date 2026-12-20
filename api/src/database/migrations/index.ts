@@ -43,6 +43,12 @@ import { AllowProjectNoteSnapshots1797600000000 } from './1797600000000-allow-pr
 import { AllowProjectModelSnapshots1797700000000 } from './1797700000000-allow-project-model-snapshots.js';
 import { AllowProjectDiagramSnapshots1797800000000 } from './1797800000000-allow-project-diagram-snapshots.js';
 import { AddExerciseAttemptCorrection1797900000000 } from './1797900000000-add-exercise-attempt-correction.js';
+import { CreateAssessments1798000000000 } from './1798000000000-create-assessments.js';
+import { CreateAssessmentImages1798100000000 } from './1798100000000-create-assessment-images.js';
+import { CreateAssessmentPapers1798200000000 } from './1798200000000-create-assessment-papers.js';
+import { AddAssessmentCorrections1798300000000 } from './1798300000000-add-assessment-corrections.js';
+import { CreateAssessmentReviews1798400000000 } from './1798400000000-create-assessment-reviews.js';
+import { AddAssessmentExams1798500000000 } from './1798500000000-add-assessment-exams.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -90,4 +96,10 @@ export const migrations = [
   AllowProjectModelSnapshots1797700000000,
   AllowProjectDiagramSnapshots1797800000000,
   AddExerciseAttemptCorrection1797900000000,
+  CreateAssessments1798000000000,
+  CreateAssessmentImages1798100000000,
+  CreateAssessmentPapers1798200000000,
+  AddAssessmentCorrections1798300000000,
+  CreateAssessmentReviews1798400000000,
+  AddAssessmentExams1798500000000,
 ];

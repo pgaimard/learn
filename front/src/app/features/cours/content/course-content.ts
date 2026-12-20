@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   ElementRef,
@@ -15,7 +16,7 @@ import { Editor } from '@tiptap/core';
 import { ImageViewerService, ViewerAction } from '../../../core/ui/image-viewer.service';
 import { SlideshowViewerService, ViewedSlideshow } from '../../../core/ui/slideshow-viewer.service';
 import { OpenedExercise, openedExercise } from '../exercise/exercise';
-import { applyChecked, QuizScore, readChecked } from '../quiz/quiz-answers';
+import { applyChecked, gradeQuiz, QuizScore, readChecked, scoreLabel } from '../quiz/quiz-answers';
 import { MAX_SLIDES, selectSlideText, slideshowAtSelection } from '../slideshow/slideshow';
 import { setBookmarkBlock } from '../bookmark/bookmark-mark';
 import { ContentNode } from './content-node';
@@ -27,7 +28,7 @@ import { CodeBlockTarget } from '../editor/selection/selection-watcher';
 import { createCourseExtensions } from './course-extensions';
 import { setCorrecting } from '../correction/correction';
 import { AttemptRecord } from '../exercise/exercise-attempts.service';
-import { showExerciseProgress } from '../exercise/exercise-progress';
+import { showExerciseProgress, showSubjectExercise } from '../exercise/exercise-progress';
 import { MentionTerm, setMentionTerms } from './term-mentions';
 
 // Affiche un contenu (cours ou définition d'un terme) avec le moteur de l'éditeur : le rendu est le même
@@ -66,12 +67,22 @@ export interface CheckedQuiz extends QuizScore {
   checked: boolean[][];
 }
 
+// Sujet d'un test, que l'on passe ou dont on relit la copie.
+export interface SubjectState {
+  // Copie rendue : les QCM sont corrigés et les corrigés se lisent.
+  isSubmitted: boolean;
+  // Clés des exercices qui ont une réponse.
+  answered: string[];
+}
+
 @Component({
   selector: 'app-course-content',
   template: '',
   host: {
     class: 'course-content',
     '[class.is-editable]': 'editable()',
+    '[class.is-subject]': 'subject() !== null',
+    '[class.is-submitted]': 'isSubmitted()',
     '(click)': 'activate($event)',
     '(keydown.enter)': 'activate($event)',
     '(quizchecked)': 'onQuizChecked($event)',
@@ -96,6 +107,10 @@ export class CourseContent {
   // Cases cochées des QCM commencés puis quittés, par clé : elles sont remises en place.
   readonly quizDrafts = input<Record<string, boolean[][]>>({});
 
+  // Sujet d'un test : ses QCM ne se valident pas un à un, la copie se rend en entier ; null
+  // pour un autre contenu.
+  readonly subject = input<SubjectState | null>(null);
+  protected readonly isSubmitted = computed(() => this.subject()?.isSubmitted ?? false);
   // Éditeur des exercices d'un cours : le seul où s'insèrent un QCM et un exercice.
   readonly exercises = input(false);
   // Réponses données aux exercices du cours, sans leur contenu : chaque exercice affiché
@@ -219,7 +234,7 @@ export class CourseContent {
     });
     effect(() => {
       const records = this.exerciseRecords();
-      if (this.editor() && !this.editable()) {
+      if (this.editor() && !this.editable() && untracked(this.subject) === null) {
         const exercises = this.host.nativeElement.querySelectorAll<HTMLElement>('.exercise');
         for (const exercise of exercises) {
           const key = exercise.dataset['key'];
@@ -239,6 +254,19 @@ export class CourseContent {
           if (quiz) {
             applyChecked(quiz, checked);
           }
+        }
+        if (this.isSubmitted()) {
+          this.gradeQuizzes();
+        }
+      }
+    });
+    effect(() => {
+      const subject = this.subject();
+      if (this.editor() && subject) {
+        const exercises = this.host.nativeElement.querySelectorAll<HTMLElement>('.exercise');
+        for (const exercise of exercises) {
+          const isAnswered = subject.answered.includes(exercise.dataset['key'] ?? '');
+          showSubjectExercise(exercise, isAnswered, subject.isSubmitted);
         }
       }
     });
@@ -298,6 +326,17 @@ export class CourseContent {
     const saved = this.quizElement(key)?.querySelector('.quiz-saved');
     if (saved) {
       saved.textContent = status;
+    }
+  }
+
+  // Copie rendue : chaque question est corrigée, d'après les cases qui viennent d'être remises.
+  private gradeQuizzes(): void {
+    for (const quiz of this.host.nativeElement.querySelectorAll<HTMLElement>('.quiz')) {
+      const result = gradeQuiz(quiz);
+      const score = quiz.querySelector('.quiz-score');
+      if (score) {
+        score.textContent = scoreLabel(result);
+      }
     }
   }
 

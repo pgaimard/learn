@@ -1,4 +1,5 @@
 import { ClassKind, ClassMember, TextSize, Visibility } from './diagram';
+import { textWidth } from './text-width';
 
 // Mesures et textes d'une classe du diagramme de classes : sous son nom, le compartiment
 // de ses attributs puis celui de ses opérations.
@@ -13,27 +14,6 @@ const TEXT_PADDING = 32;
 const GRID = 10;
 const MINIMUM_WIDTH = 140;
 const FONT_SIZES: Record<TextSize, number> = { small: 11, medium: 13, large: 16 };
-// Largeur d'un caractère, en proportion du corps : une signature est faite pour beaucoup
-// d'espaces et de ponctuation, bien plus étroits qu'une capitale.
-const NARROW_WIDTH = 0.27;
-const CAPITAL_WIDTH = 0.64;
-const LETTER_WIDTH = 0.54;
-// Le nom de la classe et son stéréotype s'écrivent en gras.
-const BOLD_RATIO = 1.2;
-
-function characterWidth(character: string): number {
-  if (/[\s.,:;()'|ilj]/.test(character)) {
-    return NARROW_WIDTH;
-  }
-  return /\p{Lu}/u.test(character) ? CAPITAL_WIDTH : LETTER_WIDTH;
-}
-
-// Largeur estimée d'un texte, en corps : l'unité est la taille de la police.
-function textWidth(text: string, bold = false): number {
-  const width = [...text].reduce((sum, character) => sum + characterWidth(character), 0);
-  return bold ? width * BOLD_RATIO : width;
-}
-
 const SYMBOLS: Record<Visibility, string> = {
   public: '+',
   private: '-',

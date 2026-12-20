@@ -29,6 +29,7 @@ describe('validateDiagram', () => {
     'diagram-merise.example.json',
     'diagram-use-case.example.json',
     'diagram-class.example.json',
+    'diagram-state.example.json',
   ])('accepte le schéma d’exemple partagé avec le front : %s', (name) => {
     const example: unknown = JSON.parse(
       readFileSync(
@@ -532,5 +533,105 @@ describe('validateDiagram en mode Merise', () => {
     expect(errors).toEqual([
       'Le lien « l1 » est une identification relative : sa cardinalité doit être « 1,1 ».',
     ]);
+  });
+
+  describe('diagramme d’états-transitions', () => {
+    function states(nodes: unknown[]): Element {
+      return { version: 1, mode: 'state', nodes, edges: [] };
+    }
+
+    it('accepte un état avec ses activités, un état initial et un état final', () => {
+      expect(
+        validateDiagram(
+          states([
+            node('debut', { shape: 'initial' }),
+            node('attente', {
+              shape: 'state',
+              activities: { entry: 'ouvrir', exit: 'fermer' },
+            }),
+            node('fin', { shape: 'final' }),
+          ]),
+        ),
+      ).toEqual([]);
+    });
+
+    it('refuse une activité inconnue, vide ou trop longue', () => {
+      for (const activities of [
+        { after: 'attendre' },
+        { entry: '' },
+        { do: 'x'.repeat(101) },
+        'ouvrir',
+      ]) {
+        expect(
+          validateDiagram(states([node('a', { shape: 'state', activities })])),
+        ).not.toEqual([]);
+      }
+    });
+
+    it('refuse des activités sur une forme qui n’est pas un état', () => {
+      expect(
+        validateDiagram(
+          states([
+            node('debut', { shape: 'initial', activities: { do: 'rien' } }),
+          ]),
+        ),
+      ).toContain(
+        'La forme « debut » ne peut pas porter d’activités : ce n’est pas un état.',
+      );
+    });
+
+    it('refuse un état hors de ce mode, et une classe dans ce mode', () => {
+      expect(
+        validateDiagram(diagram([node('a', { shape: 'state' })])),
+      ).not.toEqual([]);
+      expect(
+        validateDiagram(states([node('a', { shape: 'class' })])),
+      ).not.toEqual([]);
+    });
+
+    it('accepte un point de choix et une transition réflexive qui dit tout', () => {
+      const value = {
+        ...states([
+          node('a', { shape: 'state' }),
+          node('choix', { shape: 'choice' }),
+        ]),
+        edges: [
+          { id: 't1', source: 'a', target: 'choix', event: 'valider' },
+          {
+            id: 't2',
+            source: 'a',
+            target: 'a',
+            event: 'relance',
+            guard: 'délai dépassé',
+            action: 'envoyer un rappel',
+          },
+        ],
+      };
+
+      expect(validateDiagram(value)).toEqual([]);
+    });
+
+    it('refuse un événement trop long, et un point de choix hors de ce mode', () => {
+      const value = {
+        ...states([node('a', { shape: 'state' })]),
+        edges: [{ id: 't', source: 'a', target: 'a', event: 'x'.repeat(101) }],
+      };
+
+      expect(validateDiagram(value)).not.toEqual([]);
+      expect(
+        validateDiagram(diagram([node('a', { shape: 'choice' })])),
+      ).not.toEqual([]);
+    });
+
+    it('refuse une garde sur un lien d’un autre mode', () => {
+      const value = {
+        ...diagram([node('a'), node('b')]),
+        edges: [{ id: 'l', source: 'a', target: 'b', guard: 'prêt' }],
+      };
+
+      expect(validateDiagram(value)).toContain(
+        'Le lien « l » porte un événement, une garde ou une action : cela n’existe que dans un diagramme d’états-transitions.',
+      );
+    });
   });
 });

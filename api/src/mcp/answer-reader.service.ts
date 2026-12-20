@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { ContentNode } from '../courses/content/content-node.js';
 import { contentToMarkdown } from '../courses/content/content-to-markdown.js';
+import {
+  type ExerciseTarget,
+  exerciseTargetsOf,
+} from '../courses/content/exercise-targets.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { isAiCorrection } from '../exercises/ai-correction.js';
 import type {
@@ -12,36 +16,6 @@ import {
   ExercisesService,
 } from '../exercises/exercises.service.js';
 import type { MarkdownReading } from './reference-reader.service.js';
-
-// Exercice ou QCM du document « Exercices », avec la clé qui rattache ses réponses. Un QCM
-// est désigné par son rang parmi ceux du document : « qcm-1 », « qcm-2 »…
-interface Target {
-  key: string;
-  kind: 'exercise' | 'quiz';
-  title: string;
-  block: ContentNode;
-}
-
-function targetsOf(document: ContentNode | null): Target[] {
-  let quizRank = 0;
-  return (document?.content ?? []).flatMap((block): Target[] => {
-    const title = stringOf(block.attrs?.['title']);
-    if (block.type === 'exercise') {
-      return [
-        { key: stringOf(block.attrs?.['key']), kind: 'exercise', title, block },
-      ];
-    }
-    if (block.type === 'quiz') {
-      quizRank++;
-      return [{ key: `qcm-${quizRank}`, kind: 'quiz', title, block }];
-    }
-    return [];
-  });
-}
-
-function stringOf(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 function summary(attempt: AttemptRecord): object {
   return {
@@ -60,7 +34,7 @@ function markdownOf(content: ContentNode[] | undefined): string {
 
 // Un QCM tel qu'il a été rempli : chaque choix avec la case cochée ou non, et « attendu »
 // sur ceux qu'il fallait cocher.
-function quizMarkdown(quiz: ContentNode, checked: boolean[][]): string {
+export function quizMarkdown(quiz: ContentNode, checked: boolean[][]): string {
   const questions = (quiz.content ?? []).map((question, rank) => {
     const parts = question.content ?? [];
     const prompt = markdownOf(
@@ -94,7 +68,7 @@ function correctionMarkdown(block: ContentNode, losses: Set<string>): string {
 
 // Réponse rédigée, avec ses corrections. Chaque bloc de la réponse est précédé de son
 // numéro, qui sert à placer une correction ; les blocs de correction n'en ont pas.
-function answerMarkdown(answer: ContentNode): {
+export function answerMarkdown(answer: ContentNode): {
   markdown: string;
   losses: string[];
 } {
@@ -123,7 +97,7 @@ export class AnswerReaderService {
 
   async list(courseId: number): Promise<object> {
     const course = await this.coursesService.findById(courseId);
-    const targets = targetsOf(course.exercisesContent);
+    const targets = exerciseTargetsOf(course.exercisesContent);
     const attempts = await this.exercises.history(courseId);
     const known = new Set(targets.map((target) => target.key));
     // Réponses à un exercice que le cours n'a plus : elles restent lisibles.
@@ -154,7 +128,7 @@ export class AnswerReaderService {
   async read(attemptId: number): Promise<MarkdownReading> {
     const attempt = await this.exercises.findById(attemptId);
     const course = await this.coursesService.findById(attempt.courseId);
-    const target = targetsOf(course.exercisesContent).find(
+    const target = exerciseTargetsOf(course.exercisesContent).find(
       (candidate) => candidate.key === attempt.exerciseKey,
     );
     const { markdown, losses } = this.markdown(attempt, target);
@@ -177,7 +151,7 @@ export class AnswerReaderService {
 
   private markdown(
     attempt: ExerciseAttempt,
-    target: Target | undefined,
+    target: ExerciseTarget | undefined,
   ): { markdown: string; losses: string[] } {
     if (attempt.answer === null) {
       return {

@@ -1,0 +1,23 @@
+@let target = selection();
+<h3>Transition</h3>
+<p class="meta">De {{ target.source }} vers {{ target.target }}</p>
+<section>
+  @for (entry of parts; track entry.part) {
+    <div class="row">
+      <label class="part" [for]="'transition-' + entry.part">{{ entry.label }}</label>
+      <input
+        class="input"
+        type="text"
+        maxlength="100"
+        [id]="'transition-' + entry.part"
+        [placeholder]="entry.hint"
+        [value]="target[entry.part]"
+        (change)="setPart(entry.part, $event)"
+      />
+    </div>
+  }
+  <p class="meta">
+    L’étiquette s’écrit toute seule : événement [garde] / action. Une partie laissée vide ne s’écrit
+    pas.
+  </p>
+</section>

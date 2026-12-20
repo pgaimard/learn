@@ -272,6 +272,15 @@ describe('Serveur MCP', () => {
       'create_project_diagram',
       'edit_project_diagram',
       'edit_project_model',
+      'list_tests',
+      'read_test',
+      'create_test',
+      'set_test_content',
+      'read_test_paper',
+      'correct_test_paper',
+      'read_test_review',
+      'write_test_review',
+      'upload_test_image',
       'request_upload',
     ]);
     expect(
@@ -306,6 +315,11 @@ describe('Serveur MCP', () => {
       ['create_project_diagram', false],
       ['edit_project_diagram', true],
       ['edit_project_model', true],
+      ['create_test', false],
+      ['set_test_content', true],
+      ['correct_test_paper', true],
+      ['write_test_review', true],
+      ['upload_test_image', false],
       ['request_upload', false],
     ]);
     expect((await status())?.lastUsedAt).toEqual(expect.any(String));

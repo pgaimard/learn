@@ -46,6 +46,11 @@ describe('Migrations', () => {
 
     expect(await readTableNames()).toEqual([
       'ai_access_tokens',
+      'assessment_answers',
+      'assessment_images',
+      'assessment_papers',
+      'assessment_reviews',
+      'assessments',
       'command_courses',
       'command_examples',
       'command_option_variants',

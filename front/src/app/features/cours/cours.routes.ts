@@ -5,7 +5,18 @@ import { SheetEditPage } from './sheet-edit-page';
 import { unsavedChangesGuard } from './unsaved-changes.guard';
 
 export const coursRoutes: Routes = [
+  // Tous les cours de l'UE ; avant « :id », qui prendrait « export » pour un numéro.
+  {
+    path: 'export',
+    loadComponent: () =>
+      import('./export/course-export-page').then((module) => module.CourseExportPage),
+  },
   { path: ':id', component: CourseReadPage },
+  {
+    path: ':id/export',
+    loadComponent: () =>
+      import('./export/course-export-page').then((module) => module.CourseExportPage),
+  },
   {
     path: ':id/versions',
     loadComponent: () =>

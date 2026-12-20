@@ -32,7 +32,7 @@ const STATUS: Record<SaveState, string> = {
 };
 
 // Diagrammes UML proposés, dans l'ordre où la rubrique les range.
-const UML_MODES: DiagramMode[] = ['use-case', 'class'];
+const UML_MODES: DiagramMode[] = ['use-case', 'class', 'state'];
 
 // Ce qui change entre les deux rubriques qui montrent des schémas d'un projet.
 const KINDS = {

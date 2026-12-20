@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CoursesModule } from '../courses/courses.module.js';
 import { ExercisesModule } from '../exercises/exercises.module.js';
@@ -15,6 +16,11 @@ import { AiAccessGuard } from './ai-access.guard.js';
 import { AiAccessService } from './ai-access.service.js';
 import { AnswerReaderService } from './answer-reader.service.js';
 import { AnswerWriterService } from './answer-writer.service.js';
+import { AssessmentReaderService } from './assessment-reader.service.js';
+import { AssessmentWriterService } from './assessment-writer.service.js';
+import { PaperReaderService } from './paper-reader.service.js';
+import { PaperWriterService } from './paper-writer.service.js';
+import { ReviewService } from './review.service.js';
 import { CommandWriterService } from './command-writer.service.js';
 import { CourseReaderService } from './course-reader.service.js';
 import { CourseWriterService } from './course-writer.service.js';
@@ -39,6 +45,7 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     UeModule,
     CoursesModule,
     ExercisesModule,
+    AssessmentsModule,
     FilesModule,
     ProjectsModule,
     TermsModule,
@@ -51,6 +58,11 @@ import { UploadsService } from './ticketed-upload/uploads.service.js';
     AiAccessGuard,
     AnswerReaderService,
     AnswerWriterService,
+    AssessmentReaderService,
+    AssessmentWriterService,
+    PaperReaderService,
+    PaperWriterService,
+    ReviewService,
     CommandWriterService,
     CourseReaderService,
     CourseWriterService,

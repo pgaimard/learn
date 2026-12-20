@@ -1,0 +1,91 @@
+<!-- (cancel) : fermeture par Échap, qui enregistre la réponse comme le bouton. -->
+<dialog #dialog class="workspace" aria-labelledby="paper-answer-title" (cancel)="close($event)">
+  <header class="workspace-header">
+    <span class="kind">Exercice</span>
+    <h2 id="paper-answer-title">{{ exercise().title || 'Sans titre' }}</h2>
+    @if (endsAt(); as deadline) {
+      <app-exam-countdown [endsAt]="deadline" />
+    }
+    <button
+      type="button"
+      class="button button-icon button-ghost"
+      aria-label="Fermer l’exercice"
+      (click)="close()"
+    >
+      <app-icon name="close" [size]="15" />
+    </button>
+  </header>
+
+  <div class="panes">
+    <section class="pane" [attr.aria-label]="isSubmitted() ? 'Énoncé et corrigé' : 'Énoncé'">
+      <div class="pane-header">
+        @if (isSubmitted()) {
+          <div class="tabs" role="group" aria-label="Volet de gauche">
+            <button
+              type="button"
+              [attr.aria-pressed]="!isSolutionShown()"
+              (click)="isSolutionShown.set(false)"
+            >
+              Énoncé
+            </button>
+            <button
+              type="button"
+              [attr.aria-pressed]="isSolutionShown()"
+              (click)="isSolutionShown.set(true)"
+            >
+              Corrigé
+            </button>
+          </div>
+        } @else {
+          <span class="pane-title">Énoncé</span>
+        }
+      </div>
+      <div class="pane-body">
+        @for (content of [shown()]; track content) {
+          <app-course-content
+            [content]="content"
+            [label]="isSubmitted() && isSolutionShown() ? 'Corrigé' : 'Énoncé'"
+          />
+        }
+      </div>
+    </section>
+
+    <section class="pane" aria-label="Ma réponse">
+      @if (isSubmitted()) {
+        <div class="pane-header">
+          <span class="pane-title">Ma réponse</span>
+          @if (score()) {
+            <span class="pane-title">{{ score() }}</span>
+          }
+        </div>
+        <div class="pane-body">
+          @if (correction() ?? answer(); as given) {
+            <app-course-content [content]="given" label="Ma réponse" />
+          } @else {
+            <p class="empty">Vous n’avez pas répondu à cet exercice.</p>
+          }
+        </div>
+      } @else {
+        <div class="pane-body pane-editor">
+          <app-content-editor
+            [content]="initialAnswer()"
+            label="Ma réponse"
+            (edited)="markDirty()"
+            (imageAdded)="addImage($event)"
+          >
+            <span editorDocument class="document-title">Ma réponse</span>
+            <ng-container editorActions>
+              <span class="draft-state" aria-live="polite">{{ saveLabel() }}</span>
+              <button type="button" class="button button-primary" (click)="close()">
+                Revenir au test
+              </button>
+            </ng-container>
+            @if (message()) {
+              <p class="form-error" role="alert">{{ message() }}</p>
+            }
+          </app-content-editor>
+        </div>
+      }
+    </section>
+  </div>
+</dialog>

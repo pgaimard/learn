@@ -27,11 +27,14 @@ import {
   MAX_NODE_MEMBERS,
   MAX_NODE_SIZE,
   MAX_NODE_TEXT,
+  MAX_STATE_ACTIVITY,
+  MAX_TRANSITION_TEXT,
   MEMBER_KINDS,
   MODE_SHAPES,
   NAVIGABILITIES,
   NODE_SHAPES,
   PARENT_SHAPES,
+  STATE_ACTIVITIES,
   STROKE_WIDTHS,
   TEXT_SIZES,
   USE_CASE_RELATIONS,
@@ -106,6 +109,16 @@ const isParameters: Check = (value) =>
   value.length <= MAX_MEMBER_PARAMETERS &&
   value.every(isParameter);
 
+// Activités internes d'un état : entry, do, exit, chacune un texte non vide.
+const isActivities: Check = (value) =>
+  isRecord(value) &&
+  Object.entries(value).every(
+    ([key, text]) =>
+      isOneOf(STATE_ACTIVITIES)(key) &&
+      isTextUpTo(MAX_STATE_ACTIVITY)(text) &&
+      text !== '',
+  );
+
 const STYLE_FIELDS: Record<string, Field> = {
   color: { check: isOneOf(DIAGRAM_COLORS) },
   strokeWidth: { check: isOneOf(STROKE_WIDTHS) },
@@ -129,6 +142,7 @@ const NODE_FIELDS: Record<string, Field> = {
   members: {
     check: (value) => Array.isArray(value) && value.length <= MAX_NODE_MEMBERS,
   },
+  activities: { check: isActivities },
   ...STYLE_FIELDS,
 };
 
@@ -159,6 +173,9 @@ const ASSOCIATION_END_KEYS = [
   'navigability',
 ];
 
+// Parties de l'étiquette d'une transition d'un diagramme d'états-transitions.
+const TRANSITION_KEYS = ['event', 'guard', 'action'];
+
 // Natures de lien de chaque mode qui en a.
 const MODE_RELATIONS: Partial<Record<DiagramMode, readonly string[]>> = {
   'use-case': USE_CASE_RELATIONS,
@@ -184,6 +201,9 @@ const EDGE_FIELDS: Record<string, Field> = {
   sourceRole: { check: isTextUpTo(MAX_EDGE_ROLE) },
   targetRole: { check: isTextUpTo(MAX_EDGE_ROLE) },
   navigability: { check: isOneOf(NAVIGABILITIES) },
+  event: { check: isTextUpTo(MAX_TRANSITION_TEXT) },
+  guard: { check: isTextUpTo(MAX_TRANSITION_TEXT) },
+  action: { check: isTextUpTo(MAX_TRANSITION_TEXT) },
   ...STYLE_FIELDS,
 };
 
@@ -254,6 +274,7 @@ class DiagramValidator {
       this.checkShape(id, node);
       this.checkAttributes(id, node);
       this.checkMembers(id, node);
+      this.checkActivities(id, node);
     }
     for (const [id, node] of this.nodes) {
       this.checkParent(id, node);
@@ -405,6 +426,15 @@ class DiagramValidator {
     }
   }
 
+  // Seul un état a des activités internes.
+  private checkActivities(id: string, node: Element): void {
+    if (node['activities'] !== undefined && node['shape'] !== 'state') {
+      this.errors.add(
+        `La forme « ${id} » ne peut pas porter d’activités : ce n’est pas un état.`,
+      );
+    }
+  }
+
   // Une forme est placée ou ne l'est pas : une abscisse sans ordonnée ne dit rien.
   private checkPlacement(id: string, node: Element): void {
     if ((node['x'] === undefined) !== (node['y'] === undefined)) {
@@ -430,6 +460,19 @@ class DiagramValidator {
     this.checkMeriseEdge(edge);
     this.checkRelation(edge);
     this.checkAssociationEnds(edge);
+    this.checkTransition(edge);
+  }
+
+  // Événement, garde et action : seulement dans un diagramme d'états-transitions.
+  private checkTransition(edge: Element): void {
+    if (
+      this.mode !== 'state' &&
+      TRANSITION_KEYS.some((key) => edge[key] !== undefined)
+    ) {
+      this.errors.add(
+        `Le lien « ${String(edge['id'])} » porte un événement, une garde ou une action : cela n’existe que dans un diagramme d’états-transitions.`,
+      );
+    }
   }
 
   // La nature d'un lien est l'une de celles du mode du schéma.

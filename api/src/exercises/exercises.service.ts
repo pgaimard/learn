@@ -8,14 +8,11 @@ import { IsNull, Not, Repository } from 'typeorm';
 import { collectFigures } from '../courses/content/collect-figures.js';
 import { ContentNode } from '../courses/content/content-node.js';
 import { isExerciseKey } from '../courses/content/content-schema.js';
-import {
-  ContentRules,
-  validateContent,
-} from '../courses/content/validate-content.js';
 import { Course } from '../courses/course.entity.js';
 import { CourseImagesService } from '../courses/images/course-images.service.js';
 import { ExerciseAttempt } from './exercise-attempt.entity.js';
 import { answerText } from './answer-text.js';
+import { checkAnswer, checkBoxes } from './check-answer.js';
 import {
   CorrectAttemptDto,
   EXERCISE_MAX_SCORE,
@@ -24,7 +21,6 @@ import {
   SubmitAttemptDto,
 } from './exercise.dto.js';
 
-const MAX_ANSWER_LENGTH = 200_000;
 const MAX_HISTORY = 200;
 
 // Tentative validée, sans sa réponse : une ligne de l'historique.
@@ -302,38 +298,4 @@ export class ExercisesService {
       throw new NotFoundException('Cet exercice n’existe pas.');
     }
   }
-}
-
-const MAX_QUIZ_QUESTIONS = 50;
-const MAX_QUIZ_CHOICES = 10;
-
-// Cases cochées d'un QCM : une liste par question, un booléen par choix, rien d'autre.
-function checkBoxes(checked: unknown): boolean[][] {
-  const isValid =
-    Array.isArray(checked) &&
-    checked.length <= MAX_QUIZ_QUESTIONS &&
-    checked.every(
-      (question) =>
-        Array.isArray(question) &&
-        question.length <= MAX_QUIZ_CHOICES &&
-        question.every((box) => typeof box === 'boolean'),
-    );
-  if (!isValid) {
-    throw new BadRequestException(
-      'Les cases cochées sont une liste de booléens par question.',
-    );
-  }
-  return checked as boolean[][];
-}
-
-// La réponse est un contenu comme celui d'un cours, traité comme hostile.
-function checkAnswer(answer: unknown, rules: ContentRules = {}): ContentNode {
-  const errors = validateContent(answer, rules);
-  if (errors.length > 0) {
-    throw new BadRequestException(errors);
-  }
-  if (JSON.stringify(answer).length > MAX_ANSWER_LENGTH) {
-    throw new BadRequestException('La réponse est trop longue.');
-  }
-  return answer as ContentNode;
 }

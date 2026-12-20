@@ -12,6 +12,7 @@ import {
   EdgeRelation,
   Navigability,
   NodeShape,
+  StateActivities,
   TextSize,
 } from './diagram';
 
@@ -29,6 +30,9 @@ export const CONSTRAINT_SHAPE = 'diagramConstraint';
 export const ACTOR_SHAPE = 'diagramActor';
 export const USE_CASE_SHAPE = 'diagramUseCase';
 export const CLASS_SHAPE = 'diagramClass';
+export const STATE_SHAPE = 'diagramState';
+export const INITIAL_SHAPE = 'diagramInitial';
+export const FINAL_SHAPE = 'diagramFinal';
 // Lien d'un diagramme de classes qui écrit multiplicités et rôles près de ses bouts.
 export const CLASS_LINK_SHAPE = 'diagramClassLink';
 // Contour d'accroche d'un acteur, inscrit sous ce nom dans la bibliothèque (diagram-graph).
@@ -56,6 +60,14 @@ export type MeriseStyle = CellStyle & {
   // Diagramme de classes : nature de la classe et membres, dessinés sous son nom.
   classKind?: ClassKind;
   members?: ClassMember[];
+  // Diagramme d'états-transitions : activités internes de l'état, dessinées sous son nom ;
+  // marque du point de choix, dessiné comme un losange ; parties de l'étiquette d'une
+  // transition.
+  activities?: StateActivities;
+  choice?: boolean;
+  event?: string;
+  guard?: string;
+  action?: string;
 };
 
 // Hauteur du bandeau qui porte le titre d'un conteneur.
@@ -146,6 +158,31 @@ const SHAPE_STYLES: Record<NodeShape, CellStyle> = {
   } as CellStyle,
   // Le nom est en gras, en haut de la forme ; les membres sont dessinés dessous.
   class: { shape: CLASS_SHAPE, fontStyle: BOLD, verticalAlign: 'top', spacingTop: 4 },
+  // Un rectangle aux coins arrondis ; le nom se centre tant que l'état n'a pas d'activités.
+  state: { shape: STATE_SHAPE, rounded: true, absoluteArcSize: true, arcSize: 20 },
+  // Les pseudo-états gardent leur taille ; un nom éventuel s'écrit dessous.
+  initial: {
+    shape: INITIAL_SHAPE,
+    perimeter: 'ellipsePerimeter',
+    verticalLabelPosition: 'bottom',
+    verticalAlign: 'top',
+    resizable: false,
+  },
+  final: {
+    shape: FINAL_SHAPE,
+    perimeter: 'ellipsePerimeter',
+    verticalLabelPosition: 'bottom',
+    verticalAlign: 'top',
+    resizable: false,
+  },
+  choice: {
+    shape: 'rhombus',
+    perimeter: 'rhombusPerimeter',
+    verticalLabelPosition: 'bottom',
+    verticalAlign: 'top',
+    resizable: false,
+    choice: true,
+  } as CellStyle,
 };
 
 // Nom de forme de la bibliothèque → forme du format ; sans nom, un rectangle.
@@ -163,6 +200,9 @@ const SHAPES_BY_NAME: Record<string, NodeShape> = {
   [ACTOR_SHAPE]: 'actor',
   [USE_CASE_SHAPE]: 'use-case',
   [CLASS_SHAPE]: 'class',
+  [STATE_SHAPE]: 'state',
+  [INITIAL_SHAPE]: 'initial',
+  [FINAL_SHAPE]: 'final',
 };
 
 // Dessin imposé par la nature d'un lien, et ce qu'il affiche.
@@ -209,6 +249,28 @@ function associationEnds(from: AssociationEnds & { relation?: EdgeRelation }): A
     ...(from.targetRole ? { targetRole: from.targetRole } : {}),
     ...(from.navigability ? { navigability: from.navigability } : {}),
   };
+}
+
+type TransitionTexts = Pick<DiagramEdge, 'event' | 'guard' | 'action'>;
+
+// Événement, garde et action d'une transition ou d'un style ; les textes vides sont omis.
+function transitionTexts(from: TransitionTexts): TransitionTexts {
+  return {
+    ...(from.event ? { event: from.event } : {}),
+    ...(from.guard ? { guard: from.guard } : {}),
+    ...(from.action ? { action: from.action } : {}),
+  };
+}
+
+// Ce qu'une transition écrit : « événement [garde] / action », sans les parties absentes.
+export function transitionLabel(transition: TransitionTexts): string {
+  return [
+    transition.event ?? '',
+    transition.guard ? `[${transition.guard}]` : '',
+    transition.action ? `/ ${transition.action}` : '',
+  ]
+    .filter((part) => part !== '')
+    .join(' ');
 }
 
 // Pointes d'un lien : celles de sa nature, puis la flèche ouverte de sa navigabilité, sinon
@@ -278,7 +340,7 @@ function textStyle(size: TextSize | undefined, color = TEXT_COLOR): CellStyle {
 
 type NodeStyleFields = Pick<
   DiagramNode,
-  'shape' | 'attributes' | 'classKind' | 'members' | keyof StyleFields
+  'shape' | 'attributes' | 'classKind' | 'members' | 'activities' | keyof StyleFields
 >;
 
 export function nodeStyle(node: NodeStyleFields): MeriseStyle {
@@ -286,6 +348,7 @@ export function nodeStyle(node: NodeStyleFields): MeriseStyle {
   // Un texte libre n'a pas de contour : sa couleur est celle de ses lettres.
   const tinted = node.shape === 'text' && node.color !== undefined && node.color !== 'neutral';
   const attributes = node.attributes ?? [];
+  const hasActivities = Object.keys(node.activities ?? {}).length > 0;
   return {
     ...textStyle(node.textSize, tinted ? tones.stroke : TEXT_COLOR),
     fillColor: tones.fill,
@@ -301,6 +364,10 @@ export function nodeStyle(node: NodeStyleFields): MeriseStyle {
     ...(node.classKind === 'abstract' ? { fontStyle: BOLD + ITALIC } : {}),
     ...(node.classKind ? { classKind: node.classKind } : {}),
     ...(node.members?.length ? { members: node.members } : {}),
+    // Le nom d'un état qui a des activités monte en haut de la forme, au-dessus d'elles.
+    ...(hasActivities
+      ? { activities: node.activities, verticalAlign: 'top' as const, spacingTop: 4 }
+      : {}),
   };
 }
 
@@ -320,6 +387,7 @@ export function edgeStyle(
     ...(edge.cardinality ? { cardinality: edge.cardinality } : {}),
     ...(edge.role ? { role: edge.role } : {}),
     ...(edge.relative === true ? { relative: true } : {}),
+    ...transitionTexts(edge),
     ...textStyle(edge.textSize),
     strokeColor: TONES[edge.color ?? 'neutral'].stroke,
     strokeWidth: edge.strokeWidth ?? 1,
@@ -351,7 +419,8 @@ function styleFields(style: CellStyle, tone: unknown): StyleFields {
 // Forme et style d'une forme, relus dans le style que lui a donné nodeStyle.
 export function nodeFields(style: MeriseStyle): NodeStyleFields {
   const named = SHAPES_BY_NAME[String(style.shape)] ?? (style.rounded ? 'rounded' : 'rectangle');
-  const shape = style.system === true ? 'system' : named;
+  const marked = style.choice === true ? 'choice' : named;
+  const shape = style.system === true ? 'system' : marked;
   if (shape === 'group') {
     return { shape };
   }
@@ -361,6 +430,7 @@ export function nodeFields(style: MeriseStyle): NodeStyleFields {
     ...(style.attributes?.length ? { attributes: style.attributes } : {}),
     ...(style.classKind ? { classKind: style.classKind } : {}),
     ...(style.members?.length ? { members: style.members } : {}),
+    ...(style.activities ? { activities: style.activities } : {}),
   };
 }
 
@@ -375,6 +445,7 @@ type EdgeFields = Pick<
   | 'relative'
   | 'relation'
   | keyof AssociationEnds
+  | keyof TransitionTexts
 > &
   StyleFields;
 
@@ -403,6 +474,7 @@ export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'):
     ...(style.cardinality ? { cardinality: style.cardinality } : {}),
     ...(style.role ? { role: style.role } : {}),
     ...(style.relative === true ? { relative: true } : {}),
+    ...transitionTexts(style),
     ...styleFields(style, style.strokeColor),
   };
 }
@@ -410,15 +482,26 @@ export function edgeFields(style: MeriseStyle, defaultEnd: ArrowKind = 'arrow'):
 // Pointe d'arrivée d'un lien qui n'en donne pas : une flèche dans un schéma libre, aucune
 // dans un MCD ou un diagramme de cas d'utilisation, où un trait simple est une association.
 export function defaultEndArrow(mode: DiagramMode): ArrowKind {
+  // Une transition va d'un état à l'autre : flèche ouverte.
+  if (mode === 'state') {
+    return 'open';
+  }
   return mode === 'free' ? 'arrow' : 'none';
 }
 
-// Ce qu'un lien Merise affiche : sa cardinalité, entre parenthèses pour une identification
-// relative, puis le rôle de l'entité, puis son étiquette.
+// Ce qu'un lien affiche avant son étiquette : pour un lien Merise, sa cardinalité, entre
+// parenthèses pour une identification relative, puis le rôle de l'entité ; pour une
+// transition, son événement, sa garde et son action.
 export function linkLabel(style: MeriseStyle, label: string): string {
   const cardinality = style.relative === true ? `(${style.cardinality})` : style.cardinality;
   const relation = style.relation ? RELATIONS[style.relation].label : '';
-  return [relation, style.cardinality ? cardinality : '', style.role ?? '', label]
+  return [
+    relation,
+    style.cardinality ? cardinality : '',
+    style.role ?? '',
+    transitionLabel(style),
+    label,
+  ]
     .filter((part) => part !== '')
     .join('\n');
 }
