@@ -21,7 +21,7 @@ import { AssessmentScale } from './assessment-scale';
 import { AssessmentService, Paper, PaperPart } from './assessment.service';
 import { isAnswered } from './is-answered';
 import { PaperAnswerDialog } from './paper-answer-dialog';
-import { gradeLabel } from './points-label';
+import { gradeLabel, scoreLabel } from './points-label';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -90,6 +90,16 @@ export class PaperPage {
   protected answerOf(key: string): ContentNode | null {
     const answer = this.answers()[key] ?? null;
     return isQuizAnswers(answer) ? null : answer;
+  }
+
+  protected correctionOf(key: string): ContentNode | null {
+    return this.partOf(key)?.correction ?? null;
+  }
+
+  // Points obtenus à un exercice ; vide tant qu'il n'est pas corrigé.
+  protected scoreOf(key: string): string {
+    const part = this.partOf(key);
+    return part && part.score !== null ? scoreLabel(part.score, part.points) : '';
   }
 
   protected keepQuiz({ key, checked }: ChangedQuiz): void {
@@ -164,6 +174,10 @@ export class PaperPage {
       }
       this.saveState.set('saved');
     }
+  }
+
+  private partOf(key: string): PaperPart | undefined {
+    return this.paper()?.parts.find((part) => part.key === key);
   }
 
   private load(id: number): void {

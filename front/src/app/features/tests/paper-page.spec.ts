@@ -56,14 +56,24 @@ const OPEN: Paper = {
   grade: null,
   assessment: { id: 3, title: 'Test 1', ue: { code: 'UTC502' } },
   content: contentOf(false),
+  comment: null,
   parts: [
-    { key: 'qcm-1', kind: 'quiz', title: 'Processus', points: 4, answer: null, score: null },
+    {
+      key: 'qcm-1',
+      kind: 'quiz',
+      title: 'Processus',
+      points: 4,
+      answer: null,
+      correction: null,
+      score: null,
+    },
     {
       key: 'tourniquet',
       kind: 'exercise',
       title: 'Tourniquet',
       points: 6,
       answer: null,
+      correction: null,
       score: null,
     },
   ],
@@ -208,5 +218,25 @@ describe('PaperPage', () => {
     expect(element.querySelector('.exercise-open')?.textContent).toBe(
       'Voir ma réponse et le corrigé',
     );
+  });
+
+  it('montre la note et le commentaire de Claude une fois la copie corrigée', async () => {
+    await setup({
+      ...SUBMITTED,
+      grade: 11.5,
+      parts: [SUBMITTED.parts[0], { ...SUBMITTED.parts[1], score: 1.75 }],
+      comment: { type: 'doc', content: [paragraph('La pagination est à revoir.')] },
+    });
+
+    expect(element.querySelector('.grade')?.textContent).toContain('11,5 / 20');
+    expect(element.querySelector('.scale')?.textContent).toContain('1,75 / 6 points');
+    expect(element.querySelector('.comment')?.textContent).toContain('La pagination est à revoir.');
+  });
+
+  it('dit comment faire corriger une copie rendue', async () => {
+    await setup(SUBMITTED);
+
+    expect(element.querySelector('.result')?.textContent).toContain('demandez à Claude');
+    expect(element.querySelector('.comment')).toBeNull();
   });
 });

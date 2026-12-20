@@ -17,7 +17,7 @@
         <span class="grade">À corriger</span>
         <span class="meta">
           Copie rendue le {{ paper.submittedAt | date: 'dd/MM/yyyy à HH:mm' }}. Les QCM sont notés ;
-          la note sur 20 attend les points des exercices.
+          pour les exercices et la note sur 20, demandez à Claude de corriger cette copie.
         </span>
       } @else {
         <span class="grade">{{ gradeLabel(paper.grade) }}</span>
@@ -27,6 +27,12 @@
       }
     </p>
     <app-assessment-scale [parts]="paper.parts" [scored]="true" />
+    @if (paper.comment; as comment) {
+      <section class="comment" aria-labelledby="comment-title">
+        <h2 id="comment-title">Commentaire de Claude</h2>
+        <app-course-content [content]="comment" label="Commentaire de Claude" />
+      </section>
+    }
   } @else {
     <!-- Reste en vue pendant tout le test. -->
     <div class="bar">
@@ -77,6 +83,8 @@
       [paperId]="paper.id"
       [exercise]="opened"
       [answer]="answerOf(opened.key)"
+      [correction]="correctionOf(opened.key)"
+      [score]="scoreOf(opened.key)"
       [isSubmitted]="paper.submittedAt !== null"
       (answered)="setAnswer(opened.key, $event)"
       (closed)="exercise.set(null)"

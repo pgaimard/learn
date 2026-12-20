@@ -22,6 +22,28 @@ h1 {
   font-weight: 600;
 }
 
+.comment {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.comment h2 {
+  margin: 0 0 0.375rem;
+  color: var(--color-text-muted);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Paragraphe vide que l'éditeur ajoute après une liste : sans lui, pas de vide en bas. */
+.comment ::ng-deep .ProseMirror > p:last-child:has(> br.ProseMirror-trailingBreak:only-child) {
+  display: none;
+}
+
 .bar {
   position: sticky;
   top: var(--sticky-top);
