@@ -4,9 +4,10 @@
 // d'un titre est sa page.
 export function headingPages(sheet: HTMLElement): number[] {
   sheet.classList.add('is-paginated');
-  const { left } = sheet.getBoundingClientRect();
+  // La largeur exacte, et non clientWidth : arrondie, elle décale d'une page après 65 pages.
+  const { left, width } = sheet.getBoundingClientRect();
   const pages = Array.from(sheet.querySelectorAll('.course-content :is(h2, h3, h4, h5)'), (title) =>
-    pageAt(title.getBoundingClientRect().left - left, sheet.clientWidth),
+    pageAt(title.getBoundingClientRect().left - left, width),
   );
   sheet.classList.remove('is-paginated');
   return pages;
