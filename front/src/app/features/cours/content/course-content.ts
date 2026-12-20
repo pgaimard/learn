@@ -72,6 +72,7 @@ export interface CheckedQuiz extends QuizScore {
   host: {
     class: 'course-content',
     '[class.is-editable]': 'editable()',
+    '[class.is-subject]': 'subject()',
     '(click)': 'activate($event)',
     '(keydown.enter)': 'activate($event)',
     '(quizchecked)': 'onQuizChecked($event)',
@@ -96,6 +97,8 @@ export class CourseContent {
   // Cases cochées des QCM commencés puis quittés, par clé : elles sont remises en place.
   readonly quizDrafts = input<Record<string, boolean[][]>>({});
 
+  // Sujet d'un test : ses QCM et ses exercices s'affichent sans validation ni bouton.
+  readonly subject = input(false);
   // Éditeur des exercices d'un cours : le seul où s'insèrent un QCM et un exercice.
   readonly exercises = input(false);
   // Réponses données aux exercices du cours, sans leur contenu : chaque exercice affiché

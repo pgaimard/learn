@@ -1,0 +1,32 @@
+@if (assessments().length === 0) {
+  <p class="empty">
+    Aucun test dans cette UE. Demandez-en un à Claude, dans une conversation où le connecteur Learn
+    est activé : par exemple « Crée-moi un test sur tous les cours de {{ ueCode() }} ».
+  </p>
+} @else {
+  <ul class="list">
+    @for (test of assessments(); track test.id) {
+      <li class="list-row">
+        <a class="list-row-title" [routerLink]="['/ue', ueCode(), 'tests', test.id]">
+          {{ test.title }}
+        </a>
+        @if (countLabel(test); as counts) {
+          <span class="pill">{{ counts }}</span>
+          <span class="meta points">{{ pointsLabel(test.totalPoints) }}</span>
+        } @else {
+          <span class="pill">En préparation</span>
+        }
+        <span class="meta date">créé le {{ test.createdAt | date: 'dd/MM/yyyy' }}</span>
+        <button
+          type="button"
+          class="button button-icon button-ghost"
+          [attr.aria-label]="'Supprimer ' + test.title"
+          title="Supprimer"
+          (click)="removed.emit(test)"
+        >
+          <app-icon name="trash" [size]="15" />
+        </button>
+      </li>
+    }
+  </ul>
+}

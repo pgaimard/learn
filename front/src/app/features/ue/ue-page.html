@@ -47,6 +47,13 @@
     >
       Commandes <span class="meta">{{ commandCount() }}</span>
     </a>
+    <a
+      [routerLink]="[]"
+      [queryParams]="{ onglet: 'tests' }"
+      [attr.aria-current]="tab() === 'tests' ? 'page' : null"
+    >
+      Tests <span class="meta">{{ assessments().length }}</span>
+    </a>
   </nav>
 
   @if (tab() === 'cours') {
@@ -175,6 +182,12 @@
     }
   } @else if (tab() === 'fichiers') {
     <app-file-browser [ueCode]="ue.code" [folderId]="folderId()" />
+  } @else if (tab() === 'tests') {
+    <app-assessment-list
+      [ueCode]="ue.code"
+      [assessments]="assessments()"
+      (removed)="removeAssessment($event)"
+    />
   } @else if (tab() === 'commandes') {
     @if (commandGroups().length === 0) {
       <p class="empty">
