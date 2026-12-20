@@ -72,6 +72,8 @@ confirmation avant de les appeler, et chaque écriture se défait par l'écran d
 | `set_test_content` | Pose en entier le contenu d'un test et ses points, à la place de celui qu'il a. Refusé dès qu'une copie est commencée. |
 | `read_test_paper` | Une copie d'un test : énoncés, corrigés, réponses aux blocs numérotés, cases cochées, points obtenus et commentaire. |
 | `correct_test_paper` | Corrige une copie rendue : annotations et points des exercices, commentaire d'ensemble. Les réponses et les points des QCM ne changent pas ; la note sur 20 se calcule seule. |
+| `read_test_review` | Le bilan d'une UE : ce qui est fragile, les notions à retravailler, et sa date. |
+| `write_test_review` | Écrit le bilan d'une UE, à la place du précédent, qui n'est pas gardé. |
 | `upload_test_image` | Enregistre un schéma SVG, assaini, dans un test et rend l'adresse à écrire dans le Markdown. |
 | `upload_course_image` | Enregistre un schéma SVG, assaini, dans un cours et rend l'adresse à écrire dans le Markdown. |
 

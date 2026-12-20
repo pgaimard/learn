@@ -21,6 +21,7 @@ import { AssessmentReaderService } from './assessment-reader.service.js';
 import { AssessmentWriterService } from './assessment-writer.service.js';
 import { PaperReaderService } from './paper-reader.service.js';
 import { PaperWriterService } from './paper-writer.service.js';
+import { ReviewService } from './review.service.js';
 import { blockPlaceOf } from './block-place.js';
 import {
   type ImageReading,
@@ -654,6 +655,7 @@ export class McpToolsService {
     private readonly assessmentWriter: AssessmentWriterService,
     private readonly paperReader: PaperReaderService,
     private readonly paperWriter: PaperWriterService,
+    private readonly reviews: ReviewService,
     private readonly imageReader: ImageReaderService,
     private readonly referenceReader: ReferenceReaderService,
     private readonly projectReader: ProjectReaderService,
@@ -2117,7 +2119,7 @@ export class McpToolsService {
       {
         title: 'Créer un test',
         description:
-          'Crée un test dans une UE, à la demande de l’utilisateur, pour qu’il s’entraîne et vérifie ses connaissances. Avant d’écrire : lister les cours de l’UE (list_courses) et les lire (read_course_document, la fiche suffit souvent à repérer les notions), puis lire les tests déjà faits (list_tests, read_test). Sauf demande contraire, couvrir tous les cours de l’UE, mêler QCM et exercices, et ne poser que des questions auxquelles les cours permettent de répondre. Chaque question de QCM a son explication, chaque exercice son corrigé complet. Donner « markdown » et « points » ensemble, ou aucun des deux pour créer un test vide dont le contenu se pose ensuite par set_test_content. Un schéma s’écrit de préférence dans un bloc « schema ». Le Markdown de create_test ne contient pas d’image : si le test en a besoin, le créer vide, envoyer ses images (upload_test_image, ou request_upload avec « test »), puis poser le contenu. La réponse donne l’identifiant du test et ses parties.',
+          'Crée un test dans une UE, à la demande de l’utilisateur, pour qu’il s’entraîne et vérifie ses connaissances. Avant d’écrire : lister les cours de l’UE (list_courses) et les lire (read_course_document, la fiche suffit souvent à repérer les notions), puis lire le bilan de l’UE (read_test_review) et les tests déjà faits avec leurs copies (list_tests, read_test, read_test_paper). Sauf demande contraire, couvrir tous les cours de l’UE, en donnant plus de questions et de points aux notions que le bilan et les copies montrent fragiles, sous une autre forme que les questions déjà posées ; mêler QCM et exercices, et ne poser que des questions auxquelles les cours permettent de répondre. Chaque question de QCM a son explication, chaque exercice son corrigé complet. Donner « markdown » et « points » ensemble, ou aucun des deux pour créer un test vide dont le contenu se pose ensuite par set_test_content. Un schéma s’écrit de préférence dans un bloc « schema ». Le Markdown de create_test ne contient pas d’image : si le test en a besoin, le créer vide, envoyer ses images (upload_test_image, ou request_upload avec « test »), puis poser le contenu. La réponse donne l’identifiant du test et ses parties.',
         inputSchema: {
           ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
           title: z
@@ -2182,7 +2184,7 @@ export class McpToolsService {
       {
         title: 'Corriger une copie d’un test',
         description:
-          'Corrige une copie rendue (« submitted »), quand l’utilisateur le demande. Lire d’abord la copie avec read_test_paper. Pour chaque exercice : des blocs de correction, les erreurs marquées dans la réponse, et ses points, donnés d’après le corrigé et le barème. Un exercice sans réponse ne reçoit que des points : 0. Finir par un commentaire d’ensemble : ce qui est su, ce qui est fragile, ce qu’il faut revoir, avec les cours concernés. La note sur 20 se calcule seule une fois que tous les exercices ont leurs points ; les QCM sont déjà notés par l’application et ne se corrigent pas. Les réponses elles-mêmes ne changent jamais. Un nouvel appel remplace tes blocs de correction sur les exercices donnés ; ce qui n’est pas donné reste en place. Tout passe, ou rien. La réponse est la copie corrigée, telle que read_test_paper la rend.',
+          'Corrige une copie rendue (« submitted »), quand l’utilisateur le demande. Lire d’abord la copie avec read_test_paper. Pour chaque exercice : des blocs de correction, les erreurs marquées dans la réponse, et ses points, donnés d’après le corrigé et le barème. Un exercice sans réponse ne reçoit que des points : 0. Finir par un commentaire d’ensemble : ce qui est su, ce qui est fragile, ce qu’il faut revoir, avec les cours concernés. Mettre ensuite à jour le bilan de l’UE avec write_test_review. La note sur 20 se calcule seule une fois que tous les exercices ont leurs points ; les QCM sont déjà notés par l’application et ne se corrigent pas. Les réponses elles-mêmes ne changent jamais. Un nouvel appel remplace tes blocs de correction sur les exercices donnés ; ce qui n’est pas donné reste en place. Tout passe, ou rien. La réponse est la copie corrigée, telle que read_test_paper la rend.',
         inputSchema: {
           paper: paperId,
           answers: z
@@ -2224,6 +2226,49 @@ export class McpToolsService {
         this.run(
           'correct_test_paper',
           () => this.paperWriter.correct(paper, correction),
+          asAboutAndMarkdown,
+        ),
+    );
+    server.registerTool(
+      'read_test_review',
+      {
+        title: 'Lire le bilan d’une UE',
+        description:
+          'Rend le bilan d’une UE : ce que ses tests ont montré de fragile et les notions à retravailler, tel que tu l’as écrit la dernière fois. Le premier bloc donne sa date (null : pas encore de bilan), le second son texte en Markdown. À lire avant de créer un test et avant de remplacer le bilan.',
+        inputSchema: {
+          ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
+        },
+        annotations: READ_ONLY,
+      },
+      ({ ue }) =>
+        this.run(
+          'read_test_review',
+          () => this.reviews.read(ue),
+          asAboutAndMarkdown,
+        ),
+    );
+    server.registerTool(
+      'write_test_review',
+      {
+        title: 'Écrire le bilan d’une UE',
+        description:
+          'Écrit le bilan d’une UE, affiché en tête de ses tests : à faire après avoir corrigé une copie, ou quand l’utilisateur le demande. Il remplace le précédent, qui n’est pas gardé : le lire d’abord avec read_test_review, et s’appuyer sur toutes les copies corrigées, pas seulement la dernière (list_tests, read_test, read_test_paper). Dire ce qui est encore fragile et pourquoi, les notions à retravailler par ordre de priorité, chacune avec le cours où la revoir, et ce qui est désormais acquis. Ne rien affirmer que les copies ne montrent pas. Rester court : une page au plus.',
+        inputSchema: {
+          ue: z.string().describe('Code de l’UE, par exemple UTC502.'),
+          markdown: z
+            .string()
+            .min(1)
+            .max(20_000)
+            .describe(
+              'Texte du bilan en Markdown, au format de read_content_format : ni titre, ni image, ni QCM, ni exercice. Un paragraphe en gras tient lieu de titre.',
+            ),
+        },
+        annotations: REPLACING,
+      },
+      ({ ue, markdown }) =>
+        this.run(
+          'write_test_review',
+          () => this.reviews.write(ue, markdown),
           asAboutAndMarkdown,
         ),
     );

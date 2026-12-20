@@ -47,6 +47,7 @@ import { CreateAssessments1798000000000 } from './1798000000000-create-assessmen
 import { CreateAssessmentImages1798100000000 } from './1798100000000-create-assessment-images.js';
 import { CreateAssessmentPapers1798200000000 } from './1798200000000-create-assessment-papers.js';
 import { AddAssessmentCorrections1798300000000 } from './1798300000000-add-assessment-corrections.js';
+import { CreateAssessmentReviews1798400000000 } from './1798400000000-create-assessment-reviews.js';
 
 export const migrations = [
   CreateUsers1794350000000,
@@ -98,4 +99,5 @@ export const migrations = [
   CreateAssessmentImages1798100000000,
   CreateAssessmentPapers1798200000000,
   AddAssessmentCorrections1798300000000,
+  CreateAssessmentReviews1798400000000,
 ];
